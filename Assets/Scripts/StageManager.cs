@@ -29,8 +29,6 @@ public class StageManager : MonoBehaviour
     public int normalWaveMaxAlive = 4;
     [Tooltip("8웨이브 고정 몹 테이블(스켈/정예/박쥐/고블린). 스테이지 9개일 때.")]
     public bool useFixedEightWaveMonsterComposition = true;
-    [Tooltip("웨이브 클리어 후 3택1 보상 UI.")]
-    public bool enableWaveBonusSelection = true;
 
     [System.Serializable]
     public struct WaveTimingPreset
@@ -472,8 +470,14 @@ public class StageManager : MonoBehaviour
         }
     }
 
-    public void AddKill()
+    public void AddKill() => AddKill(0);
+
+    /// <param name="xpReward">이 처치로 플레이어가 얻는 경험치. 0이면 XP 없이 처치 수만 증가.</param>
+    public void AddKill(int xpReward)
     {
+        if (xpReward > 0 && !SkillTestSession.FreezeWaveProgression)
+            RunLevelState.AddXp(xpReward);
+
         if (stageCleared || isTransitioning)
             return;
 
@@ -532,6 +536,8 @@ public class StageManager : MonoBehaviour
                 finalClearText.gameObject.SetActive(false);
         }
 
+        // 웨이브 클리어 시 풀피 회복은 유지(웨이브 사이 숨돌리기). 레벨업 성장 전환 후
+        // 난이도에 맞는지 4주차 밸런스에서 재검토.
         if (player != null && player.TryGetComponent(out PlayerController controller))
             controller.HealToFull();
 
@@ -541,29 +547,8 @@ public class StageManager : MonoBehaviour
         if (isFinalStage)
             return;
 
-        if (enableWaveBonusSelection && !SkillTestSession.FreezeWaveProgression)
-        {
-            BeginWaveBonusSelection();
-            return;
-        }
-
-        if (autoAdvanceWave)
-            StartCoroutine(CoAutoAdvanceWave());
-    }
-
-    void BeginWaveBonusSelection()
-    {
-        isTransitioning = true;
-        int clearedWave = currentStageIndex + 1;
-        PlayerController pc = player != null ? player.GetComponent<PlayerController>() : null;
-        PlayerDualSkillsGH bladeStorm = player != null ? player.GetComponent<PlayerDualSkillsGH>() : null;
-
-        WaveBonusManager.Ensure().BeginSelection(pc, bladeStorm, clearedWave, OnWaveBonusSelectionComplete);
-    }
-
-    void OnWaveBonusSelectionComplete()
-    {
-        isTransitioning = false;
+        // 성장 보상은 웨이브 클리어가 아니라 레벨업(RunLevelController)에서 처리한다.
+        // 웨이브 클리어는 곧바로 다음 웨이브로 자동 전환.
         if (autoAdvanceWave)
             StartCoroutine(CoAutoAdvanceWave());
     }

@@ -31,6 +31,10 @@ public class BringerOfDeathBossAI : MonoBehaviour
     public int spellBoltDamage = 16;
     public int spellBoltCount = 3;
 
+    [Header("경험치")]
+    [Tooltip("보스 처치 시 플레이어가 얻는 XP. 처치당 잡몹의 20~25배 → 연속 레벨업 유도.")]
+    public int xpReward = 200;
+
     [Header("Cooldowns")]
     public float meleeCooldown = 2.2f;
     public float castCooldown = 6.5f;
@@ -475,7 +479,7 @@ public class BringerOfDeathBossAI : MonoBehaviour
         if (stageManager != null)
         {
             stageManager.NotifyMonsterUntracked(gameObject);
-            stageManager.AddKill();
+            stageManager.AddKill(xpReward);
         }
 
         PlayAnim("Death", true);

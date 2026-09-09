@@ -11,6 +11,10 @@ public class EnemyDashAI : MonoBehaviour
     public float attackRange = 1.1f;
     public float hurtStunDuration = 0.16f;
 
+    [Header("경험치")]
+    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
+    public int xpReward = 11;
+
     [Header("Contact strike")]
     public Transform strikeOrigin;
     public float strikeRadius = 0.72f;
@@ -346,7 +350,7 @@ public class EnemyDashAI : MonoBehaviour
         StartCoroutine(CoDashDeathFreeze());
 
         var stage = GameRefs.GetStageManager();
-        if (stage != null) stage.AddKill();
+        if (stage != null) stage.AddKill(xpReward);
     }
 
     IEnumerator CoDashDeathFreeze()

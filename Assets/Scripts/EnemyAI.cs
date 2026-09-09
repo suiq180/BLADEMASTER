@@ -10,6 +10,10 @@ public class EnemyAI : MonoBehaviour
     public float attackRange = 1.0f;
     public float attackCooldown = 1.0f;
 
+    [Header("경험치")]
+    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
+    public int xpReward = 8;
+
     [Header("Attack Point")]
     public Transform attackPoint;
     public float attackRadius = 0.8f;
@@ -153,7 +157,7 @@ public class EnemyAI : MonoBehaviour
         {
             Die();
             StageManager stageManager = GameRefs.GetStageManager();
-            if (stageManager != null) stageManager.AddKill();
+            if (stageManager != null) stageManager.AddKill(xpReward);
         }
     }
 

@@ -18,8 +18,10 @@ public static class GameSceneRunBootstrap
         DeactivateEnemyTemplates();
         ApplyPlayerInputDefaults();
         RunInventoryState.Clear();
+        RunLevelState.Clear();
         WaveBonusManager.Ensure();
         RunInventoryManager.Ensure();
+        RunLevelController.Ensure();
         CampaignBackgroundSwitcher.Apply(RunSessionState.SelectedCampaignStageIndex);
     }
 

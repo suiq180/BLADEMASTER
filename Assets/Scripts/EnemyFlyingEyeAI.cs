@@ -14,6 +14,10 @@ public class EnemyFlyingEyeAI : MonoBehaviour
     public float attackCooldown = 1.4f;
     public float hurtStunDuration = 0.12f;
 
+    [Header("경험치")]
+    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
+    public int xpReward = 9;
+
     [Header("Flight Motion")]
     public float floatAmplitude = 0.22f;
     public float floatFrequency = 2.5f;
@@ -250,7 +254,7 @@ public class EnemyFlyingEyeAI : MonoBehaviour
 
         StageManager stageManager = GameRefs.GetStageManager();
         if (stageManager != null)
-            stageManager.AddKill();
+            stageManager.AddKill(xpReward);
     }
 
     IEnumerator CoFlyingDeathVanish()

@@ -13,6 +13,34 @@
 
 ## 일별 로그
 
+### 2026-09-09 (화) — GATE 14주 주간계획 수립 + 3주차 Part 1: 웨이브 보상 → 레벨업 성장 전환
+
+Unity 에디터 MCP 실연결(6000.4.9f1). 착수 전 에디터가 6000.0.83f1로 다운돼 있어 2D 패키지 컴파일 전면 실패 → `git checkout ProjectSettings/ProjectVersion.txt Packages/packages-lock.json` 후 6000.4.9f1로 재오픈해 정상화.
+
+**계획**: `docs/BLADEMASTER_주간계획_GATE_14주.md` 신규 — GATE 마일스톤(2/5/8/11/14주)에 기존 `출시계획서_v2` 11주 로드맵 매핑. 주차별 트래커 양식 초안 + 2주차 GATE 산출물(MoSCoW/백로그/DoD). §방향 전환: 성장 축을 웨이브 클리어 3택 → 적 처치 XP → 레벨업 3택으로 전환(사용자 결정).
+
+**3주차 Part 1 구현** (스탯 스택 증폭·XP 곡선 튜닝은 4주차 Part 2로 분리):
+
+- **신규 `RunLevelState.cs`** — 정적 런 상태(RunInventoryState 패턴). Level(1부터)·XpIntoLevel·XpToNext·Progress01. 곡선 `BaseXp(20) * level^Exponent(1.35)`(4주 튜닝 예정). `AddXp`가 초과분 이월하며 `while` 루프로 다중 레벨업, `pendingLevelUps` 큐 누적, `Changed`/`LeveledUp` 이벤트. `Clear()` + `[RuntimeInitializeOnLoadMethod]` 리셋.
+- **신규 `RunLevelController.cs`** — `RunLevelState.LeveledUp` 구독. 레벨업마다 `WaveBonusManager.BeginLevelUpSelection(...)` 호출, 이전 선택 완료 콜백(`TryShowNext`)에서 큐에 남은 레벨업을 순차 표시(보스 처치 다중 레벨업 대응). `SkillTestSession.FreezeWaveProgression` 시 무시. DontDestroyOnLoad 싱글턴 `Ensure()`.
+- **`WaveBonusManager.cs`** — 신규 `BeginLevelUpSelection(player, bladeStorm, playerLevel, onCompleted)` 진입점(공통 로직 `BeginInternal`로 추출, `BeginSelection`은 스킬 테스트 호환 유지). `isLevelUpContext`로 헤더 문구 분기("레벨 N 달성 — 보상 1개 선택"). Pick/인벤 추가·스왑/`ApplyOffer`/`RevokeOffer`는 그대로 재사용. `BuildOffers`는 인자를 레벨로 해석 — 레벨 2 = 첫 스킬(Q) 고정, 3+ = 랜덤 스킬/스탯.
+- **`StageManager.cs`** — `AddKill()` → `AddKill(int xpReward)` 오버로드, `xpReward>0 && !FreezeWaveProgression`이면 `RunLevelState.AddXp`. 기존 무인자 `AddKill()`은 `=> AddKill(0)`. `StageClear()`의 `enableWaveBonusSelection` 분기·`BeginWaveBonusSelection`·`OnWaveBonusSelectionComplete`·`enableWaveBonusSelection` 필드 삭제 → 웨이브 클리어는 곧바로 다음 웨이브 자동 전환(성장 보상 없음). 웨이브 클리어 풀피 회복은 유지(4주 재검토 주석).
+- **적 6종 XP 데이터화** — `EnemyAI(8)`/`EnemyDashAI(11)`/`EnemyRangedAI(11)`/`EnemyFlyingEyeAI(9)`/`BossAI(200)`/`BringerOfDeathBossAI(200)`에 `[Header("경험치")] public int xpReward` 추가, 사망 지점 `AddKill()` → `AddKill(xpReward)`. 정예 프리팹은 인스펙터에서 값만 상향(코드 분기 없음).
+- **`GameHudRoot.cs`** — TopBar(높이 132→150, `LeftHudTopInset` 136→152)에 `Lv.N` 텍스트(우상단) + XP 바(`XpTrack`/`XpFill`, 하단 시안). `LateUpdate` 말미에서 `RunLevelState` 직접 참조로 갱신(플레이어 연결과 무관).
+- **`GameSceneRunBootstrap.cs`** — 런 시작 시 `RunLevelState.Clear()` + `RunLevelController.Ensure()` 추가.
+
+**검증 (에디터 Play, `script-execute`로 상태 프로빙)**:
+- 컴파일 에러 0, 런타임 예외 0. `RunLevelController`/`WaveBonusManager` 씬 부트스트랩으로 정상 생성. `RunLevelState` 초기값 Level=1, XpToNext=20.
+- `AddXp(80)` → Level 1→3, `pending=1`, 패널 표시(`IsSelecting=True`), `timeScale=0`.
+- Pick #1 → 인벤 0→1, pending 소비, **2번째 레벨업 패널 자동 표시**(순차 큐 동작).
+- Pick #2 → `IsSelecting=False`, `timeScale=1`, 인벤=2. 스탯 실제 적용 확인(`moveSpeed` +5%, `공속+` 5%).
+- HUD: `XpTrack`/`XpFill`/`LevelText` 생성 확인. `LateUpdate` 자동 호출은 에디터 비포커스라 프레임이 안 돌아 정체 → `EditorApplication.Step()` 12회 후 `xpFill.fillAmount=0.102`, `LevelText='Lv.3'`로 정상 갱신(코드 정상, 비포커스 아티팩트).
+
+**미해결 / 다음**:
+- 기존 EditMode 테스트 `PlayerAttackVfxTests.Attack_InstantiatesEffectPrefabAtSwingStart` 실패 — Initial commit부터 코드-테스트 불일치(`Attack()`가 코루틴화되어 동기 VFX 생성 안 함). `PlayerController` 미변경, 이번 변경과 무관. 별도 수정 필요.
+- 4주차 Part 2: 스탯 슬롯 무제한 스택 증폭 + 버리고-채우기 스택 리셋, XP 곡선·적별 XP 튜닝("웨이브 N 진입 기대 레벨" 표), 소프트캡 여부는 플레이 후 결정.
+- `GameScene.unity`에 남은 `enableWaveBonusSelection: 1` YAML 키 — 필드 삭제됨, 다음 씬 저장 시 자연 소거(무해).
+
 ### 2026-08-31 (월) — 코드 리뷰 R3·R4 + 출시계획서 2~3주차(W1 경고 정리 / S1·S2·S6 / 온보딩)
 
 Unity 에디터 MCP 실연결. 별도 세션에서 진행.

@@ -14,6 +14,10 @@ public class BossAI : MonoBehaviour
     public int attack1Damage = 15;
     public int attack2Damage = 30;
 
+    [Header("경험치")]
+    [Tooltip("보스 처치 시 플레이어가 얻는 XP. 처치당 잡몹의 20~25배 → 연속 레벨업 유도.")]
+    public int xpReward = 200;
+
     [Header("Attack Point")]
     public Transform attackPoint;
     public float attackRadius = 1.2f;
@@ -209,7 +213,7 @@ public class BossAI : MonoBehaviour
         StartCoroutine(FreezeBossDeathAnim());
 
         var stageManager = GameRefs.GetStageManager();
-        if (stageManager != null) stageManager.AddKill();
+        if (stageManager != null) stageManager.AddKill(xpReward);
     }
 
     IEnumerator FreezeBossDeathAnim()

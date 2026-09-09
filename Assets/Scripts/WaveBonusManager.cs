@@ -56,6 +56,7 @@ public class WaveBonusManager : MonoBehaviour
     public bool IsSelecting => selecting;
 
     bool selecting;
+    bool isLevelUpContext;
     float selectionStartedAt;
     WaveBonusOffer[] currentOffers;
     Action onPicked;
@@ -114,15 +115,22 @@ public class WaveBonusManager : MonoBehaviour
         return go.AddComponent<WaveBonusManager>();
     }
 
-    /// <param name="clearedWaveNumber">방금 클리어한 웨이브 번호 (1부터).</param>
+    /// <param name="clearedWaveNumber">방금 클리어한 웨이브 번호 (1부터). 스킬 테스트 씬 등에서 사용.</param>
     public void BeginSelection(PlayerController player, PlayerDualSkillsGH bladeStorm, int clearedWaveNumber, Action onCompleted)
+        => BeginInternal(player, bladeStorm, Mathf.Max(1, clearedWaveNumber), false, onCompleted);
+
+    /// <param name="playerLevel">방금 도달한 플레이어 레벨. 레벨은 2부터 보상이 발생(레벨 2 = 첫 스킬 Q).</param>
+    public void BeginLevelUpSelection(PlayerController player, PlayerDualSkillsGH bladeStorm, int playerLevel, Action onCompleted)
+        => BeginInternal(player, bladeStorm, Mathf.Max(2, playerLevel), true, onCompleted);
+
+    void BeginInternal(PlayerController player, PlayerDualSkillsGH bladeStorm, int progressContext, bool levelUp, Action onCompleted)
     {
         if (selecting)
         {
-            // 재진입: 이미 선택이 진행 중. 새 콜백을 조용히 버리면 이를 기다리는 웨이브 진행
-            // 로직(예: StageManager.isTransitioning)이 영구히 멈춘다. 경고를 남기고 즉시 콜백을
-            // 호출해 최소한 진행이 막히지 않게 한다. (현재 호출 경로에선 재진입이 없음 — 방어적 처리)
-            Debug.LogWarning("[WaveBonusManager] BeginSelection called while a selection is already active — invoking the new callback immediately so wave progression does not stall.");
+            // 재진입: 이미 선택이 진행 중. 새 콜백을 조용히 버리면 이를 기다리는 진행 로직
+            // (예: RunLevelController.TryShowNext, StageManager.isTransitioning)이 영구히 멈춘다.
+            // 경고를 남기고 즉시 콜백을 호출해 최소한 진행이 막히지 않게 한다.
+            Debug.LogWarning("[WaveBonusManager] Begin*Selection called while a selection is already active — invoking the new callback immediately so progression does not stall.");
             onCompleted?.Invoke();
             return;
         }
@@ -134,7 +142,8 @@ public class WaveBonusManager : MonoBehaviour
         cachedCrossSlash = player != null ? player.GetComponent<PlayerCrossSlashSkill>() : null;
 
         onPicked = onCompleted;
-        clearedWaveContext = Mathf.Max(1, clearedWaveNumber);
+        isLevelUpContext = levelUp;
+        clearedWaveContext = progressContext;
 
         currentOffers = BuildOffers(clearedWaveContext);
         selecting = true;
@@ -488,7 +497,9 @@ public class WaveBonusManager : MonoBehaviour
         if (uiRoot == null) return;
 
         if (uiHeaderText != null)
-            uiHeaderText.text = $"Wave {clearedWaveContext} 클리어 — 보상 1개 선택";
+            uiHeaderText.text = isLevelUpContext
+                ? $"레벨 {clearedWaveContext} 달성 — 보상 1개 선택"
+                : $"Wave {clearedWaveContext} 클리어 — 보상 1개 선택";
 
         for (int i = 0; i < 3; i++)
         {

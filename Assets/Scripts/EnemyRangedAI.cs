@@ -13,6 +13,10 @@ public class EnemyRangedAI : MonoBehaviour
     public float shotCooldown = 1.2f;
     public float hurtStunDuration = 0.14f;
 
+    [Header("경험치")]
+    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
+    public int xpReward = 11;
+
     [Header("Shot")]
     public Transform shotPoint;
     public float shotRadius = 0.4f;
@@ -210,7 +214,7 @@ public class EnemyRangedAI : MonoBehaviour
         StartCoroutine(CoRangedDeathFreeze());
 
         var stage = GameRefs.GetStageManager();
-        if (stage != null) stage.AddKill();
+        if (stage != null) stage.AddKill(xpReward);
     }
 
     IEnumerator CoRangedDeathFreeze()

@@ -16,7 +16,7 @@ public class GameHudRoot : MonoBehaviour
     const string PrefKeyControls = "BM_UI_GameHudControls";
     const string PrefKeyStatsSkill = "BM_UI_GameHudStatsSkill";
     const string PrefKeySkillTestHudPanel = "BM_UI_SkillTestHudPanel";
-    const float LeftHudTopInset = 136f;
+    const float LeftHudTopInset = 152f;
 
     TMP_Text waveText;
     TMP_Text killText;
@@ -27,6 +27,8 @@ public class GameHudRoot : MonoBehaviour
     Image potionOverlay;
     TMP_Text potionText;
     Image dashFill;
+    Image xpFill;
+    TMP_Text levelText;
 
     RectTransform alwaysHudRt;
     GameObject controlsPanel;
@@ -148,6 +150,12 @@ public class GameHudRoot : MonoBehaviour
         {
             skillSandboxReadoutText.text = "플레이어 연결 중…";
         }
+
+        // 레벨/경험치는 RunLevelState(정적) 직접 참조 — 플레이어 연결과 무관하게 갱신.
+        if (xpFill != null)
+            xpFill.fillAmount = RunLevelState.Progress01;
+        if (levelText != null)
+            levelText.text = $"Lv.{RunLevelState.Level}";
     }
 
     void BuildHud()
@@ -182,7 +190,7 @@ public class GameHudRoot : MonoBehaviour
         bgRt.anchorMin = new Vector2(0f, 1f);
         bgRt.anchorMax = new Vector2(1f, 1f);
         bgRt.pivot = new Vector2(0.5f, 1f);
-        bgRt.sizeDelta = new Vector2(0f, 132f);
+        bgRt.sizeDelta = new Vector2(0f, 150f);
         bgRt.anchoredPosition = Vector2.zero;
         Image bg = bgGo.GetComponent<Image>();
         bg.sprite = WhiteSprite();
@@ -221,6 +229,49 @@ public class GameHudRoot : MonoBehaviour
         pauseHintText.text = SkillTestSession.FreezeWaveProgression
             ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키"
             : "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리 · F9 보스(테스트)";
+
+        // ── 레벨 / 경험치 (TopBar 하단, 항상 표시) ──
+        levelText = TmpBlock(bgGo.transform, "LevelText", font, 26, FontStyles.Bold, TextAlignmentOptions.Right,
+            new Color(0.55f, 0.95f, 1f), wrap: false);
+        RectTransform lvRt = levelText.rectTransform;
+        lvRt.anchorMin = new Vector2(1f, 1f);
+        lvRt.anchorMax = new Vector2(1f, 1f);
+        lvRt.pivot = new Vector2(1f, 1f);
+        lvRt.anchoredPosition = new Vector2(-18f, -6f);
+        lvRt.sizeDelta = new Vector2(160f, 32f);
+        levelText.text = "Lv.1";
+
+        var xpTrackGo = new GameObject("XpTrack", typeof(RectTransform), typeof(Image));
+        xpTrackGo.transform.SetParent(bgGo.transform, false);
+        RectTransform xpTrackRt = xpTrackGo.GetComponent<RectTransform>();
+        xpTrackRt.anchorMin = new Vector2(0f, 1f);
+        xpTrackRt.anchorMax = new Vector2(1f, 1f);
+        xpTrackRt.pivot = new Vector2(0.5f, 1f);
+        xpTrackRt.offsetMin = new Vector2(40f, 0f);
+        xpTrackRt.offsetMax = new Vector2(-40f, 0f);
+        xpTrackRt.sizeDelta = new Vector2(xpTrackRt.sizeDelta.x, 10f);
+        xpTrackRt.anchoredPosition = new Vector2(0f, -132f);
+        Image xpTrack = xpTrackGo.GetComponent<Image>();
+        xpTrack.sprite = WhiteSprite();
+        xpTrack.color = new Color(0.10f, 0.12f, 0.16f, 0.9f);
+        xpTrack.raycastTarget = false;
+
+        var xpFillGo = new GameObject("XpFill", typeof(RectTransform), typeof(Image));
+        xpFillGo.transform.SetParent(xpTrackGo.transform, false);
+        RectTransform xpFillRt = xpFillGo.GetComponent<RectTransform>();
+        xpFillRt.anchorMin = Vector2.zero;
+        xpFillRt.anchorMax = Vector2.one;
+        xpFillRt.offsetMin = Vector2.zero;
+        xpFillRt.offsetMax = Vector2.zero;
+        xpFill = xpFillGo.GetComponent<Image>();
+        xpFill.sprite = WhiteSprite();
+        xpFill.color = new Color(0.55f, 0.9f, 1f, 1f);
+        xpFill.raycastTarget = false;
+        xpFill.type = Image.Type.Filled;
+        xpFill.fillMethod = Image.FillMethod.Horizontal;
+        xpFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        xpFill.fillAmount = 0f;
+
         topBarRootGo = bgGo;
     }
 
