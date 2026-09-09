@@ -1,0 +1,225 @@
+=== OLD (154) ===
+public enum SkillOfferKind
+{
+    SlashDash,
+    SkillX,
+    DualGH,
+    BladeBolt,
+    RingNova,
+    ShockLane,
+    SkyDrop,
+    CrossSlash,
+    GaleFan
+}
+
+=== NEW (91) ===
+public enum SkillOfferKind
+{
+    SlashDash,
+    BladeBolt,
+    CrossSlash,
+    BladeStorm
+}
+
+=== OLD (389) ===
+    PlayerController cachedPlayer;
+    PlayerSkillX cachedSkillX;
+    PlayerDualSkillsGH cachedSkillGH;
+    PlayerSlashDashSkill cachedSlashDash;
+    PlayerBladeBoltSkill cachedBladeBolt;
+    PlayerRingNovaSkill cachedRingNova;
+    PlayerShockLaneSkill cachedShockLane;
+    PlayerSkyDropSkill cachedSkyDrop;
+    PlayerCrossSlashSkill cachedCrossSlash;
+    PlayerGaleFanSkill cachedGaleFan;
+
+=== NEW (203) ===
+    PlayerController cachedPlayer;
+    PlayerDualSkillsGH cachedBladeStorm;
+    PlayerSlashDashSkill cachedSlashDash;
+    PlayerBladeBoltSkill cachedBladeBolt;
+    PlayerCrossSlashSkill cachedCrossSlash;
+
+=== OLD (375) ===
+    public void BeginSelection(PlayerController player, PlayerSkillX skillX, PlayerDualSkillsGH skillGH, int clearedWaveNumber, Action onCompleted)
+    {
+        if (selecting) return;
+
+        cachedPlayer = player;
+        cachedSkillX = skillX;
+        cachedSkillGH = skillGH;
+        cachedSlashDash = player != null ? player.GetComponent<PlayerSlashDashSkill>() : null;
+
+=== NEW (332) ===
+    public void BeginSelection(PlayerController player, PlayerDualSkillsGH bladeStorm, int clearedWaveNumber, Action onCompleted)
+    {
+        if (selecting) return;
+
+        cachedPlayer = player;
+        cachedBladeStorm = bladeStorm;
+        cachedSlashDash = player != null ? player.GetComponent<PlayerSlashDashSkill>() : null;
+
+=== OLD (889) ===
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.SlashDash, cachedSlashDash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.SkillX, cachedSkillX != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.DualGH, cachedSkillGH != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.BladeBolt, cachedBladeBolt != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.RingNova, cachedRingNova != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.ShockLane, cachedShockLane != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.SkyDrop, cachedSkyDrop != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.CrossSlash, cachedCrossSlash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.GaleFan, cachedGaleFan != null);
+
+=== NEW (407) ===
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.SlashDash, cachedSlashDash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.BladeBolt, cachedBladeBolt != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.CrossSlash, cachedCrossSlash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.BladeStorm, cachedBladeStorm != null);
+
+=== OLD (599) ===
+        return kind switch
+        {
+            SkillOfferKind.SlashDash => g.slashDashUnlocked,
+            SkillOfferKind.SkillX => g.skillXUnlocked,
+            SkillOfferKind.DualGH => g.dualGHUnlocked,
+            SkillOfferKind.BladeBolt => g.bladeBoltUnlocked,
+            SkillOfferKind.RingNova => g.ringNovaUnlocked,
+            SkillOfferKind.ShockLane => g.shockLaneUnlocked,
+            SkillOfferKind.SkyDrop => g.skyDropUnlocked,
+            SkillOfferKind.CrossSlash => g.crossSlashUnlocked,
+            SkillOfferKind.GaleFan => g.galeFanUnlocked,
+            _ => false
+        };
+
+=== NEW (318) ===
+        return kind switch
+        {
+            SkillOfferKind.SlashDash => g.slashDashUnlocked,
+            SkillOfferKind.BladeBolt => g.bladeBoltUnlocked,
+            SkillOfferKind.CrossSlash => g.crossSlashUnlocked,
+            SkillOfferKind.BladeStorm => g.bladeStormUnlocked,
+            _ => false
+        };
+
+=== OLD (921) ===
+        if (cachedSkillX == null) cachedSkillX = cachedPlayer.GetComponent<PlayerSkillX>();
+        if (cachedSkillGH == null) cachedSkillGH = cachedPlayer.GetComponent<PlayerDualSkillsGH>();
+        if (cachedSlashDash == null) cachedSlashDash = cachedPlayer.GetComponent<PlayerSlashDashSkill>();
+        if (cachedBladeBolt == null) cachedBladeBolt = cachedPlayer.GetComponent<PlayerBladeBoltSkill>();
+        if (cachedRingNova == null) cachedRingNova = cachedPlayer.GetComponent<PlayerRingNovaSkill>();
+        if (cachedShockLane == null) cachedShockLane = cachedPlayer.GetComponent<PlayerShockLaneSkill>();
+        if (cachedSkyDrop == null) cachedSkyDrop = cachedPlayer.GetComponent<PlayerSkyDropSkill>();
+        if (cachedCrossSlash == null) cachedCrossSlash = cachedPlayer.GetComponent<PlayerCrossSlashSkill>();
+        if (cachedGaleFan == null) cachedGaleFan = cachedPlayer.GetComponent<PlayerGaleFanSkill>();
+
+=== NEW (426) ===
+        if (cachedBladeStorm == null) cachedBladeStorm = cachedPlayer.GetComponent<PlayerDualSkillsGH>();
+        if (cachedSlashDash == null) cachedSlashDash = cachedPlayer.GetComponent<PlayerSlashDashSkill>();
+        if (cachedBladeBolt == null) cachedBladeBolt = cachedPlayer.GetComponent<PlayerBladeBoltSkill>();
+        if (cachedCrossSlash == null) cachedCrossSlash = cachedPlayer.GetComponent<PlayerCrossSlashSkill>();
+
+=== OLD (1143) ===
+            case SkillOfferKind.SlashDash:
+                gates.UnlockOrUpgradeSlashDash(offer.skillTier);
+                break;
+            case SkillOfferKind.SkillX:
+                gates.UnlockOrUpgradeSkillX();
+                break;
+            case SkillOfferKind.DualGH:
+                gates.UnlockOrUpgradeDualGH(offer.skillTier);
+                break;
+            case SkillOfferKind.BladeBolt:
+                gates.UnlockOrUpgradeBladeBolt(offer.skillTier);
+                break;
+            case SkillOfferKind.RingNova:
+                gates.UnlockOrUpgradeRingNova(offer.skillTier);
+                break;
+            case SkillOfferKind.ShockLane:
+                gates.UnlockOrUpgradeShockLane(offer.skillTier);
+                break;
+            case SkillOfferKind.SkyDrop:
+                gates.UnlockOrUpgradeSkyDrop(offer.skillTier);
+                break;
+            case SkillOfferKind.CrossSlash:
+                gates.UnlockOrUpgradeCrossSlash(offer.skillTier);
+                break;
+            case SkillOfferKind.GaleFan:
+                gates.UnlockOrUpgradeGaleFan(offer.skillTier);
+                break;
+
+=== NEW (527) ===
+            case SkillOfferKind.SlashDash:
+                gates.UnlockOrUpgradeSlashDash(offer.skillTier);
+                break;
+            case SkillOfferKind.BladeBolt:
+                gates.UnlockOrUpgradeBladeBolt(offer.skillTier);
+                break;
+            case SkillOfferKind.CrossSlash:
+                gates.UnlockOrUpgradeCrossSlash(offer.skillTier);
+                break;
+            case SkillOfferKind.BladeStorm:
+                gates.UnlockOrUpgradeBladeStorm(offer.skillTier);
+                break;
+
+=== OLD (1159) ===
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 슬래시 대시 (E·돌진) [{upTag}]",
+            SkillOfferKind.SkillX =>
+                $"광역 베기 (미할당) [{upTag}]",
+            SkillOfferKind.DualGH =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 회전베기(T)·검기난무(G) [{upTag}]",
+            SkillOfferKind.BladeBolt =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 원거리 검기 (W) [{upTag}]",
+            SkillOfferKind.RingNova =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 고리 파동 (R·주변) [{upTag}]",
+            SkillOfferKind.ShockLane =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 돌파 충격 (Y·전방) [{upTag}]",
+            SkillOfferKind.SkyDrop =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 낙하 충격 (H·앞) [{upTag}]",
+            SkillOfferKind.CrossSlash =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 교차 베기 (Q·십자) [{upTag}]",
+            SkillOfferKind.GaleFan =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 부채 검풍 (F·3연) [{upTag}]",
+            _ => offer.skill.ToString()
+        };
+
+=== NEW (581) ===
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 슬래시 대시 (E) [{upTag}]",
+            SkillOfferKind.BladeBolt =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 원거리 검기 (W) [{upTag}]",
+            SkillOfferKind.CrossSlash =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 교차 베기 (Q) [{upTag}]",
+            SkillOfferKind.BladeStorm =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 검기난무 (R) [{upTag}]",
+            _ => offer.skill.ToString()
+        };
+
+=== OLD (606) ===
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash => g.slashDashUnlocked,
+            SkillOfferKind.SkillX => g.skillXUnlocked,
+            SkillOfferKind.DualGH => g.dualGHUnlocked,
+            SkillOfferKind.BladeBolt => g.bladeBoltUnlocked,
+            SkillOfferKind.RingNova => g.ringNovaUnlocked,
+            SkillOfferKind.ShockLane => g.shockLaneUnlocked,
+            SkillOfferKind.SkyDrop => g.skyDropUnlocked,
+            SkillOfferKind.CrossSlash => g.crossSlashUnlocked,
+            SkillOfferKind.GaleFan => g.galeFanUnlocked,
+            _ => false
+        };
+
+=== NEW (325) ===
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash => g.slashDashUnlocked,
+            SkillOfferKind.BladeBolt => g.bladeBoltUnlocked,
+            SkillOfferKind.CrossSlash => g.crossSlashUnlocked,
+            SkillOfferKind.BladeStorm => g.bladeStormUnlocked,
+            _ => false
+        };

@@ -1,0 +1,260 @@
+using System.Collections;
+using UnityEngine;
+
+public class EnemyFlyingEyeAI : MonoBehaviour
+{
+    [Header("Stats")]
+    public int maxHealth = 35;
+    public int projectileDamage = 9;
+    public float moveSpeed = 2.4f;
+    public float detectRange = 10f;
+    public float preferredRange = 5.5f;
+    [Tooltip("이 거리 안에 들어와야 공격 모션/발사를 합니다.")]
+    public float attackRange = 5.5f;
+    public float attackCooldown = 1.4f;
+    public float hurtStunDuration = 0.12f;
+
+    [Header("Flight Motion")]
+    public float floatAmplitude = 0.22f;
+    public float floatFrequency = 2.5f;
+    public float hoverHeightOffset = 1.8f;
+
+    [Header("Shot")]
+    public Transform shotPoint;
+    public float projectileSpeed = 5.5f;
+    public float projectileScaleMultiplier = 3f;
+    public GameObject projectileEffectPrefab;
+    public LayerMask playerLayer;
+    public string attackTriggerName = "isAttacking";
+
+    static RuntimeAnimatorController sBmFlyingEyeAnimator;
+
+    Rigidbody2D rb;
+    Animator animator;
+    Transform player;
+    SpriteRenderer spriteRenderer;
+
+    float spawnY;
+    float lastAttackTime = -999f;
+    int currentHealth;
+    bool isDead;
+    bool isAttacking;
+    float nextPlayerLookupTime = 0f;
+    float hurtStunUntil = -999f;
+
+    public bool IsAliveForSpawner => !isDead;
+
+    void Awake()
+    {
+        rb = GetComponent<Rigidbody2D>();
+        animator = GetComponent<Animator>();
+        TrySwapMegaclipAnimator();
+        spriteRenderer = GetComponent<SpriteRenderer>();
+        player = GameRefs.GetPlayerTransform();
+        playerLayer = LayerMask.GetMask("PlayerLayers");
+        currentHealth = maxHealth;
+        spawnY = transform.position.y;
+    }
+
+    void TrySwapMegaclipAnimator()
+    {
+        if (animator == null) return;
+        if (animator.runtimeAnimatorController == null) return;
+        if (animator.parameterCount > 0) return;
+
+        if (sBmFlyingEyeAnimator == null)
+            sBmFlyingEyeAnimator = Resources.Load<RuntimeAnimatorController>("BM/BM_FlyingEye");
+        if (sBmFlyingEyeAnimator != null)
+            animator.runtimeAnimatorController = sBmFlyingEyeAnimator;
+    }
+
+    void FixedUpdate()
+    {
+        if (isDead || rb == null) return;
+        if (player == null && Time.time >= nextPlayerLookupTime)
+        {
+            player = GameRefs.GetPlayerTransform();
+            nextPlayerLookupTime = Time.time + 0.5f;
+        }
+        if (player == null) return;
+        if (isAttacking) return;
+        if (Time.time < hurtStunUntil)
+        {
+            rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        Vector2 pos = rb.position;
+        float targetY = spawnY + hoverHeightOffset + Mathf.Sin(Time.time * floatFrequency) * floatAmplitude;
+
+        float dx = player.position.x - pos.x;
+        float absDx = Mathf.Abs(dx);
+        float dirX = Mathf.Sign(dx);
+
+        float xVel = 0f;
+        if (absDx > preferredRange + 0.6f && absDx <= detectRange)
+            xVel = dirX * moveSpeed;
+        else if (absDx < preferredRange - 0.6f)
+            xVel = -dirX * moveSpeed * 0.8f;
+
+        float yVel = (targetY - pos.y) * 3.5f;
+        rb.linearVelocity = new Vector2(xVel, yVel);
+
+        if (spriteRenderer != null && Mathf.Abs(dx) > 0.01f)
+            spriteRenderer.flipX = dx < 0f;
+
+        if (absDx <= attackRange && Time.time - lastAttackTime >= attackCooldown)
+            StartCoroutine(ShootRoutine());
+    }
+
+    IEnumerator ShootRoutine()
+    {
+        isAttacking = true;
+        lastAttackTime = Time.time;
+        PlayAttackAnimation();
+        yield return new WaitForSeconds(0.08f);
+
+        Transform firePoint = shotPoint != null ? shotPoint : transform;
+        Vector2 dir = player != null ? ((Vector2)(player.position - firePoint.position)).normalized : Vector2.right;
+        SpawnProjectile(firePoint.position, dir);
+        yield return new WaitForSeconds(0.1f);
+        isAttacking = false;
+    }
+
+    void SpawnProjectile(Vector3 pos, Vector2 dir)
+    {
+        GameObject bullet;
+        bool pooled = false;
+        if (projectileEffectPrefab != null)
+        {
+            bullet = EnemyProjectilePool.Spawn(projectileEffectPrefab, pos, Quaternion.identity);
+            pooled = bullet != null;
+        }
+        else
+        {
+            bullet = new GameObject("FlyingEyeProjectile");
+            bullet.transform.position = pos;
+            var sr = bullet.AddComponent<SpriteRenderer>();
+            sr.sprite = CreateFallbackSprite();
+            sr.color = new Color(1f, 0.2f, 0.15f, 1f);
+            sr.sortingOrder = 220;
+            bullet.transform.localScale = new Vector3(0.35f, 0.35f, 1f);
+            bullet.AddComponent<CircleCollider2D>().isTrigger = true;
+        }
+
+        EnemyProjectile projectile = bullet.GetComponent<EnemyProjectile>();
+        if (projectile == null)
+            projectile = bullet.AddComponent<EnemyProjectile>();
+        if (pooled)
+            projectile.InitPooled(dir, projectileDamage, projectileSpeed, playerLayer, 3f);
+        else
+            projectile.Init(dir, projectileDamage, projectileSpeed, playerLayer);
+    }
+
+    Sprite CreateFallbackSprite()
+    {
+        Texture2D texture = Texture2D.whiteTexture;
+        Rect rect = new Rect(0f, 0f, texture.width, texture.height);
+        return Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    void SetTriggerIfExists(string triggerName)
+    {
+        if (animator == null) return;
+        foreach (var parameter in animator.parameters)
+        {
+            if (parameter.name == triggerName && parameter.type == AnimatorControllerParameterType.Trigger)
+            {
+                animator.SetTrigger(triggerName);
+                return;
+            }
+        }
+    }
+
+    void PlayAttackAnimation()
+    {
+        if (animator == null) return;
+
+        if (SetTriggerIfExistsAndReturn(attackTriggerName)) return;
+        if (SetTriggerIfExistsAndReturn("Attack1")) return;
+        if (SetTriggerIfExistsAndReturn("Attack2")) return;
+
+        // Monsters Creatures Fantasy controllers often expose Attack1/Attack2 states.
+        if (TryPlayState("Attack1")) return;
+        if (TryPlayState("Attack2")) return;
+        TryPlayState("isAttacking");
+    }
+
+    bool SetTriggerIfExistsAndReturn(string triggerName)
+    {
+        if (string.IsNullOrEmpty(triggerName) || animator == null) return false;
+        foreach (var parameter in animator.parameters)
+        {
+            if (parameter.name == triggerName && parameter.type == AnimatorControllerParameterType.Trigger)
+            {
+                animator.SetTrigger(triggerName);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool TryPlayState(string stateName)
+    {
+        if (string.IsNullOrEmpty(stateName) || animator == null) return false;
+        int stateHash = Animator.StringToHash(stateName);
+        if (!animator.HasState(0, stateHash)) return false;
+        animator.Play(stateHash, 0, 0f);
+        return true;
+    }
+
+    public void TakeDamage(int damage)
+    {
+        if (isDead) return;
+        StopAllCoroutines();
+        isAttacking = false;
+        currentHealth -= damage;
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayEnemyHit();
+        hurtStunUntil = Time.time + Mathf.Max(0.02f, hurtStunDuration);
+        rb.linearVelocity = Vector2.zero;
+        SetTriggerIfExists("isHurt");
+        SetTriggerIfExists("TakeHit");
+        if (currentHealth <= 0) Die();
+    }
+
+    void Die()
+    {
+        if (isDead) return;
+        isDead = true;
+        StopAllCoroutines();
+        isAttacking = false;
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayEnemyDeath();
+        DropManager.TrySpawnAt(transform.position);
+
+        EnemyDeathAnimUtil.SetDeathTriggerOrPlay(animator);
+        StartCoroutine(CoFlyingDeathVanish());
+
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+            rb.gravityScale = 0f;
+            rb.bodyType = RigidbodyType2D.Static;
+            rb.freezeRotation = true;
+        }
+
+        Collider2D colHit = GetComponent<Collider2D>();
+        if (colHit != null) colHit.enabled = false;
+
+        EnemyDeathAnimUtil.SnapUprightFacingScale(transform);
+
+        StageManager stageManager = GameRefs.GetStageManager();
+        if (stageManager != null)
+            stageManager.AddKill();
+    }
+
+    IEnumerator CoFlyingDeathVanish()
+    {
+        yield return EnemyDeathAnimUtil.RunDeathThenVanish(this, animator, 0.24f);
+    }
+}

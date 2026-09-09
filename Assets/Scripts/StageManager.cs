@@ -1,0 +1,634 @@
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using TMPro;
+
+[System.Serializable]
+public class Stage
+{
+    public string stageName;
+    public GameObject spawner;
+    public int requiredKills;
+}
+
+/// <summary>웨이브 진행·처치 카운트·캠페인 HUD. 씬에 박힌 Boss는 보스 웨이브에서만 활성화.</summary>
+public class StageManager : MonoBehaviour
+{
+    [Header("스테이지 구성")]
+    public Stage[] stages;
+
+    [Header("캠페인 (스테이지 선택 → GameScene)")]
+    [Tooltip("켜면 8웨이브+보스(9)로 재구성하고 캠페인 이름을 HUD에 표시합니다.")]
+    public bool useCampaignNineWaveFlow = true;
+    [Tooltip("1웨이브 기본 처치 수(이후 웨이브는 +1씩 증가).")]
+    public int campaignFirstWaveKills = 5;
+    [Tooltip("1~2웨이브: 필드에 동시에 존재하는 적 상한(고정 테이블 미사용 시).")]
+    public int earlyWaveMaxAlive = 3;
+    [Tooltip("3웨이브 이후 동시 적 상한(고정 테이블 미사용 시).")]
+    public int normalWaveMaxAlive = 4;
+    [Tooltip("8웨이브 고정 몹 테이블(스켈/정예/박쥐/고블린). 스테이지 9개일 때.")]
+    public bool useFixedEightWaveMonsterComposition = true;
+    [Tooltip("웨이브 클리어 후 3택1 보상 UI.")]
+    public bool enableWaveBonusSelection = true;
+
+    [System.Serializable]
+    public struct WaveTimingPreset
+    {
+        public float spawnDelay;
+        public float spawnInterval;
+    }
+
+    [Header("웨이브 타이밍 프리셋 (고정 8웨이브 테이블 미사용 시 적용)")]
+    [Tooltip("1웨이브(첫 웨이브) 스폰 지연/간격.")]
+    public WaveTimingPreset earlyWaveTiming = new WaveTimingPreset { spawnDelay = 0.6f, spawnInterval = 1.2f };
+    [Tooltip("2~3웨이브 스폰 지연/간격.")]
+    public WaveTimingPreset midWaveTiming = new WaveTimingPreset { spawnDelay = 0.2f, spawnInterval = 1.05f };
+    [Tooltip("4웨이브 이후 스폰 지연/간격.")]
+    public WaveTimingPreset lateWaveTiming = new WaveTimingPreset { spawnDelay = 0.2f, spawnInterval = 0.95f };
+    [Tooltip("켜면 1~2웨이브는 필드에 몬스터가 동시에 1마리만 존재하도록 강제(초반 난이도 완화용).")]
+    public bool forceSingleMonsterInEarlyWaves = false;
+
+    [Header("웨이브 전환")]
+    public bool autoAdvanceWave = true;
+    public float firstWaveStartDelay = 0.75f;
+    public float nextWaveStartDelay = 1.25f;
+
+    [Header("UI 연결")]
+    public TMP_Text stageText;
+    public TMP_Text killText;
+    public GameObject clearPanel;
+    public TMP_Text finalClearText;
+
+    [Header("플레이어 연결")]
+    public GameObject player;
+
+    int currentStageIndex;
+    int currentKillCount;
+    bool stageCleared;
+    bool isTransitioning;
+    string campaignDisplayName = "";
+    string campaignBossName = "";
+    GameObject sceneBossRoot;
+    BossAI sceneBossAi;
+    GameObject skeletonTemplate;
+    List<List<MonsterSpawner.SpawnInfo>> fixedWaveSpawnLists;
+    MonsterSpawner activeWaveSpawner;
+
+    const float SpawnTemplatePreserveMinY = 18f;
+
+    bool UsesFixedEightWaveTables =>
+        useFixedEightWaveMonsterComposition && stages != null && stages.Length >= 9;
+
+    void Awake()
+    {
+        CampaignSpawnTemplates.ResetCache();
+        CacheSceneBoss();
+        DeactivateSceneBoss();
+        ShutdownAllSpawners();
+        CacheSkeletonTemplate();
+        QuarantineOffscreenTemplates();
+
+        if (useCampaignNineWaveFlow)
+            TryBuildNineWaveCampaignStages();
+
+        if (UsesFixedEightWaveTables)
+            ApplyFixedEightWaveTables();
+    }
+
+    void Start()
+    {
+        if (clearPanel != null)
+            clearPanel.SetActive(false);
+        if (finalClearText != null)
+            finalClearText.gameObject.SetActive(false);
+
+        ResolveCampaignLabels();
+        StartCoroutine(CoBeginFirstWave());
+    }
+
+    void Update()
+    {
+        if (!stageCleared && !isTransitioning)
+            UpdateUI();
+
+        if (stageCleared || isTransitioning)
+            return;
+
+        if (!autoAdvanceWave && Input.GetKeyDown(KeyCode.Space))
+            AdvanceToNextWaveOrFinish();
+
+        // QA용: F9로 마지막 보스 웨이브로 즉시 점프 (HUD 안내와 동일 키).
+        if (Input.GetKeyDown(KeyCode.F9) && stages != null && stages.Length > 0)
+            JumpToBossWave();
+    }
+
+    void JumpToBossWave()
+    {
+        int bossIndex = stages.Length - 1;
+        if (currentStageIndex == bossIndex)
+            return;
+
+        if (WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting)
+            WaveBonusManager.Instance.ForceAbortSelection();
+
+        StopAllCoroutines();
+        isTransitioning = false;
+        stageCleared = false;
+        currentStageIndex = bossIndex;
+        StartStage(bossIndex);
+    }
+
+    IEnumerator CoBeginFirstWave()
+    {
+        isTransitioning = true;
+        yield return new WaitForSeconds(Mathf.Max(0f, firstWaveStartDelay));
+        isTransitioning = false;
+        StartStage(currentStageIndex);
+    }
+
+    void CacheSceneBoss()
+    {
+        // GameObject.Find는 비활성 오브젝트를 못 찾는다. 씬의 Boss는 보스 웨이브 전까지
+        // 비활성 상태이므로, 못 찾으면 BossAI 컴포넌트로 씬 전체를 스캔해 폴백한다.
+        sceneBossRoot = GameObject.Find("Boss");
+
+        if (sceneBossRoot == null)
+        {
+            foreach (BossAI candidate in Resources.FindObjectsOfTypeAll<BossAI>())
+            {
+                if (candidate == null)
+                    continue;
+                if (candidate.gameObject.scene != gameObject.scene)
+                    continue;
+                if (candidate.gameObject.hideFlags != HideFlags.None)
+                    continue;
+
+                sceneBossRoot = candidate.gameObject;
+                sceneBossAi = candidate;
+                return;
+            }
+        }
+
+        if (sceneBossRoot != null)
+            sceneBossAi = sceneBossRoot.GetComponent<BossAI>();
+    }
+
+    void DeactivateSceneBoss()
+    {
+        if (sceneBossRoot != null)
+            sceneBossRoot.SetActive(false);
+    }
+
+    void TryBuildNineWaveCampaignStages()
+    {
+        GameObject sp1 = GameObject.Find("Spawner1");
+        if (sp1 == null)
+            return;
+
+        GameObject spBoss = GameObject.Find("Spawner6");
+        if (spBoss == null)
+            spBoss = sp1;
+
+        var built = new Stage[9];
+        for (int i = 0; i < 8; i++)
+        {
+            built[i] = new Stage
+            {
+                stageName = $"웨이브 {i + 1}",
+                spawner = sp1,
+                requiredKills = Mathf.Max(1, campaignFirstWaveKills + i)
+            };
+        }
+
+        built[8] = new Stage
+        {
+            stageName = "보스",
+            spawner = spBoss,
+            requiredKills = 1
+        };
+
+        stages = built;
+    }
+
+    void ApplyFixedEightWaveTables()
+    {
+        fixedWaveSpawnLists = CampaignWaveComposition.BuildFixedWaveSpawnLists();
+        if (fixedWaveSpawnLists == null || fixedWaveSpawnLists.Count == 0)
+            return;
+
+        int waveCount = Mathf.Min(8, stages.Length - 1, fixedWaveSpawnLists.Count);
+        for (int i = 0; i < waveCount; i++)
+            stages[i].requiredKills = CampaignWaveComposition.SumMaxCount(fixedWaveSpawnLists[i]);
+    }
+
+    void ResolveCampaignLabels()
+    {
+        CampaignStageDefinition[] defs = StageSelectController.CreateDefaultStages();
+        int idx = Mathf.Clamp(RunSessionState.SelectedCampaignStageIndex, 0, defs.Length - 1);
+        campaignDisplayName = defs[idx].displayName;
+        campaignBossName = defs[idx].bossDisplayName;
+    }
+
+    bool IsBossWaveIndex(int index) =>
+        stages != null && stages.Length > 0 && index == stages.Length - 1;
+
+    void StartStage(int index)
+    {
+        if (stages == null || stages.Length == 0 || index < 0 || index >= stages.Length)
+        {
+            Debug.LogWarning("[StageManager] Invalid stage config.");
+            return;
+        }
+
+        currentKillCount = 0;
+        stageCleared = false;
+        ClearFieldEnemies();
+
+        foreach (Stage stage in stages)
+        {
+            if (stage.spawner != null)
+                stage.spawner.SetActive(false);
+        }
+
+        bool bossWave = IsBossWaveIndex(index);
+        activeWaveSpawner = null;
+
+        if (bossWave)
+        {
+            PrepareBossWave();
+        }
+        else
+        {
+            DeactivateSceneBoss();
+            if (stages[index].spawner != null)
+            {
+                stages[index].spawner.SetActive(true);
+                MonsterSpawner spawner = stages[index].spawner.GetComponent<MonsterSpawner>();
+                activeWaveSpawner = spawner;
+                if (spawner != null)
+                {
+                    if (UsesFixedEightWaveTables && fixedWaveSpawnLists != null && index < fixedWaveSpawnLists.Count)
+                    {
+                        spawner.useWaveScaling = false;
+                        spawner.spawnList = CampaignWaveComposition.CloneSpawnList(fixedWaveSpawnLists[index]);
+                        stages[index].requiredKills = CampaignWaveComposition.SumMaxCount(spawner.spawnList);
+                    }
+                    else
+                    {
+                        ConfigureSpawnerForWave(spawner, index);
+                        spawner.ApplyWaveFlavor(index);
+                        spawner.ApplyWaveDifficulty(index);
+                    }
+
+                    spawner.ResetSpawner();
+                }
+            }
+        }
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayWaveStart();
+
+        Debug.Log($"[StageManager] {campaignDisplayName} · {stages[index].stageName}");
+        UpdateUI();
+    }
+
+    void ShutdownAllSpawners()
+    {
+        MonsterSpawner[] spawners = FindObjectsByType<MonsterSpawner>();
+        for (int i = 0; i < spawners.Length; i++)
+        {
+            if (spawners[i] != null)
+                spawners[i].gameObject.SetActive(false);
+        }
+    }
+
+    void CacheSkeletonTemplate()
+    {
+        if (skeletonTemplate != null)
+            return;
+
+        EnemyAI[] enemies = FindObjectsByType<EnemyAI>(FindObjectsInactive.Include);
+        // exact name first
+        for (int i = 0; i < enemies.Length; i++)
+        {
+            if (enemies[i] != null && enemies[i].gameObject.name == "Skeleton")
+            {
+                skeletonTemplate = enemies[i].gameObject;
+                return;
+            }
+        }
+        // fallback: StartsWith (e.g. "Skeleton 3")
+        for (int i = 0; i < enemies.Length; i++)
+        {
+            if (enemies[i] != null && enemies[i].gameObject.name.StartsWith("Skeleton"))
+            {
+                skeletonTemplate = enemies[i].gameObject;
+                return;
+            }
+        }
+    }
+
+    // M1 fix: GameScene ships 2~3 offscreen Skeletons (y≈37) that exist only to be cloned
+    // as spawn templates, but they are saved ACTIVE with gravityScale=1. On play they fall
+    // into the arena, get killed by the player, and each wrongly bumps the wave kill counter
+    // (처치 12/10 overshoot). Deactivate every offscreen enemy up front — SpawnMonster
+    // re-activates its own clones and CampaignSpawnTemplates.FindTemplate includes inactive
+    // objects, so nothing downstream breaks.
+    void QuarantineOffscreenTemplates()
+    {
+        foreach (EnemyAI ai in FindObjectsByType<EnemyAI>(FindObjectsInactive.Include))
+        {
+            if (ai == null)
+                continue;
+
+            GameObject go = ai.gameObject;
+            if (!go.activeSelf || go.transform.position.y < SpawnTemplatePreserveMinY)
+                continue;
+
+            if (go.TryGetComponent(out Rigidbody2D rb))
+                rb.linearVelocity = Vector2.zero;
+            go.SetActive(false);
+        }
+    }
+
+    void ClearFieldEnemies()
+    {
+        foreach (EnemyAI ai in FindObjectsByType<EnemyAI>())
+            TryDestroyFieldEnemy(ai != null ? ai.gameObject : null);
+
+        foreach (EnemyDashAI dash in FindObjectsByType<EnemyDashAI>())
+            TryDestroyFieldEnemy(dash != null ? dash.gameObject : null);
+
+        foreach (EnemyRangedAI ranged in FindObjectsByType<EnemyRangedAI>())
+            TryDestroyFieldEnemy(ranged != null ? ranged.gameObject : null);
+
+        foreach (EnemyFlyingEyeAI eye in FindObjectsByType<EnemyFlyingEyeAI>())
+            TryDestroyFieldEnemy(eye != null ? eye.gameObject : null);
+
+        foreach (BossAI boss in FindObjectsByType<BossAI>())
+        {
+            if (boss == null || boss.gameObject == sceneBossRoot)
+                continue;
+            TryDestroyFieldEnemy(boss.gameObject);
+        }
+
+        foreach (BringerOfDeathBossAI bringer in FindObjectsByType<BringerOfDeathBossAI>())
+            TryDestroyFieldEnemy(bringer != null ? bringer.gameObject : null);
+    }
+
+    static void TryDestroyFieldEnemy(GameObject go)
+    {
+        if (go == null)
+            return;
+        if (go.transform.position.y >= SpawnTemplatePreserveMinY)
+            return;
+        Destroy(go);
+    }
+
+    void ConfigureSpawnerForWave(MonsterSpawner spawner, int waveIndex)
+    {
+        if (spawner == null || stages == null || waveIndex < 0 || waveIndex >= stages.Length)
+            return;
+
+        if (skeletonTemplate == null)
+            CacheSkeletonTemplate();
+        if (skeletonTemplate == null)
+            return;
+
+        int required = Mathf.Max(1, stages[waveIndex].requiredKills);
+        int maxAlive = waveIndex <= 1 ? Mathf.Max(2, earlyWaveMaxAlive) : Mathf.Max(2, normalWaveMaxAlive);
+        if (forceSingleMonsterInEarlyWaves && waveIndex <= 1)
+            maxAlive = 1;
+
+        WaveTimingPreset timing = waveIndex <= 0 ? earlyWaveTiming : waveIndex <= 2 ? midWaveTiming : lateWaveTiming;
+
+        spawner.useWaveScaling = waveIndex >= 3;
+        spawner.spawnList = new List<MonsterSpawner.SpawnInfo>
+        {
+            new MonsterSpawner.SpawnInfo
+            {
+                monsterPrefab = skeletonTemplate,
+                maxCount = required,
+                maxAliveCount = maxAlive,
+                spawnDelay = timing.spawnDelay,
+                spawnInterval = timing.spawnInterval
+            }
+        };
+    }
+
+    void PrepareBossWave()
+    {
+        int campaign = RunSessionState.SelectedCampaignStageIndex;
+        if (campaign == CampaignBackgroundSwitcher.ForestHqCampaignIndex)
+        {
+            DeactivateSceneBoss();
+            float groundY = MonsterSpawner.ResolvePlayfieldGroundY(-2.92f);
+            GameObject template = BringerOfDeathBossFactory.CreateTemplate(new Vector3(40f, 36f, 0f), 1f);
+            if (template == null)
+            {
+                Debug.LogWarning("[StageManager] Bringer boss template missing — fallback to scene Boss.");
+                ActivateSceneBoss();
+                return;
+            }
+
+            Vector3 spawnPos = new Vector3(6f, groundY, 0f);
+            GameObject instance = Instantiate(template, spawnPos, Quaternion.identity);
+            instance.SetActive(true);
+            MonsterSpawner.AlignBossFeetToGround(instance, groundY);
+            return;
+        }
+
+        ActivateSceneBoss();
+    }
+
+    void ActivateSceneBoss()
+    {
+        if (sceneBossRoot == null)
+        {
+            Debug.LogWarning("[StageManager] Boss wave but scene object 'Boss' not found.");
+            return;
+        }
+
+        if (!sceneBossRoot.activeSelf)
+            sceneBossRoot.SetActive(true);
+
+        if (sceneBossAi != null)
+            sceneBossAi.enabled = true;
+    }
+
+    public void NotifyMonsterUntracked(GameObject monster)
+    {
+        if (monster == null || stages == null)
+            return;
+
+        for (int i = 0; i < stages.Length; i++)
+        {
+            if (stages[i].spawner == null || !stages[i].spawner.activeInHierarchy)
+                continue;
+
+            MonsterSpawner spawner = stages[i].spawner.GetComponent<MonsterSpawner>();
+            spawner?.UntrackMonster(monster);
+        }
+    }
+
+    public void AddKill()
+    {
+        if (stageCleared || isTransitioning)
+            return;
+
+        currentKillCount++;
+        UpdateUI();
+
+        if (CanClearCurrentWave())
+            StageClear();
+    }
+
+    bool CanClearCurrentWave()
+    {
+        if (stages == null || currentStageIndex < 0 || currentStageIndex >= stages.Length)
+            return false;
+
+        int req = stages[currentStageIndex].requiredKills;
+        if (currentKillCount < req)
+            return false;
+
+        if (activeWaveSpawner == null)
+            return true;
+
+        if (activeWaveSpawner.GetTotalAliveCount() > 0)
+            return false;
+
+        return activeWaveSpawner.IsSpawnBudgetExhausted();
+    }
+
+    void StageClear()
+    {
+        stageCleared = true;
+
+        foreach (Stage stage in stages)
+        {
+            if (stage.spawner != null)
+                stage.spawner.SetActive(false);
+        }
+
+        DeactivateSceneBoss();
+
+        bool isFinalStage = currentStageIndex >= stages.Length - 1;
+
+        if (isFinalStage)
+        {
+            if (clearPanel != null)
+                clearPanel.SetActive(false);
+            if (finalClearText != null)
+                finalClearText.gameObject.SetActive(true);
+
+            CampaignProgress.MarkCleared(RunSessionState.SelectedCampaignStageIndex);
+        }
+        else if (clearPanel != null)
+        {
+            clearPanel.SetActive(false);
+            if (finalClearText != null)
+                finalClearText.gameObject.SetActive(false);
+        }
+
+        if (player != null && player.TryGetComponent(out PlayerController controller))
+            controller.HealToFull();
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayWaveClear();
+
+        if (isFinalStage)
+            return;
+
+        if (enableWaveBonusSelection && !SkillTestSession.FreezeWaveProgression)
+        {
+            BeginWaveBonusSelection();
+            return;
+        }
+
+        if (autoAdvanceWave)
+            StartCoroutine(CoAutoAdvanceWave());
+    }
+
+    void BeginWaveBonusSelection()
+    {
+        isTransitioning = true;
+        int clearedWave = currentStageIndex + 1;
+        PlayerController pc = player != null ? player.GetComponent<PlayerController>() : null;
+        PlayerDualSkillsGH bladeStorm = player != null ? player.GetComponent<PlayerDualSkillsGH>() : null;
+
+        WaveBonusManager.Ensure().BeginSelection(pc, bladeStorm, clearedWave, OnWaveBonusSelectionComplete);
+    }
+
+    void OnWaveBonusSelectionComplete()
+    {
+        isTransitioning = false;
+        if (autoAdvanceWave)
+            StartCoroutine(CoAutoAdvanceWave());
+    }
+
+    IEnumerator CoAutoAdvanceWave()
+    {
+        isTransitioning = true;
+        yield return new WaitForSeconds(Mathf.Max(0f, nextWaveStartDelay));
+        isTransitioning = false;
+        AdvanceToNextWaveOrFinish();
+    }
+
+    void AdvanceToNextWaveOrFinish()
+    {
+        if (clearPanel != null)
+            clearPanel.SetActive(false);
+
+        currentStageIndex++;
+        if (currentStageIndex < stages.Length)
+        {
+            StartStage(currentStageIndex);
+            return;
+        }
+
+        Debug.Log("[StageManager] Campaign run cleared. Returning to title.");
+        SceneManager.LoadScene("TitleScene");
+    }
+
+    public void RefreshWaveHudTexts() => UpdateUI();
+
+    void UpdateUI()
+    {
+        if (stages == null || stages.Length == 0)
+            return;
+
+        bool bossWave = IsBossWaveIndex(currentStageIndex);
+        string waveLabel = bossWave
+            ? $"보스 · {campaignBossName}"
+            : stages[currentStageIndex].stageName;
+
+        if (!string.IsNullOrEmpty(campaignDisplayName))
+            waveLabel = $"{campaignDisplayName} · {waveLabel}";
+
+        if (stageText != null)
+            stageText.text = waveLabel;
+
+        if (killText != null)
+        {
+            int req = stages[currentStageIndex].requiredKills;
+            int killsToGoal = Mathf.Max(0, req - currentKillCount);
+
+            if (IsBossWaveIndex(currentStageIndex))
+            {
+                killText.text = $"처치 {currentKillCount}/{req}  ·  목표까지 {killsToGoal}";
+                return;
+            }
+
+            int aliveOnField = activeWaveSpawner != null ? activeWaveSpawner.GetTotalAliveCount() : 0;
+            int spawnLeft = activeWaveSpawner != null
+                ? Mathf.Max(0, activeWaveSpawner.GetTotalMaxSpawnCount() - activeWaveSpawner.GetTotalSpawnedCount())
+                : 0;
+
+            killText.text = $"처치 {currentKillCount}/{req}  ·  필드 {aliveOnField}  ·  목표까지 {killsToGoal}";
+            if (spawnLeft > 0)
+                killText.text += $"  ·  출현대기 {spawnLeft}";
+        }
+    }
+}

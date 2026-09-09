@@ -1,0 +1,1 @@
+{"gameObjectRef":{"name":"Payer"},"componentRef":{"typeName":"PlayerSkillX"},"componentDiff":{"typeName":"PlayerSkillX","fields":[{"name":"enemyLayer","typeName":"UnityEngine.LayerMask","props":[{"name":"value","typeName":"System.Int32","value":64}]},{"name":"skillPoint","typeName":"UnityEngine.Transform","value":{"instanceID":44336}}]}}

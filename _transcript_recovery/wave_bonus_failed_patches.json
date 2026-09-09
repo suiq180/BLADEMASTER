@@ -1,0 +1,67 @@
+[
+  {
+    "line": 100,
+    "oldLen": 149,
+    "preview": "        // 웨이브 2: 미획득 스킬 중 1개 무조건 등장, 등급은 일반(Common) 고정\n        if (clearedWave "
+  },
+  {
+    "line": 100,
+    "oldLen": 289,
+    "preview": "    WaveBonusOffer[] BuildOneSkillPlusTwoStats(SkillTier skillTier)\n    {\n      "
+  },
+  {
+    "line": 102,
+    "oldLen": 199,
+    "preview": "    /// <summary>3칸 중 스킬 1칸 + 스탯 2칸. 미획득 스킬이 없으면 스탯 3칸.</summary>\n    /// <summa"
+  },
+  {
+    "line": 102,
+    "oldLen": 96,
+    "preview": "        return slots;\n    }\n\n    WaveBonusOffer[] BuildOneSkillPlusTwoStats(Skil"
+  },
+  {
+    "line": 226,
+    "oldLen": 154,
+    "preview": "public enum SkillOfferKind\n{\n    SlashDash,\n    SkillX,\n    DualGH,\n    BladeBol"
+  },
+  {
+    "line": 226,
+    "oldLen": 389,
+    "preview": "    PlayerController cachedPlayer;\n    PlayerSkillX cachedSkillX;\n    PlayerDual"
+  },
+  {
+    "line": 226,
+    "oldLen": 889,
+    "preview": "        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.SlashDash, cache"
+  },
+  {
+    "line": 226,
+    "oldLen": 599,
+    "preview": "        return kind switch\n        {\n            SkillOfferKind.SlashDash => g.s"
+  },
+  {
+    "line": 226,
+    "oldLen": 921,
+    "preview": "        if (cachedSkillX == null) cachedSkillX = cachedPlayer.GetComponent<Playe"
+  },
+  {
+    "line": 226,
+    "oldLen": 1143,
+    "preview": "            case SkillOfferKind.SlashDash:\n                gates.UnlockOrUpgrade"
+  },
+  {
+    "line": 226,
+    "oldLen": 1159,
+    "preview": "        return offer.skill switch\n        {\n            SkillOfferKind.SlashDash"
+  },
+  {
+    "line": 226,
+    "oldLen": 606,
+    "preview": "        return offer.skill switch\n        {\n            SkillOfferKind.SlashDash"
+  },
+  {
+    "line": 449,
+    "oldLen": 1817,
+    "preview": "        if (option1Text != null) option1Text.text = $\"[1] {FormatOfferLabel(curr"
+  }
+]

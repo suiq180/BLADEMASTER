@@ -1,0 +1,5 @@
+{
+  "csharpCode": "using UnityEngine; using System.Reflection; public class Script { public static object Main() { var sm = Object.FindAnyObjectByType<StageManager>(); if (sm == null) return \"StageManager not found\"; var m = typeof(StageManager).GetMethod(\"StartStage\", BindingFlags.Instance | BindingFlags.NonPublic); if (m == null) return \"StartStage method not found\"; m.Invoke(sm, new object[] { 2 }); return \"Jumped to stage index 2\"; } }",
+  "className": "Script",
+  "methodName": "Main"
+}

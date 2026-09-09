@@ -1,0 +1,299 @@
+    /// <summary>웨이브 2 전용: Q(교차 베기) 스킬 1칸 + 스탯 2칸. 컴포넌트 없을 때만 기존 랜덤 1스킬+2스탯으로 폴백.</summary>
+    WaveBonusOffer[] BuildWaveTwoOffers()
+    {
+        RefreshCachedSkillRefs();
+        if (cachedCrossSlash == null)
+            return BuildOneSkillPlusTwoStats(SkillTier.Common);
+
+        WaveBonusOffer qSkill = WaveBonusOffer.Skill(SkillOfferKind.CrossSlash, SkillTier.Common);
+        WaveBonusOffer[] slots = new WaveBonusOffer[3];
+        var taken = new bool[3];
+        var positions = new List<int> { 0, 1, 2 };
+        Shuffle(positions);
+        int skillPos = positions[0];
+        slots[skillPos] = qSkill;
+        taken[skillPos] = true;
+
+        var statPool = NewShuffledFullStatList();
+        int statIdx = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            if (taken[i]) continue;
+            slots[i] = WaveBonusOffer.Stat(statPool[statIdx % statPool.Count]);
+            statIdx++;
+        }
+
+        return slots;
+    }
+
+    WaveBonusOffer[] BuildOneSkillPlusTwoStats(SkillTier skillTier)
+    {
+        RefreshCachedSkillRefs();
+        var usedKinds = new HashSet<SkillOfferKind>();
+        if (!TryPickRandomSkillOffer(usedKinds, skillTier, out WaveBonusOffer sk))
+            return BuildThreeRandomStats();
+
+=====PATCH=====
+
+    PlayerController cachedPlayer;
+    PlayerDualSkillsGH cachedBladeStorm;
+    PlayerSlashDashSkill cachedSlashDash;
+    PlayerBladeBoltSkill cachedBladeBolt;
+    PlayerCrossSlashSkill cachedCrossSlash;
+
+=====PATCH=====
+
+    public void BeginSelection(PlayerController player, PlayerDualSkillsGH bladeStorm, int clearedWaveNumber, Action onCompleted)
+    {
+        if (selecting) return;
+
+        cachedPlayer = player;
+        cachedBladeStorm = bladeStorm;
+        cachedSlashDash = player != null ? player.GetComponent<PlayerSlashDashSkill>() : null;
+
+=====PATCH=====
+
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.SlashDash, cachedSlashDash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.BladeBolt, cachedBladeBolt != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.CrossSlash, cachedCrossSlash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.BladeStorm, cachedBladeStorm != null);
+
+=====PATCH=====
+
+        return kind switch
+        {
+            SkillOfferKind.SlashDash => g.slashDashUnlocked,
+            SkillOfferKind.BladeBolt => g.bladeBoltUnlocked,
+            SkillOfferKind.CrossSlash => g.crossSlashUnlocked,
+            SkillOfferKind.BladeStorm => g.bladeStormUnlocked,
+            _ => false
+        };
+
+=====PATCH=====
+
+        if (cachedBladeStorm == null) cachedBladeStorm = cachedPlayer.GetComponent<PlayerDualSkillsGH>();
+        if (cachedSlashDash == null) cachedSlashDash = cachedPlayer.GetComponent<PlayerSlashDashSkill>();
+        if (cachedBladeBolt == null) cachedBladeBolt = cachedPlayer.GetComponent<PlayerBladeBoltSkill>();
+        if (cachedCrossSlash == null) cachedCrossSlash = cachedPlayer.GetComponent<PlayerCrossSlashSkill>();
+
+=====PATCH=====
+
+            case SkillOfferKind.SlashDash:
+                gates.UnlockOrUpgradeSlashDash(offer.skillTier);
+                break;
+            case SkillOfferKind.BladeBolt:
+                gates.UnlockOrUpgradeBladeBolt(offer.skillTier);
+                break;
+            case SkillOfferKind.CrossSlash:
+                gates.UnlockOrUpgradeCrossSlash(offer.skillTier);
+                break;
+            case SkillOfferKind.BladeStorm:
+                gates.UnlockOrUpgradeBladeStorm(offer.skillTier);
+                break;
+
+=====PATCH=====
+
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 슬래시 대시 (E) [{upTag}]",
+            SkillOfferKind.BladeBolt =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 원거리 검기 (W) [{upTag}]",
+            SkillOfferKind.CrossSlash =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 교차 베기 (Q) [{upTag}]",
+            SkillOfferKind.BladeStorm =>
+                $"{SkillTierUtil.ShortKo(offer.skillTier)} 검기난무 (R) [{upTag}]",
+            _ => offer.skill.ToString()
+        };
+
+=====PATCH=====
+
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash => g.slashDashUnlocked,
+            SkillOfferKind.BladeBolt => g.bladeBoltUnlocked,
+            SkillOfferKind.CrossSlash => g.crossSlashUnlocked,
+            SkillOfferKind.BladeStorm => g.bladeStormUnlocked,
+            _ => false
+        };
+
+=====PATCH=====
+
+    void Pick(int optionIndex)
+    {
+        if (!selecting || currentOffers == null || optionIndex < 0 || optionIndex >= currentOffers.Length) return;
+
+        WaveBonusOffer picked = currentOffers[optionIndex];
+        selecting = false;
+        SetPanel(false);
+
+        if (SkillTestSession.FreezeWaveProgression)
+        {
+            ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+            CompletePick();
+            return;
+        }
+
+        RunInventoryManager.Ensure();
+        if (RunInventoryState.TryAddToFirstEmpty(picked, out _))
+        {
+            ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+            CompletePick();
+            return;
+        }
+
+        RunInventoryManager.Instance.BeginSwapAfterWavePick(picked, cachedPlayer, cachedBladeStorm, CompletePick);
+    }
+
+    void CompletePick()
+    {
+        if (pauseDuringSelection)
+            Time.timeScale = 1f;
+
+        Action callback = onPicked;
+        onPicked = null;
+        callback?.Invoke();
+    }
+
+    public static string FormatOfferLabel(WaveBonusOffer offer) => Instance != null
+        ? Instance.FormatOfferLabelInstance(offer)
+        : FormatOfferLabelFallback(offer);
+
+    string FormatOfferLabelInstance(WaveBonusOffer offer) => FormatOfferLabelFallback(offer);
+
+    static string FormatOfferLabelFallback(WaveBonusOffer offer)
+    {
+        if (!offer.isSkill)
+        {
+            return offer.stat switch
+            {
+                StatOfferKind.MaxHealthPlus20 => "체력 +20 · 즉시 회복 +25",
+                StatOfferKind.MaxStaminaPlus15 => "최대 스태미나 +15",
+                StatOfferKind.MoveSpeedPlus5Pct => "이동 속도 +5%",
+                StatOfferKind.AttackSpeedPlus5Pct => "공격 속도 +5%",
+                StatOfferKind.PotionCooldownDown12Pct => "물약 쿨타임 -12%",
+                StatOfferKind.PotionHealPlus10 => "물약 회복량 +10",
+                StatOfferKind.IncomingDamageDown5Pct => "받는 피해 -5%",
+                _ => offer.stat.ToString()
+            };
+        }
+
+        string tier = SkillTierUtil.ShortKo(offer.skillTier);
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash => $"{tier} 슬래시 대시 (E)",
+            SkillOfferKind.BladeBolt => $"{tier} 원거리 검기 (W)",
+            SkillOfferKind.CrossSlash => $"{tier} 교차 베기 (Q)",
+            SkillOfferKind.BladeStorm => $"{tier} 검기난무 (R)",
+            _ => offer.skill.ToString()
+        };
+    }
+
+    public void ApplyOffer(WaveBonusOffer offer, PlayerController player, PlayerDualSkillsGH bladeStorm)
+    {
+        cachedPlayer = player;
+        cachedBladeStorm = bladeStorm;
+        RefreshCachedSkillRefs();
+
+        if (offer.isSkill)
+        {
+            ApplySkillOffer(offer);
+            return;
+        }
+
+        if (cachedPlayer == null)
+            cachedPlayer = FindAnyObjectByType<PlayerController>();
+        if (cachedPlayer == null) return;
+
+=====PATCH=====
+
+        }
+    }
+
+    public void RevokeOffer(WaveBonusOffer offer, PlayerController player)
+    {
+        if (offer.isSkill)
+            return;
+
+        cachedPlayer = player ?? FindAnyObjectByType<PlayerController>();
+        if (cachedPlayer == null) return;
+
+        switch (offer.stat)
+        {
+            case StatOfferKind.MaxHealthPlus20:
+                cachedPlayer.IncreaseMaxHealth(-20);
+                break;
+            case StatOfferKind.MaxStaminaPlus15:
+                cachedPlayer.IncreaseMaxStamina(-15f);
+                break;
+            case StatOfferKind.MoveSpeedPlus5Pct:
+                cachedPlayer.moveSpeed /= 1.05f;
+                break;
+            case StatOfferKind.AttackSpeedPlus5Pct:
+                cachedPlayer.AddAttackSpeedBonusPercent(-5f);
+                break;
+            case StatOfferKind.PotionCooldownDown12Pct:
+                cachedPlayer.AddPotionCooldownReductionPercent(-12f);
+                break;
+            case StatOfferKind.PotionHealPlus10:
+                cachedPlayer.AddPotionHealBonusFlat(-10);
+                break;
+            case StatOfferKind.IncomingDamageDown5Pct:
+                cachedPlayer.AddIncomingDamageReductionPercent(-5f);
+                break;
+        }
+    }
+
+    void ApplySkillOffer(WaveBonusOffer offer)
+
+=====PATCH=====
+
+        if (option1Text != null) option1Text.text = $"[1] {FormatOfferLabelInstance(currentOffers[0])}";
+        if (option2Text != null) option2Text.text = $"[2] {FormatOfferLabelInstance(currentOffers[1])}";
+        if (option3Text != null) option3Text.text = $"[3] {FormatOfferLabelInstance(currentOffers[2])}";
+
+        if (helpText != null)
+        {
+            string inv = SkillTestSession.FreezeWaveProgression
+                ? ""
+                : $" · 인벤 {RunInventoryState.OccupiedCount}/{RunInventoryState.SlotCount}";
+            helpText.text = $"1 / 2 / 3 선택 (약 {Mathf.CeilToInt(autoPickSeconds)}초 후 자동){inv}";
+        }
+    }
+
+    string FormatOfferLabelInstance(WaveBonusOffer offer)
+    {
+        if (!offer.isSkill)
+            return FormatOfferLabelFallback(offer);
+
+        bool up = SkillAlreadyHeld(offer);
+        string upTag = up ? "강화" : "습득";
+        return $"{FormatOfferLabelFallback(offer)} [{upTag}]";
+    }
+
+=====PATCH=====
+
+    public static string FormatOfferLabel(WaveBonusOffer offer) => Instance != null
+        ? Instance.FormatOfferLabelInstance(offer)
+        : FormatOfferLabelFallback(offer);
+
+    static string FormatOfferLabelFallback(WaveBonusOffer offer)
+
+=====PATCH=====
+
+    /// <summary>웨이브 보상 UI·일시정지를 강제 종료(보스 웨이브 점프 등 디버그용). onCompleted 콜백은 호출하지 않습니다.</summary>
+    public void ForceAbortSelection()
+    {
+        if (!selecting) return;
+        selecting = false;
+        onPicked = null;
+        currentOffers = null;
+        if (pauseDuringSelection)
+            Time.timeScale = 1f;
+        SetPanel(false);
+    }
+
+    void CompletePick()
+    {
+        if (pauseDuringSelection)
+            Time.timeScale = 1f;
