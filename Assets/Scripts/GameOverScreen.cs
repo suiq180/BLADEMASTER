@@ -84,6 +84,8 @@ public class GameOverScreen : MonoBehaviour
             Time.timeScale = cachedTimeScale <= 0f ? 1f : cachedTimeScale;
             instance = null;
             SceneManager.LoadScene(TitleSceneName);
+            // DontDestroyOnLoad 오버레이라 씬 로드만으로는 안 사라짐 — 직접 제거.
+            Destroy(gameObject);
         }
     }
 
