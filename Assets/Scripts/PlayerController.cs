@@ -1,0 +1,1092 @@
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using System.Collections;
+
+/// <summary>피격 플래시를 애니 이후에 적용하려고 실행 순서만 늦춤.</summary>
+[DefaultExecutionOrder(500)]
+public class PlayerController : MonoBehaviour
+{
+    /// <summary>스킬/투사체 등 외부 스크립트가 히트스탑·카메라 셰이크를 요청할 때 쓰는 참조. CameraFollow.Instance와 동일한 패턴.</summary>
+    public static PlayerController Instance { get; private set; }
+
+    [Header("이동")]
+    [InspectorName("이동 속도")]
+    public float moveSpeed = 6.2f;
+    [InspectorName("점프 힘")]
+    public float jumpForce = 8.5f;
+
+    [Header("발자국 효과음")]
+    [SerializeField, InspectorName("발자국 사용")]
+    bool footstepSfxEnabled = true;
+    [SerializeField, Min(0.12f), InspectorName("발자국 최소 간격(초)")]
+    float footstepMinInterval = 0.28f;
+    [SerializeField, Min(0.12f), InspectorName("발자국 최대 간격(초)")]
+    float footstepMaxInterval = 0.42f;
+    [SerializeField, Min(0.05f), InspectorName("발자국 최소 수평 속도")]
+    float footstepMinHorizontalSpeed = 0.38f;
+    float nextFootstepAllowedTime;
+
+    [Header("입력 키")]
+    [InspectorName("점프 키")]
+    public KeyCode jumpKey = KeyCode.Space;
+    [InspectorName("평타 키")]
+    public KeyCode attackKey = KeyCode.A;
+    [InspectorName("입력 디버그 로그")]
+    public bool debugInput = false;
+
+    [Header("게임 UI")]
+    [InspectorName("게임 오버 관리자")]
+    public GameOverManager gameOverManager;
+
+    [Header("지면 판정")]
+    [InspectorName("지면 체크 위치")]
+    public Transform groundCheck;
+    [InspectorName("지면 체크 반경")]
+    public float groundCheckRadius = 0.2f;
+    [InspectorName("지면 레이어")]
+    public LayerMask groundLayer;
+
+    [Header("평타(공격)")]
+    [InspectorName("평타 모션 길이(초)")]
+    public float attackDuration = 0.38f;
+
+    [Tooltip("웨이브 보상 등으로 누적된 공격 속도 보너스(%). 예: 15이면 약 15% 빠른 평타.")]
+    float attackSpeedBonusPercent;
+
+    [Tooltip("웨이브 보너스: 물약 쿨타임 추가 감소(%, 최대 누적 60%).")]
+    float bonusPotionCooldownReductionPercent;
+
+    [Tooltip("웨이브 보너스: 물약 기본 회복량(healAmount)에 더해지는 회복량.")]
+    int bonusPotionHealFlat;
+
+    [Tooltip("웨이브 보너스: 일반 피격 시 받는 데미지 추가 감소(%, 최대 누적 65%). TryPayHealthCost 등은 제외.")]
+    float bonusIncomingDamageReductionPercent;
+
+    /// <summary>체비·체력 대가처럼 명시적인 체대가 피해를 비율 줄이려면 이 경로 대신 따로 처리.</summary>
+    public const float MaxBonusPotionCooldownReductionPercent = 60f;
+
+    public const float MaxBonusIncomingDamageReductionPercent = 65f;
+    [InspectorName("평타 데미지")]
+    public int attackDamage = 22;
+    [InspectorName("평타 판정 반경")]
+    public float attackRange = 1.45f;
+    [InspectorName("평타 판정 위치")]
+    public Transform attackPoint;
+    [InspectorName("적 레이어")]
+    public LayerMask enemyLayer;
+
+    [Header("평타 이펙트")]
+    [Tooltip("공격 시 Attack Point 위치에 생성할 프리팹 (Particle System 등). 비우면 재생하지 않음.")]
+    [InspectorName("평타 이펙트 프리팹")]
+    public GameObject attackEffectPrefab;
+    [Tooltip("프리팹에 ParticleSystem이 없을 때 자동 제거까지 걸리는 시간(초).")]
+    [InspectorName("이펙트 제거 대기(초)")]
+    public float attackEffectDestroyAfter = 3f;
+
+    [Header("스킬 밸런스 (데미지·범위·쿨 등 한곳에서 통합)")]
+    [Tooltip("켜면 아래 시트 값이 각 스킬 컴포넌트 필드에 덮어씌워집니다(에디터 OnValidate + 플레이 Awake).")]
+    [SerializeField, InspectorName("밸런스 시트 적용")]
+    bool applySkillBalanceSheet = true;
+    [SerializeField, InspectorName("스킬 밸런스 시트")]
+    PlayerSkillBalanceSheet skillBalance = new PlayerSkillBalanceSheet();
+    [Tooltip("플레이어 오브젝트 선택 시 씬 뷰에 스킬 판정 범위(박스·원·레인 등)를 겹쳐 그립니다.")]
+    [SerializeField, InspectorName("씬 뷰 스킬 범위 기즈모")]
+    bool drawSkillRangeGizmos = true;
+
+    [Header("체력")]
+    [InspectorName("최대 체력")]
+    public int maxHealth = 220;
+    [Tooltip("피격 후 이 시간(초) 동안 추가 피격을 무시합니다.")]
+    [InspectorName("피격 무적 시간(초)")]
+    public float hurtInvulnerabilityDuration = 0.35f;
+    [Tooltip("피격 시 흰색 점멸 총 시간(초, unscaled). 무적과 별개.")]
+    [InspectorName("피격 점멸 시간(초)")]
+    public float hitFlashDuration = 0.28f;
+    [Tooltip("점멸 주파수(Hz, unscaled). 높을수록 빠르게 깜빡입니다.")]
+    [InspectorName("피격 점멸 주파수(Hz)")]
+    public float hitFlashBlinkHz = 12f;
+    [Tooltip("점멸 '꺼짐' 구간에서 원래 색에 곱할 밝기. 스프라이트 색이 이미 (1,1,1)이면 흰↔흰으로 안 보이므로 1 미만으로 두세요.")]
+    [Range(0.08f, 1f)]
+    [InspectorName("점멸 어두운 구간 밝기")]
+    public float hitFlashDarkPhaseBrightness = 0.38f;
+    private int currentHealth;
+    [InspectorName("체력 슬라이더")]
+    public Slider hpSlider;
+
+    [Header("스태미나")]
+    [InspectorName("최대 스태미나")]
+    public float maxStamina = 110f;
+    [InspectorName("초당 스태미나 회복")]
+    public float staminaRegenPerSecond = 22f;
+    [InspectorName("스태미나 사용 후 회복 지연(초)")]
+    public float staminaRegenDelayAfterUse = 0.5f;
+    [InspectorName("스태미나 슬라이더")]
+    public Slider staminaSlider;
+    private float currentStamina;
+    private float lastStaminaUseTime = -999f;
+
+    [Header("대시")]
+    [InspectorName("대시 키")]
+    public KeyCode dashKey = KeyCode.LeftShift;
+    [InspectorName("대시 속도")]
+    public float dashSpeed = 13.5f;
+    [InspectorName("대시 지속(초)")]
+    public float dashDuration = 0.12f;
+    [InspectorName("대시 재사용 대기(초)")]
+    public float dashCooldown = 0.35f;
+    [InspectorName("대시 스태미나 소모")]
+    public float dashStaminaCost = 22f;
+    private float lastDashTime = -999f;
+    private bool isDashing = false;
+    [Header("대시 UI")]
+    [Tooltip("Filled Image (Horizontal). 비우면 무시.")]
+    [InspectorName("대시 게이지 이미지")]
+    public Image dashGaugeFill;
+    [InspectorName("대시 준비됨 색")]
+    public Color dashGaugeReadyColor = new Color(0.15f, 0.55f, 1f, 1f);
+    [InspectorName("대시 대기 중 색")]
+    public Color dashGaugeNotReadyColor = new Color(0.22f, 0.38f, 0.58f, 0.92f);
+
+    [Header("점프")]
+    [InspectorName("최대 점프 횟수")]
+    public int maxJumpCount = 2;   // 최대 점프 횟수 (2단 점프)
+    private int jumpCount = 0;     // 현재 점프 횟수
+
+    private Rigidbody2D rb;
+    private Animator anim;
+    private SpriteRenderer sprite;
+
+    [Header("물약")]
+    [InspectorName("물약 회복량")]
+    public int healAmount = 40;                      // 인스펙터에서 회복량 조절 가능
+    [InspectorName("물약 재사용 대기(초)")]
+    public float potionCooldown = 10f;               // 인스펙터에서 쿨타임 조절 가능
+
+    private float lastPotionTime = -999f;            // 마지막 포션 사용 시간 저장 (초)
+
+    [Header("물약 UI")]
+    [InspectorName("물약 쿨 오버레이 이미지")]
+    public Image cooldownOverlay;                     // 쿨타임 회색 오버레이 이미지
+    [InspectorName("물약 쿨 텍스트")]
+    public TMP_Text cooldownText;                     // 쿨타임 남은 시간 텍스트 (TMP 사용해도 무방)
+
+
+    private float horizontalInput;
+    /// Skill scripts (slash dash 등)가 이 플래그 동안 매 FixedUpdate에서 직접 velocity를 덮어씁니다.
+    public bool SkillDrivesRigidbodyMovement { get; private set; }
+    private bool isGrounded;
+    private bool isAttacking = false;
+
+    /// <summary>G(검기난무) 연출 중: 이동·점프·대시·평타 입력 무시, 속도 0으로 제자리 고정.</summary>
+    bool bladeStormPresentationLock;
+    private float nextDamageAllowedTime = -999f;
+    private Coroutine attackRoutine;
+
+    SpriteRenderer[] hitFlashRenderers;
+    Color[] hitFlashBaseColors;
+    float hitFlashEndUnscaled = -999f;
+    bool hitFlashActive;
+    MaterialPropertyBlock hitFlashMpb;
+    static readonly int ShaderIdColor = Shader.PropertyToID("_Color");
+    static readonly int ShaderIdRendererColor = Shader.PropertyToID("_RendererColor");
+    static readonly int ShaderIdBaseColor = Shader.PropertyToID("_BaseColor");
+
+    void Awake()
+    {
+        Instance = this;
+
+        attackKey = KeyCode.A;
+        jumpKey = KeyCode.Space;
+
+        AudioManager.EnsureExists();
+        hitFlashMpb = new MaterialPropertyBlock();
+        rb = GetComponent<Rigidbody2D>();
+        anim = GetComponent<Animator>();
+        sprite = GetComponent<SpriteRenderer>();
+        if (sprite == null)
+            sprite = GetComponentInChildren<SpriteRenderer>(true);
+        CacheHitFlashRenderers();
+
+        if (cooldownOverlay != null)
+            cooldownOverlay.fillAmount = 0f;
+
+        if (cooldownText != null)
+            cooldownText.text = "";
+
+        currentHealth = maxHealth;
+        if (hpSlider != null)
+        {
+            hpSlider.maxValue = maxHealth;
+            hpSlider.value = currentHealth;
+        }
+
+        currentStamina = maxStamina;
+        if (staminaSlider != null)
+        {
+            staminaSlider.maxValue = maxStamina;
+            staminaSlider.value = currentStamina;
+        }
+
+        if (dashGaugeFill != null)
+        {
+            dashGaugeFill.fillAmount = 1f;
+            dashGaugeFill.color = dashGaugeReadyColor;
+        }
+
+        if (GetComponent<PlayerSkillUnlocks>() == null)
+            gameObject.AddComponent<PlayerSkillUnlocks>();
+
+        if (GetComponent<PlayerBladeBoltSkill>() == null)
+            gameObject.AddComponent<PlayerBladeBoltSkill>();
+        if (GetComponent<PlayerCrossSlashSkill>() == null)
+            gameObject.AddComponent<PlayerCrossSlashSkill>();
+        if (GetComponent<PlayerSlashDashSkill>() == null)
+            gameObject.AddComponent<PlayerSlashDashSkill>();
+        if (GetComponent<PlayerDualSkillsGH>() == null)
+            gameObject.AddComponent<PlayerDualSkillsGH>();
+
+        WireSkillReferencesIfNeeded();
+        ApplySkillBalanceFromInspector();
+    }
+
+    void WireSkillReferencesIfNeeded()
+    {
+        PlayerDualSkillsGH dual = GetComponent<PlayerDualSkillsGH>();
+        if (dual != null && dual.skillPoint == null && attackPoint != null)
+            dual.skillPoint = attackPoint;
+    }
+
+    void Start()
+    {
+        SkillTestSession.TryApplySandboxToPlayer(this);
+    }
+
+    void OnDisable()
+    {
+        bladeStormPresentationLock = false;
+        EndHitFlashVisuals();
+        if (hitstopRoutine != null)
+        {
+            StopCoroutine(hitstopRoutine);
+            hitstopRoutine = null;
+            Time.timeScale = 1f;
+        }
+        // 2026-08-14 버그수정: 공격 코루틴이 중간에 끊기면(오브젝트 비활성화 등)
+        // isAttacking이 true로 고착되어 이후 공격/이동이 영구 차단되는 문제 수정.
+        if (attackRoutine != null)
+        {
+            StopCoroutine(attackRoutine);
+            attackRoutine = null;
+        }
+        isAttacking = false;
+    }
+
+    void OnDestroy()
+    {
+        EndHitFlashVisuals();
+    }
+
+    void Update()
+    {
+        UpdatePotionCooldownUI();
+        UpdateDashGaugeUI();
+        GroundCheck();
+
+        RegenStamina();
+        HandleInput();
+        UpdateAnimations();
+    }
+
+    void LateUpdate()
+    {
+        ApplyHitFlashVisual();
+    }
+
+    void CacheHitFlashRenderers()
+    {
+        hitFlashRenderers = GetComponentsInChildren<SpriteRenderer>(true);
+        if (hitFlashRenderers == null || hitFlashRenderers.Length == 0)
+        {
+            hitFlashBaseColors = null;
+            return;
+        }
+
+        hitFlashBaseColors = new Color[hitFlashRenderers.Length];
+        for (int i = 0; i < hitFlashRenderers.Length; i++)
+        {
+            if (hitFlashRenderers[i] != null)
+                hitFlashBaseColors[i] = hitFlashRenderers[i].color;
+        }
+    }
+
+    void EnsureHitFlashMpb()
+    {
+        if (hitFlashMpb == null)
+            hitFlashMpb = new MaterialPropertyBlock();
+    }
+
+    void ApplyHitFlashVisual()
+    {
+        if (!Application.isPlaying) return;
+
+        EnsureHitFlashMpb();
+
+        if (hitFlashRenderers == null || hitFlashBaseColors == null ||
+            hitFlashRenderers.Length == 0 ||
+            hitFlashBaseColors.Length != hitFlashRenderers.Length)
+        {
+            if (hitFlashActive)
+                EndHitFlashVisuals();
+            return;
+        }
+
+        if (Time.unscaledTime >= hitFlashEndUnscaled)
+        {
+            if (hitFlashActive)
+                EndHitFlashVisuals();
+            return;
+        }
+
+        if (!hitFlashActive) return;
+
+        float hz = Mathf.Max(4f, hitFlashBlinkHz);
+        bool whitePhase = (Mathf.FloorToInt(Time.unscaledTime * hz) % 2) == 0;
+
+        for (int i = 0; i < hitFlashRenderers.Length; i++)
+        {
+            SpriteRenderer sr = hitFlashRenderers[i];
+            if (sr == null) continue;
+
+            if (whitePhase)
+            {
+                sr.color = Color.white;
+                hitFlashMpb.Clear();
+                hitFlashMpb.SetColor(ShaderIdColor, Color.white);
+                hitFlashMpb.SetColor(ShaderIdRendererColor, Color.white);
+                hitFlashMpb.SetColor(ShaderIdBaseColor, Color.white);
+                sr.SetPropertyBlock(hitFlashMpb);
+            }
+            else
+            {
+                Color dim = HitFlashDarkPhaseColor(hitFlashBaseColors[i]);
+                sr.color = dim;
+                hitFlashMpb.Clear();
+                hitFlashMpb.SetColor(ShaderIdColor, dim);
+                hitFlashMpb.SetColor(ShaderIdRendererColor, dim);
+                hitFlashMpb.SetColor(ShaderIdBaseColor, dim);
+                sr.SetPropertyBlock(hitFlashMpb);
+            }
+        }
+    }
+
+    /// <summary>스프라이트가 원래부터 흰색이어도 번쩍임이 보이도록 어두운 페이즈 색.</summary>
+    Color HitFlashDarkPhaseColor(Color baseCol)
+    {
+        float m = Mathf.Clamp(hitFlashDarkPhaseBrightness, 0.08f, 1f);
+        return new Color(baseCol.r * m, baseCol.g * m, baseCol.b * m, baseCol.a);
+    }
+
+    void EndHitFlashVisuals()
+    {
+        if (hitFlashRenderers != null && hitFlashBaseColors != null)
+        {
+            for (int i = 0; i < hitFlashRenderers.Length; i++)
+            {
+                SpriteRenderer sr = hitFlashRenderers[i];
+                if (sr == null) continue;
+                sr.SetPropertyBlock(null);
+                sr.color = hitFlashBaseColors[i];
+            }
+        }
+
+        hitFlashActive = false;
+    }
+
+    void UpdateDashGaugeUI()
+    {
+        if (dashGaugeFill == null) return;
+
+        bool cooldownOk = Time.time - lastDashTime >= dashCooldown;
+        bool staminaOk = currentStamina >= dashStaminaCost;
+
+        if (!cooldownOk)
+            dashGaugeFill.fillAmount = Mathf.Clamp01((Time.time - lastDashTime) / dashCooldown);
+        else if (!staminaOk)
+            dashGaugeFill.fillAmount = Mathf.Clamp01(currentStamina / dashStaminaCost);
+        else
+            dashGaugeFill.fillAmount = 1f;
+
+        dashGaugeFill.color = cooldownOk && staminaOk ? dashGaugeReadyColor : dashGaugeNotReadyColor;
+    }
+
+    void UpdatePotionCooldownUI()
+    {
+        float cd = EffectivePotionCooldownSeconds;
+        float timeSinceLastPotion = Time.time - lastPotionTime;
+        float remaining = cd - timeSinceLastPotion;
+
+        if (remaining > 0)
+        {
+            if (cooldownOverlay != null)
+                cooldownOverlay.fillAmount = remaining / Mathf.Max(0.01f, cd);
+
+            if (cooldownText != null)
+                cooldownText.text = $"<color=#FFD4A8>쿨 {remaining:0.0}s</color>";
+        }
+        else
+        {
+            if (cooldownOverlay != null)
+                cooldownOverlay.fillAmount = 0f;
+
+            if (cooldownText != null)
+                cooldownText.text = "<color=#8CEB9A>X 사용 가능</color>";
+        }
+    }
+
+
+    void FixedUpdate()
+    {
+        if (rb == null || currentHealth <= 0 || rb.bodyType != RigidbodyType2D.Dynamic)
+            return;
+
+        if (isDashing)
+        {
+            return;
+        }
+
+        if (SkillDrivesRigidbodyMovement)
+            return;
+
+        if (bladeStormPresentationLock)
+        {
+            rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        if (isAttacking)
+        {
+            rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
+            return;
+        }
+
+        rb.linearVelocity = new Vector2(horizontalInput * moveSpeed, rb.linearVelocity.y);
+    }
+
+    void TryUsePotion()
+    {
+        if (Time.time - lastPotionTime < EffectivePotionCooldownSeconds) return;
+        if (currentHealth <= 0 || currentHealth >= maxHealth) return;
+        currentHealth = Mathf.Min(currentHealth + EffectivePotionHealAmount, maxHealth);
+        if (hpSlider != null)
+            hpSlider.value = currentHealth;
+        lastPotionTime = Time.time;
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayPlayerPotion();
+        if (cooldownOverlay != null)
+            cooldownOverlay.fillAmount = 1f;
+    }
+
+    void HandleInput()
+    {
+        if (Input.GetKeyDown(KeyCode.X))
+        {
+            TryUsePotion();
+        }
+
+        if (debugInput)
+        {
+            if (Input.GetKeyDown(dashKey)) Debug.Log($"[Input] Dash key down. isAttacking={isAttacking} isDashing={isDashing}");
+            if (Input.GetKeyDown(jumpKey)) Debug.Log($"[Input] Jump key down. jumpCount={jumpCount}/{maxJumpCount} isGrounded={isGrounded} isAttacking={isAttacking} isDashing={isDashing}");
+            if (Input.GetKeyDown(attackKey)) Debug.Log($"[Input] Attack key down. isAttacking={isAttacking} isDashing={isDashing}");
+        }
+
+        if (isAttacking || bladeStormPresentationLock) return;
+
+        if (SkillDrivesRigidbodyMovement) return;
+
+        horizontalInput = 0f;
+        if (Input.GetKey(KeyCode.LeftArrow))
+            horizontalInput = -1f;
+        else if (Input.GetKey(KeyCode.RightArrow))
+            horizontalInput = 1f;
+
+        if (horizontalInput != 0)
+            sprite.flipX = horizontalInput < 0;
+
+        if (Input.GetKeyDown(dashKey))
+        {
+            TryDash();
+        }
+
+        if (Input.GetKeyDown(jumpKey) && jumpCount < maxJumpCount)
+        {
+            Jump();
+        }
+
+
+        if (Input.GetKeyDown(attackKey))
+        {
+            Attack();
+        }
+
+    }
+
+    void RegenStamina()
+    {
+        if (currentStamina >= maxStamina) return;
+        if (Time.time - lastStaminaUseTime < staminaRegenDelayAfterUse) return;
+
+        currentStamina = Mathf.Min(maxStamina, currentStamina + staminaRegenPerSecond * Time.deltaTime);
+        if (staminaSlider != null) staminaSlider.value = currentStamina;
+    }
+
+    public bool TrySpendStamina(float amount)
+    {
+        if (amount <= 0f) return true;
+        if (currentStamina < amount) return false;
+
+        currentStamina -= amount;
+        lastStaminaUseTime = Time.time;
+        if (staminaSlider != null) staminaSlider.value = currentStamina;
+        return true;
+    }
+
+    public void RefillStamina()
+    {
+        currentStamina = maxStamina;
+        if (staminaSlider != null) staminaSlider.value = currentStamina;
+    }
+
+    public bool IsDead => currentHealth <= 0;
+    /// <summary>구형 피격 경직 플래그는 제거됨. 호환용으로 항상 false.</summary>
+    public bool IsHurt => false;
+    public bool IsAttacking => isAttacking;
+    public bool IsDashing => isDashing;
+    public int CurrentHealth => currentHealth;
+    public float CurrentStamina => currentStamina;
+    public float MaxStamina => maxStamina;
+
+    public bool CanUseAction()
+    {
+        return !IsDead && !isAttacking && !isDashing && !SkillDrivesRigidbodyMovement && !bladeStormPresentationLock;
+    }
+
+    public bool BladeStormPresentationLocked => bladeStormPresentationLock;
+
+    public void SetBladeStormPresentationLock(bool active)
+    {
+        bladeStormPresentationLock = active;
+        if (active && rb != null && rb.bodyType == RigidbodyType2D.Dynamic)
+            rb.linearVelocity = Vector2.zero;
+    }
+
+    /// <summary>검기난무 연출용: 평타와 동일한 공속 보정으로 공격 클립이 끝 근처까지 재생되는 대기 시간(초).</summary>
+    public float BladeStormAttackToFreezeWaitSeconds(float normalizedEnd = 0.88f)
+    {
+        float atkSpd = Mathf.Max(0.2f, 1f + attackSpeedBonusPercent / 100f);
+        return Mathf.Max(0.05f, attackDuration * Mathf.Clamp01(normalizedEnd) / atkSpd);
+    }
+
+    public void SetSkillDrivesRigidbodyMovement(bool value)
+    {
+        SkillDrivesRigidbodyMovement = value;
+    }
+
+    void TryDash()
+    {
+        if (isDashing) return;
+        if (SkillDrivesRigidbodyMovement) return;
+        if (Time.time - lastDashTime < dashCooldown) return;
+        if (isAttacking || bladeStormPresentationLock) return;
+        if (!TrySpendStamina(dashStaminaCost)) return;
+
+        float dir = horizontalInput;
+        if (Mathf.Abs(dir) < 0.01f)
+        {
+            dir = sprite != null && sprite.flipX ? -1f : 1f;
+        }
+
+        lastDashTime = Time.time;
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayPlayerDash();
+        StartCoroutine(DashRoutine(dir));
+    }
+
+    System.Collections.IEnumerator DashRoutine(float direction)
+    {
+        isDashing = true;
+
+        float endTime = Time.time + dashDuration;
+        while (Time.time < endTime)
+        {
+            rb.linearVelocity = new Vector2(direction * dashSpeed, rb.linearVelocity.y);
+            yield return null;
+        }
+
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        isDashing = false;
+    }
+    void Jump()
+    {
+        if (bladeStormPresentationLock) return;
+        if (SkillDrivesRigidbodyMovement) return;
+
+        rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+        anim.SetBool("isJumping", true);
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayPlayerJump();
+
+        jumpCount++;
+    }
+
+    void GroundCheck()
+
+    {
+        isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+       
+        if (isGrounded)
+        {
+            anim.SetBool("isJumping", false);
+            jumpCount = 0;
+        }
+    }
+
+    public void Attack()
+    {
+        if (isAttacking || isDashing || IsDead || SkillDrivesRigidbodyMovement || bladeStormPresentationLock) return;
+
+        if (attackRoutine != null)
+            StopCoroutine(attackRoutine);
+        attackRoutine = StartCoroutine(AttackRoutine());
+    }
+
+    IEnumerator AttackRoutine()
+    {
+        isAttacking = true;
+        anim.SetTrigger("isAttacking");
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayPlayerAttack();
+        SpawnAttackVfx();
+
+        float atkSpd = Mathf.Max(0.2f, 1f + attackSpeedBonusPercent / 100f);
+        yield return new WaitForSeconds(0.1f / atkSpd);
+        PerformAttack();
+        yield return new WaitForSeconds(Mathf.Max(0.05f, (attackDuration - 0.1f) / atkSpd));
+        EndAttack();
+        attackRoutine = null;
+    }
+
+    void SpawnAttackVfx()
+    {
+        if (attackEffectPrefab == null || attackPoint == null) return;
+
+        float releaseAfter = attackEffectDestroyAfter;
+        ParticleSystem prefabPs = attackEffectPrefab.GetComponentInChildren<ParticleSystem>(true);
+        if (prefabPs != null)
+        {
+            var main = prefabPs.main;
+            float extraLife = Mathf.Max(main.startLifetime.constant, main.startLifetime.constantMax);
+            releaseAfter = Mathf.Max(0.05f, main.duration + extraLife + 0.2f);
+        }
+
+        VfxPool.Spawn(attackEffectPrefab, attackPoint.position, attackPoint.rotation, releaseAfter);
+    }
+
+    static readonly Collider2D[] AttackOverlapScratch = new Collider2D[36];
+
+    [Header("히트스탑")]
+    [InspectorName("히트스탑 지속 시간(초)")]
+    public float hitstopDuration = 0.07f;
+    [InspectorName("보스 히트스탑 지속 시간(초)")]
+    public float bossHitstopDuration = 0.10f;
+    private Coroutine hitstopRoutine;
+
+    [Header("피격 카메라 셰이크")]
+    [Tooltip("플레이어가 피격당했을 때 카메라 셰이크 강도. 공격 히트스탑과 달리 Time.timeScale은 멈추지 않음(조작 반응성 유지).")]
+    [InspectorName("피격 셰이크 강도")]
+    public float playerHurtShakeIntensity = 0.10f;
+    [InspectorName("피격 셰이크 지속(초)")]
+    public float playerHurtShakeDuration = 0.08f;
+
+    void PerformAttack()
+    {
+        int n = OverlapQuery2D.Circle(
+            attackPoint.position, attackRange, enemyLayer, AttackOverlapScratch);
+
+        bool hitAny  = false;
+        bool hitBoss = false;
+
+        for (int i = 0; i < n; i++)
+        {
+            Collider2D enemy = AttackOverlapScratch[i];
+            if (enemy == null) continue;
+            if (enemy.TryGetComponent<EnemyAI>(out var enemyAI))
+            {
+                enemyAI.TakeDamage(attackDamage);
+                hitAny = true;
+            }
+            else if (enemy.TryGetComponent<EnemyDashAI>(out var dashEnemy))
+            {
+                dashEnemy.TakeDamage(attackDamage);
+                hitAny = true;
+            }
+            else if (enemy.TryGetComponent<EnemyRangedAI>(out var rangedEnemy))
+            {
+                rangedEnemy.TakeDamage(attackDamage);
+                hitAny = true;
+            }
+            else if (enemy.TryGetComponent<EnemyFlyingEyeAI>(out var flyingEyeEnemy))
+            {
+                flyingEyeEnemy.TakeDamage(attackDamage);
+                hitAny = true;
+            }
+            else if (enemy.TryGetComponent<BringerOfDeathBossAI>(out var bringerBoss))
+            {
+                bringerBoss.TakeDamage(attackDamage);
+                hitAny = true; hitBoss = true;
+            }
+            else if (enemy.TryGetComponent<BossAI>(out var bossAI))
+            {
+                bossAI.TakeDamage(attackDamage);
+                hitAny = true; hitBoss = true;
+            }
+        }
+
+        if (hitAny)
+            NotifyCombatHit(hitBoss);
+    }
+
+    /// <summary>
+    /// 적을 성공적으로 타격했을 때 공용 히트스탑+카메라 셰이크를 재생합니다.
+    /// 평타(PerformAttack)뿐 아니라 Q/E/R/G/H 스킬·투사체(EnemyDamageBridge 경유)에서도 호출해
+    /// 모든 공격 수단의 타격감이 동일한 규칙을 따르도록 함 (2026-08-14 폴리싱).
+    /// </summary>
+    public void NotifyCombatHit(bool isBoss)
+    {
+        float hs = isBoss ? bossHitstopDuration : hitstopDuration;
+        TriggerHitstop(hs);
+        if (CameraFollow.Instance != null)
+            CameraFollow.Instance.Shake();
+    }
+
+    void TriggerHitstop(float duration)
+    {
+        if (hitstopRoutine != null) StopCoroutine(hitstopRoutine);
+        hitstopRoutine = StartCoroutine(HitstopRoutine(duration));
+    }
+
+    IEnumerator HitstopRoutine(float duration)
+    {
+        Time.timeScale = 0f;
+        yield return new WaitForSecondsRealtime(duration);
+        Time.timeScale = 1f;
+        hitstopRoutine = null;
+    }
+
+
+    void EndAttack()
+    {
+        isAttacking = false;
+    }
+
+    public void TakeDamage(int damage)
+    {
+        if (currentHealth <= 0) return;
+        if (Time.time < nextDamageAllowedTime) return;
+        if (damage <= 0) return;
+
+        int dealt = ApplyIncomingDamageMitigation(damage);
+        if (dealt <= 0) return;
+
+        currentHealth -= dealt;
+        nextDamageAllowedTime = Time.time + Mathf.Max(0f, hurtInvulnerabilityDuration);
+
+        if (hpSlider != null)
+            hpSlider.value = currentHealth;
+
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayPlayerHurt();
+
+        BeginHitFlash();
+
+        // 2026-08-14 폴리싱: 피격 시에도 카메라 셰이크로 타격감을 준다.
+        // 공격 히트스탑과 달리 Time.timeScale은 건드리지 않아 조작 반응성을 해치지 않음.
+        if (CameraFollow.Instance != null)
+            CameraFollow.Instance.Shake(playerHurtShakeIntensity, playerHurtShakeDuration);
+
+        if (currentHealth <= 0)
+            Die();
+    }
+
+    void BeginHitFlash()
+    {
+        EnsureHitFlashMpb();
+        if (hitFlashRenderers == null || hitFlashRenderers.Length == 0 || hitFlashBaseColors == null)
+            CacheHitFlashRenderers();
+        if (hitFlashRenderers == null || hitFlashBaseColors == null) return;
+
+        for (int i = 0; i < hitFlashRenderers.Length; i++)
+        {
+            if (hitFlashRenderers[i] != null)
+            {
+                hitFlashRenderers[i].SetPropertyBlock(null);
+                hitFlashBaseColors[i] = hitFlashRenderers[i].color;
+            }
+        }
+
+        hitFlashEndUnscaled = Time.unscaledTime + Mathf.Max(0.08f, hitFlashDuration);
+        hitFlashActive = true;
+        ApplyHitFlashVisual();
+    }
+
+    void Die()
+    {
+        Debug.Log($"{gameObject.name} died.");
+
+        rb.linearVelocity = Vector2.zero;
+        rb.bodyType = RigidbodyType2D.Static;
+        enabled = false;
+        anim.enabled = false;
+        transform.rotation = Quaternion.Euler(0, 0, 90);
+        Collider2D col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
+        if (gameOverManager != null)
+        {
+            gameOverManager.ShowGameOver();
+        }
+        else
+        {
+            // 씬에 GameOverManager가 없을 때의 폴백 — 런타임 오버레이로 타이틀 복귀 경로 보장.
+            GameOverScreen.Show();
+        }
+    }
+    public void HealToFull()
+    {
+        currentHealth = maxHealth;
+        if (hpSlider != null)
+            hpSlider.value = currentHealth;
+    }
+
+    public void Heal(int amount)
+    {
+        if (amount <= 0 || currentHealth <= 0) return;
+        currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
+        if (hpSlider != null) hpSlider.value = currentHealth;
+    }
+
+    /// <summary>피격 연출 없이 체력만 감소합니다(대가형 스킬 등).</summary>
+    public bool TryPayHealthCost(int amount)
+    {
+        if (amount <= 0) return true;
+        if (currentHealth <= amount) return false;
+        currentHealth -= amount;
+        if (hpSlider != null) hpSlider.value = currentHealth;
+        return true;
+    }
+
+    /// <summary><see cref="TakeDamage"/>와 별개로 외부 피격 타이머를 연장합니다.</summary>
+    public void ExtendDamageImmunity(float seconds)
+    {
+        if (seconds <= 0f || currentHealth <= 0) return;
+        float until = Time.time + seconds;
+        if (until > nextDamageAllowedTime)
+            nextDamageAllowedTime = until;
+    }
+
+    public void RestoreStamina(float amount)
+    {
+        if (amount <= 0f || currentHealth <= 0) return;
+        currentStamina = Mathf.Min(maxStamina, currentStamina + amount);
+        if (staminaSlider != null) staminaSlider.value = currentStamina;
+    }
+
+    public void IncreaseMaxHealth(int amount)
+    {
+        if (amount == 0) return;
+        maxHealth = Mathf.Max(20, maxHealth + amount);
+        currentHealth = Mathf.Min(currentHealth, maxHealth);
+        if (hpSlider != null)
+        {
+            hpSlider.maxValue = maxHealth;
+            hpSlider.value = currentHealth;
+        }
+    }
+
+    public void IncreaseMaxStamina(float amount)
+    {
+        if (Mathf.Abs(amount) < 0.001f) return;
+        maxStamina = Mathf.Max(10f, maxStamina + amount);
+        currentStamina += amount * 0.4f;
+        currentStamina = Mathf.Min(currentStamina, maxStamina);
+        if (staminaSlider != null)
+        {
+            staminaSlider.maxValue = maxStamina;
+            staminaSlider.value = currentStamina;
+        }
+    }
+
+    public void AddAttackSpeedBonusPercent(float percentPoints)
+    {
+        if (Mathf.Abs(percentPoints) < 0.001f) return;
+        attackSpeedBonusPercent = Mathf.Max(0f, attackSpeedBonusPercent + percentPoints);
+    }
+
+    /// <seealso cref="WaveBonusManager"/>
+    public void AddPotionCooldownReductionPercent(float percentPoints)
+    {
+        if (Mathf.Abs(percentPoints) < 0.001f) return;
+        bonusPotionCooldownReductionPercent = Mathf.Clamp(
+            bonusPotionCooldownReductionPercent + percentPoints, 0f, MaxBonusPotionCooldownReductionPercent);
+    }
+
+    public void AddPotionHealBonusFlat(int amount)
+    {
+        if (amount == 0) return;
+        bonusPotionHealFlat = Mathf.Max(0, bonusPotionHealFlat + amount);
+    }
+
+    public void AddIncomingDamageReductionPercent(float percentPoints)
+    {
+        if (Mathf.Abs(percentPoints) < 0.001f) return;
+        bonusIncomingDamageReductionPercent = Mathf.Clamp(
+            bonusIncomingDamageReductionPercent + percentPoints, 0f, MaxBonusIncomingDamageReductionPercent);
+    }
+
+    public float EffectivePotionCooldownSeconds =>
+        Mathf.Max(0.35f, potionCooldown * (1f - Mathf.Clamp01(bonusPotionCooldownReductionPercent / 100f)));
+
+    public int EffectivePotionHealAmount => Mathf.Max(0, healAmount + bonusPotionHealFlat);
+
+    public float PotionCooldownReductionBonusPercent => bonusPotionCooldownReductionPercent;
+
+    public int PotionHealBonusFlat => bonusPotionHealFlat;
+
+    public float IncomingDamageReductionBonusPercent => bonusIncomingDamageReductionPercent;
+
+    int ApplyIncomingDamageMitigation(int rawDamage)
+    {
+        if (rawDamage <= 0)
+            return 0;
+        if (bonusIncomingDamageReductionPercent <= 0.001f)
+            return rawDamage;
+        float mult = 1f - Mathf.Clamp01(bonusIncomingDamageReductionPercent / 100f);
+        int dealt = Mathf.RoundToInt(rawDamage * mult);
+        if (rawDamage >= 1)
+            dealt = Mathf.Max(dealt, 1);
+        return dealt;
+    }
+
+    public float AttackSpeedBonusPercent => attackSpeedBonusPercent;
+
+    void ApplySkillBalanceFromInspector()
+    {
+        if (!applySkillBalanceSheet) return;
+        PlayerSkillBalanceSheet s = skillBalance;
+
+        PlayerCrossSlashSkill cs = GetComponent<PlayerCrossSlashSkill>();
+        if (cs != null)
+        {
+            cs.baseDamage = s.crossSlash.baseDamage;
+            cs.forwardReach = s.crossSlash.forwardReach;
+            cs.crossHalfWidth = s.crossSlash.crossHalfWidth;
+            cs.verticalHalfHeight = s.crossSlash.verticalHalfHeight;
+            cs.damageAxisCount = Mathf.Clamp(s.crossSlash.damageAxisCount, 1, 2);
+            cs.cooldown = s.crossSlash.cooldown;
+            cs.staminaCost = s.crossSlash.staminaCost;
+        }
+
+        PlayerBladeBoltSkill bolt = GetComponent<PlayerBladeBoltSkill>();
+        if (bolt != null)
+        {
+            bolt.damage = s.bladeBolt.damage;
+            bolt.boltHitRadius = s.bladeBolt.boltHitRadius;
+            bolt.boltSpeed = s.bladeBolt.boltSpeed;
+            bolt.boltLifetime = s.bladeBolt.boltLifetime;
+            bolt.boltMaxRange = s.bladeBolt.boltMaxRange;
+            bolt.cooldown = s.bladeBolt.cooldown;
+            bolt.staminaCost = s.bladeBolt.staminaCost;
+        }
+
+        PlayerSlashDashSkill sd = GetComponent<PlayerSlashDashSkill>();
+        if (sd != null)
+        {
+            sd.damage = s.slashDash.damage;
+            sd.sweepRadius = s.slashDash.sweepRadius;
+            sd.sweepForwardOffset = s.slashDash.sweepForwardOffset;
+            sd.slideDuration = s.slashDash.slideDuration;
+            sd.slideSpeed = s.slashDash.slideSpeed;
+            sd.sweepDamageEveryNFixedFrames = Mathf.Max(1, s.slashDash.sweepDamageEveryNFixedFrames);
+            sd.cooldown = s.slashDash.cooldown;
+            sd.staminaCost = s.slashDash.staminaCost;
+            sd.ApplyProgressionFromUnlocks();
+        }
+
+        PlayerDualSkillsGH dual = GetComponent<PlayerDualSkillsGH>();
+        if (dual != null)
+        {
+            dual.stormDamage = s.bladeStorm.damage;
+            dual.stormRange = s.bladeStorm.range;
+            dual.stormCooldown = s.bladeStorm.cooldown;
+            dual.stormDamageTickCount = Mathf.Clamp(s.bladeStorm.stormHitTicks < 1 ? 5 : s.bladeStorm.stormHitTicks, 1, 12);
+        }
+    }
+
+#if UNITY_EDITOR
+    void OnValidate()
+    {
+        if (applySkillBalanceSheet)
+            ApplySkillBalanceFromInspector();
+    }
+#endif
+
+    void UpdateAnimations()
+    {
+        bool isMoving = Mathf.Abs(horizontalInput) > 0.01f && isGrounded && !isAttacking && !bladeStormPresentationLock;
+        anim.SetBool("isRunning", isMoving);
+        TryPlayGroundFootstep(isMoving);
+    }
+
+    void TryPlayGroundFootstep(bool isRunningAnim)
+    {
+        if (!footstepSfxEnabled || !isRunningAnim) return;
+        if (isDashing || SkillDrivesRigidbodyMovement || bladeStormPresentationLock) return;
+        if (rb == null) return;
+        float vx = Mathf.Abs(rb.linearVelocity.x);
+        if (vx < footstepMinHorizontalSpeed) return;
+        if (Time.time < nextFootstepAllowedTime) return;
+
+        float speedNorm = Mathf.InverseLerp(footstepMinHorizontalSpeed, Mathf.Max(footstepMinHorizontalSpeed + 0.01f, moveSpeed), vx);
+        float interval = Mathf.Lerp(footstepMaxInterval, footstepMinInterval, Mathf.Clamp01(speedNorm));
+        nextFootstepAllowedTime = Time.time + interval;
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayPlayerFootstepDirt();
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        if (groundCheck != null)
+            Gizmos.DrawWireSphere(groundCheck.position, groundCheckRadius);
+
+        if (attackPoint != null)
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireSphere(attackPoint.position, attackRange);
+        }
+
+        if (drawSkillRangeGizmos)
+            DrawSkillBalanceRangeGizmos();
+    }
+
+    void DrawSkillBalanceRangeGizmos()
+    {
+        var q = GetComponent<PlayerCrossSlashSkill>();
+        if (q != null) q.DrawBalanceRangeGizmos(new Color(0.25f, 0.95f, 1f, 0.82f));
+
+        var w = GetComponent<PlayerBladeBoltSkill>();
+        if (w != null) w.DrawBalanceRangeGizmos(new Color(0.35f, 0.75f, 1f, 0.82f));
+
+        var e = GetComponent<PlayerSlashDashSkill>();
+        if (e != null) e.DrawBalanceRangeGizmos(new Color(0.78f, 0.38f, 1f, 0.82f));
+
+        var gh = GetComponent<PlayerDualSkillsGH>();
+        if (gh != null)
+            gh.DrawBalanceRangeGizmos(new Color(0.12f, 0.55f, 1f, 0.78f));
+    }
+}

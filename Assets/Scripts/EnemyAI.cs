@@ -1,0 +1,223 @@
+using UnityEngine;
+using System.Collections;
+
+public class EnemyAI : MonoBehaviour
+{
+    [Header("Stats")]
+    public int maxHealth = 50;
+    public int attackDamage = 10;
+    public float moveSpeed = 3f;
+    public float attackRange = 1.0f;
+    public float attackCooldown = 1.0f;
+
+    [Header("Attack Point")]
+    public Transform attackPoint;
+    public float attackRadius = 0.8f;
+    public LayerMask playerLayer;
+
+    [Header("Hurt")]
+    public float hurtStunDuration = 0.12f;
+    public float hitFlashDuration = 0.15f;
+
+    private int currentHealth;
+    private Transform player;
+    private Rigidbody2D rb;
+    private Animator animator;
+    private SpriteRenderer sr;
+    private float lastAttackTime = -999f;
+    private float attackStartedAt = -999f;
+    private bool isAttacking = false;
+    private bool isDead = false;
+    private float nextPlayerLookupTime = 0f;
+    private float hurtStunUntil = -999f;
+    private Coroutine hitFlashRoutine;
+
+    void Awake()
+    {
+        player = GameRefs.GetPlayerTransform();
+        rb = GetComponent<Rigidbody2D>();
+        animator = GetComponent<Animator>();
+        sr = GetComponent<SpriteRenderer>();
+        if (sr == null) sr = GetComponentInChildren<SpriteRenderer>();
+        currentHealth = maxHealth;
+        playerLayer = LayerMask.GetMask("PlayerLayers");
+    }
+
+    void FixedUpdate()
+    {
+        if (isDead) return;
+
+        if (player == null && Time.time >= nextPlayerLookupTime)
+        {
+            player = GameRefs.GetPlayerTransform();
+            nextPlayerLookupTime = Time.time + 0.5f;
+        }
+        if (player == null) return;
+
+        if (rb == null) return;
+
+        if (Time.time < hurtStunUntil)
+        {
+            rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        // safety: auto-exit attack state if animation event never fires
+        if (isAttacking && Time.time > attackStartedAt + attackCooldown + 1.5f)
+            isAttacking = false;
+
+        if (isAttacking)
+        {
+            rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        float distanceX = Mathf.Abs(player.position.x - transform.position.x);
+
+        if (distanceX <= attackRange)
+        {
+            rb.linearVelocity = Vector2.zero;
+            SetAnim("isWalking", false);
+
+            if (Time.time >= lastAttackTime + attackCooldown)
+            {
+                TriggerAnim("isAttacking");
+                isAttacking = true;
+                attackStartedAt = Time.time;
+                lastAttackTime = Time.time;
+            }
+        }
+        else
+        {
+            MoveTowardsPlayerX();
+        }
+
+        FlipSprite();
+    }
+
+    void MoveTowardsPlayerX()
+    {
+        float direction = Mathf.Sign(player.position.x - transform.position.x);
+        rb.linearVelocity = new Vector2(direction * moveSpeed, rb.linearVelocity.y);
+        SetAnim("isWalking", true);
+    }
+
+    void FlipSprite()
+    {
+        float dirX = player.position.x - transform.position.x;
+        Vector3 scale = transform.localScale;
+        scale.x = (dirX > 0) ? Mathf.Abs(scale.x) : -Mathf.Abs(scale.x);
+        transform.localScale = scale;
+    }
+
+    void SetAnim(string param, bool value)
+    {
+        if (animator != null) animator.SetBool(param, value);
+    }
+
+    void TriggerAnim(string param)
+    {
+        if (animator != null) animator.SetTrigger(param);
+    }
+
+    public void AttackHit()
+    {
+        if (isDead) return;
+        if (attackPoint == null) return;
+
+        Collider2D[] hits = Physics2D.OverlapCircleAll(attackPoint.position, attackRadius, playerLayer);
+        foreach (Collider2D hit in hits)
+        {
+            if (hit.TryGetComponent<PlayerController>(out var pc))
+                pc.TakeDamage(attackDamage);
+        }
+    }
+
+    public void AttackEnd()
+    {
+        isAttacking = false;
+    }
+
+    public void TakeDamage(int damage)
+    {
+        if (isDead) return;
+
+        currentHealth -= damage;
+        hurtStunUntil = Time.time + Mathf.Max(0.02f, hurtStunDuration);
+
+        if (!isAttacking) TriggerAnim("isHurt");
+
+        BeginHitFlash();
+
+        if (currentHealth <= 0)
+        {
+            Die();
+            StageManager stageManager = GameRefs.GetStageManager();
+            if (stageManager != null) stageManager.AddKill();
+        }
+    }
+
+    void BeginHitFlash()
+    {
+        if (sr == null) return;
+        if (hitFlashRoutine != null) StopCoroutine(hitFlashRoutine);
+        hitFlashRoutine = StartCoroutine(HitFlashRoutine());
+    }
+
+    IEnumerator HitFlashRoutine()
+    {
+        sr.color = new Color(1f, 0.3f, 0.3f, 1f);
+        yield return new WaitForSecondsRealtime(hitFlashDuration);
+        sr.color = Color.white;
+        hitFlashRoutine = null;
+    }
+
+    void Die()
+    {
+        if (isDead) return;
+        isDead = true;
+
+        if (hitFlashRoutine != null) { StopCoroutine(hitFlashRoutine); hitFlashRoutine = null; }
+        if (sr != null) sr.color = Color.white;
+
+        TriggerAnim("isDead");
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+            rb.bodyType = RigidbodyType2D.Static;
+        }
+
+        Collider2D col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
+
+        this.enabled = false;
+        StartCoroutine(FreezeAfterDeath());
+    }
+
+    IEnumerator FreezeAfterDeath()
+    {
+        float len = 0.8f;
+        if (animator != null)
+        {
+            yield return null; // wait one frame for animator to enter death state
+            AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+            if (info.length > 0.05f) len = info.length;
+        }
+        yield return new WaitForSeconds(len);
+
+        if (animator != null) animator.enabled = false;
+
+        Vector3 pos = transform.position;
+        pos.y = -3.42f;
+        transform.position = pos;
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        if (attackPoint != null)
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireSphere(attackPoint.position, attackRadius);
+        }
+    }
+}

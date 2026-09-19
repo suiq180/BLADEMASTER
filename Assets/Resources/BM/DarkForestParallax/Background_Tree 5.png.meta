@@ -1,0 +1,455 @@
+fileFormatVersion: 2
+guid: b1c61605ae7ec0b4a89cfacb780b83c6
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -5323143027302341318
+    second: Background_Tree 5_0
+  - first:
+      213: 2000592360650254638
+    second: Background_Tree 5_1
+  - first:
+      213: -8751740801970513263
+    second: Background_Tree 5_2
+  - first:
+      213: -4746457733240801513
+    second: Background_Tree 5_3
+  - first:
+      213: 8015248787830966057
+    second: Background_Tree 5_4
+  - first:
+      213: -1046056214441228963
+    second: Background_Tree 5_5
+  - first:
+      213: 7152246070160274199
+    second: Background_Tree 5_6
+  - first:
+      213: -2738883347740375333
+    second: Background_Tree 5_7
+  - first:
+      213: -3091402633475504313
+    second: Background_Tree 5_8
+  - first:
+      213: -5072657511919787723
+    second: Background_Tree 5_9
+  - first:
+      213: -443160764854523837
+    second: Background_Tree 5_10
+  - first:
+      213: 2722606095627980334
+    second: Background_Tree 5_11
+  - first:
+      213: 3685466912386601522
+    second: Background_Tree 5_12
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Background_Tree 5_0
+      rect:
+        serializedVersion: 2
+        x: 138
+        y: 0
+        width: 191
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a35eb01be956026b0800000000000000
+      internalID: -5323143027302341318
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_1
+      rect:
+        serializedVersion: 2
+        x: 422
+        y: 0
+        width: 198
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e292be4072883cb10800000000000000
+      internalID: 2000592360650254638
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_2
+      rect:
+        serializedVersion: 2
+        x: 697
+        y: 0
+        width: 420
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 19a514cfb129b8680800000000000000
+      internalID: -8751740801970513263
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_3
+      rect:
+        serializedVersion: 2
+        x: 1162
+        y: 0
+        width: 191
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 717b6c4e6d1312eb0800000000000000
+      internalID: -4746457733240801513
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_4
+      rect:
+        serializedVersion: 2
+        x: 1447
+        y: 0
+        width: 199
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9278b015e42eb3f60800000000000000
+      internalID: 8015248787830966057
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_5
+      rect:
+        serializedVersion: 2
+        x: 1742
+        y: 65
+        width: 184
+        height: 2095
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d55042b4a69ab71f0800000000000000
+      internalID: -1046056214441228963
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_6
+      rect:
+        serializedVersion: 2
+        x: 2194
+        y: 0
+        width: 191
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 713361618e1e14360800000000000000
+      internalID: 7152246070160274199
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_7
+      rect:
+        serializedVersion: 2
+        x: 2478
+        y: 0
+        width: 198
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bd6c3b04b188df9d0800000000000000
+      internalID: -2738883347740375333
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_8
+      rect:
+        serializedVersion: 2
+        x: 2753
+        y: 0
+        width: 420
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7474cfd0fa12915d0800000000000000
+      internalID: -3091402633475504313
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_9
+      rect:
+        serializedVersion: 2
+        x: 3218
+        y: 0
+        width: 191
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 531edc67edc4a99b0800000000000000
+      internalID: -5072657511919787723
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_10
+      rect:
+        serializedVersion: 2
+        x: 3503
+        y: 0
+        width: 199
+        height: 2160
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 348a470e1a399d9f0800000000000000
+      internalID: -443160764854523837
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_11
+      rect:
+        serializedVersion: 2
+        x: 3798
+        y: 1615
+        width: 62
+        height: 545
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e2e0839a1d3a8c520800000000000000
+      internalID: 2722606095627980334
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Background_Tree 5_12
+      rect:
+        serializedVersion: 2
+        x: 3849
+        y: 65
+        width: 11
+        height: 76
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 232524061a8652330800000000000000
+      internalID: 3685466912386601522
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Background_Tree 5_0: -5323143027302341318
+      Background_Tree 5_1: 2000592360650254638
+      Background_Tree 5_10: -443160764854523837
+      Background_Tree 5_11: 2722606095627980334
+      Background_Tree 5_12: 3685466912386601522
+      Background_Tree 5_2: -8751740801970513263
+      Background_Tree 5_3: -4746457733240801513
+      Background_Tree 5_4: 8015248787830966057
+      Background_Tree 5_5: -1046056214441228963
+      Background_Tree 5_6: 7152246070160274199
+      Background_Tree 5_7: -2738883347740375333
+      Background_Tree 5_8: -3091402633475504313
+      Background_Tree 5_9: -5072657511919787723
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

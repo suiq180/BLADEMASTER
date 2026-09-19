@@ -104,3 +104,9 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+ /Assets/_Recovery/
+ /Assets/_Recovery.meta
+
+  /Assets/Art/Free Pixel Art Forest/
+  /Assets/Art/Free Pixel Art Forest.meta

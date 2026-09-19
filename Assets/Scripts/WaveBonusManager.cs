@@ -1,0 +1,710 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public enum StatOfferKind
+{
+    MaxHealthPlus20,
+    MaxStaminaPlus15,
+    MoveSpeedPlus5Pct,
+    AttackSpeedPlus5Pct,
+    PotionCooldownDown12Pct,
+    PotionHealPlus10,
+    IncomingDamageDown5Pct
+}
+
+public enum SkillOfferKind
+{
+    SlashDash,
+    BladeBolt,
+    CrossSlash,
+    BladeStorm
+}
+
+[Serializable]
+public struct WaveBonusOffer
+{
+    public bool isSkill;
+    public StatOfferKind stat;
+    public SkillOfferKind skill;
+    public SkillTier skillTier;
+
+    public static WaveBonusOffer Stat(StatOfferKind k) =>
+        new WaveBonusOffer { isSkill = false, stat = k };
+
+    public static WaveBonusOffer Skill(SkillOfferKind k, SkillTier tier) =>
+        new WaveBonusOffer { isSkill = true, skill = k, skillTier = tier };
+}
+
+/// <summary>웨이브 클리어 후 3택1 보상 · Q/W/E/R 스킬·스탯 · 5칸 인벤토리 연동.</summary>
+public class WaveBonusManager : MonoBehaviour
+{
+    public static WaveBonusManager Instance { get; private set; }
+
+    [Header("웨이브 3+ 스킬 칸")]
+    [Tooltip("3칸 중 하나가 스킬(또는 강화) 후보가 될 확률. 웨이브 1은 스킬 없음, 웨이브 2는 Q 고정.")]
+    [Range(0f, 1f)] public float skillSlotChanceWave3Plus = 0.2f;
+
+    [Header("선택 동작")]
+    public bool pauseDuringSelection = true;
+    [Tooltip("아무것도 안 고르면 자동 선택되기까지의 시간(초). S6: 10 → 6으로 단축.")]
+    public float autoPickSeconds = 6f;
+
+    public bool IsSelecting => selecting;
+
+    bool selecting;
+    float selectionStartedAt;
+    WaveBonusOffer[] currentOffers;
+    Action onPicked;
+    int clearedWaveContext;
+
+    PlayerController cachedPlayer;
+    PlayerDualSkillsGH cachedBladeStorm;
+    PlayerSlashDashSkill cachedSlashDash;
+    PlayerBladeBoltSkill cachedBladeBolt;
+    PlayerCrossSlashSkill cachedCrossSlash;
+
+    // 런타임 uGUI 선택 패널 (M4: 기존 IMGUI OnGUI 대체).
+    GameObject uiRoot;
+    TMP_Text uiHeaderText;
+    TMP_Text uiSubText;
+    readonly Button[] uiButtons = new Button[3];
+    readonly TMP_Text[] uiButtonLabels = new TMP_Text[3];
+    readonly Image[] uiButtonAccents = new Image[3];
+
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+        RunInventoryManager.Ensure();
+    }
+
+    void Update()
+    {
+        if (!selecting) return;
+
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
+            Pick(0);
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))
+            Pick(1);
+        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))
+            Pick(2);
+
+        if (!selecting) return;
+
+        RefreshSubText();
+
+        if (Time.unscaledTime - selectionStartedAt >= Mathf.Max(1f, autoPickSeconds))
+            Pick(UnityEngine.Random.Range(0, 3));
+    }
+
+    public static WaveBonusManager Ensure()
+    {
+        if (Instance != null) return Instance;
+        GameObject go = new GameObject("[WaveBonusManager]");
+        return go.AddComponent<WaveBonusManager>();
+    }
+
+    /// <param name="clearedWaveNumber">방금 클리어한 웨이브 번호 (1부터).</param>
+    public void BeginSelection(PlayerController player, PlayerDualSkillsGH bladeStorm, int clearedWaveNumber, Action onCompleted)
+    {
+        if (selecting)
+        {
+            // 재진입: 이미 선택이 진행 중. 새 콜백을 조용히 버리면 이를 기다리는 웨이브 진행
+            // 로직(예: StageManager.isTransitioning)이 영구히 멈춘다. 경고를 남기고 즉시 콜백을
+            // 호출해 최소한 진행이 막히지 않게 한다. (현재 호출 경로에선 재진입이 없음 — 방어적 처리)
+            Debug.LogWarning("[WaveBonusManager] BeginSelection called while a selection is already active — invoking the new callback immediately so wave progression does not stall.");
+            onCompleted?.Invoke();
+            return;
+        }
+
+        cachedPlayer = player;
+        cachedBladeStorm = bladeStorm;
+        cachedSlashDash = player != null ? player.GetComponent<PlayerSlashDashSkill>() : null;
+        cachedBladeBolt = player != null ? player.GetComponent<PlayerBladeBoltSkill>() : null;
+        cachedCrossSlash = player != null ? player.GetComponent<PlayerCrossSlashSkill>() : null;
+
+        onPicked = onCompleted;
+        clearedWaveContext = Mathf.Max(1, clearedWaveNumber);
+
+        currentOffers = BuildOffers(clearedWaveContext);
+        selecting = true;
+        selectionStartedAt = Time.unscaledTime;
+
+        if (pauseDuringSelection)
+            Time.timeScale = 0f;
+
+        EnsureUi();
+        PopulateUi();
+        ShowUi(true);
+    }
+
+    WaveBonusOffer[] BuildOffers(int clearedWave)
+    {
+        RefreshCachedSkillRefs();
+
+        if (clearedWave <= 1)
+            return BuildThreeRandomStats();
+
+        if (clearedWave == 2)
+            return BuildWaveTwoOffers();
+
+        if (UnityEngine.Random.value < skillSlotChanceWave3Plus)
+            return BuildOneSkillPlusTwoStats(SkillTierUtil.RollTier(clearedWave));
+
+        return BuildThreeRandomStats();
+    }
+
+    /// <summary>웨이브 2 전용: Q(교차 베기) 스킬 1칸 + 스탯 2칸. 컴포넌트 없을 때만 기존 랜덤 1스킬+2스탯으로 폴백.</summary>
+    WaveBonusOffer[] BuildWaveTwoOffers()
+    {
+        RefreshCachedSkillRefs();
+        if (cachedCrossSlash == null)
+            return BuildOneSkillPlusTwoStats(SkillTier.Common);
+
+        WaveBonusOffer qSkill = WaveBonusOffer.Skill(SkillOfferKind.CrossSlash, SkillTier.Common);
+        WaveBonusOffer[] slots = new WaveBonusOffer[3];
+        var taken = new bool[3];
+        var positions = new List<int> { 0, 1, 2 };
+        Shuffle(positions);
+        int skillPos = positions[0];
+        slots[skillPos] = qSkill;
+        taken[skillPos] = true;
+
+        var statPool = NewShuffledFullStatList();
+        int statIdx = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            if (taken[i]) continue;
+            slots[i] = WaveBonusOffer.Stat(statPool[statIdx % statPool.Count]);
+            statIdx++;
+        }
+
+        return slots;
+    }
+
+    /// <summary>3칸 중 스킬 1칸 + 스탯 2칸. 미획득 스킬이 없으면 스탯 3칸.</summary>
+    WaveBonusOffer[] BuildOneSkillPlusTwoStats(SkillTier skillTier)
+    {
+        RefreshCachedSkillRefs();
+        var usedKinds = new HashSet<SkillOfferKind>();
+        if (!TryPickRandomSkillOffer(usedKinds, skillTier, out WaveBonusOffer sk))
+            return BuildThreeRandomStats();
+
+        WaveBonusOffer[] slots = new WaveBonusOffer[3];
+        var positions = new List<int> { 0, 1, 2 };
+        Shuffle(positions);
+        int skillPos = positions[0];
+        slots[skillPos] = sk;
+
+        var statPool = NewShuffledFullStatList();
+        int statIdx = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            if (i == skillPos) continue;
+            slots[i] = WaveBonusOffer.Stat(statPool[statIdx % statPool.Count]);
+            statIdx++;
+        }
+
+        return slots;
+    }
+
+    WaveBonusOffer[] BuildThreeRandomStats()
+    {
+        var statPool = NewShuffledFullStatList();
+        return new[]
+        {
+            WaveBonusOffer.Stat(statPool[0]),
+            WaveBonusOffer.Stat(statPool[1 % statPool.Count]),
+            WaveBonusOffer.Stat(statPool[2 % statPool.Count])
+        };
+    }
+
+    static List<StatOfferKind> NewShuffledFullStatList()
+    {
+        var types = new List<StatOfferKind>
+        {
+            StatOfferKind.MaxHealthPlus20,
+            StatOfferKind.MaxStaminaPlus15,
+            StatOfferKind.MoveSpeedPlus5Pct,
+            StatOfferKind.AttackSpeedPlus5Pct,
+            StatOfferKind.PotionCooldownDown12Pct,
+            StatOfferKind.PotionHealPlus10,
+            StatOfferKind.IncomingDamageDown5Pct
+        };
+        Shuffle(types);
+        return types;
+    }
+
+    bool TryPickRandomSkillOffer(HashSet<SkillOfferKind> excludeKinds, SkillTier tier, out WaveBonusOffer offer)
+    {
+        offer = default;
+        var pool = new List<SkillOfferKind>();
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.SlashDash, cachedSlashDash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.BladeBolt, cachedBladeBolt != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.CrossSlash, cachedCrossSlash != null);
+        TryAddOfferableSkill(pool, excludeKinds, SkillOfferKind.BladeStorm, cachedBladeStorm != null);
+
+        if (pool.Count == 0) return false;
+
+        SkillOfferKind kind = pool[UnityEngine.Random.Range(0, pool.Count)];
+        offer = WaveBonusOffer.Skill(kind, tier);
+        return true;
+    }
+
+    static void TryAddOfferableSkill(List<SkillOfferKind> pool, HashSet<SkillOfferKind> excludeKinds, SkillOfferKind kind, bool hasComponent)
+    {
+        if (!hasComponent || excludeKinds.Contains(kind)) return;
+        pool.Add(kind);
+    }
+
+    void RefreshCachedSkillRefs()
+    {
+        if (cachedPlayer == null)
+            cachedPlayer = FindAnyObjectByType<PlayerController>();
+        if (cachedPlayer == null) return;
+
+        if (cachedBladeStorm == null) cachedBladeStorm = cachedPlayer.GetComponent<PlayerDualSkillsGH>();
+        if (cachedSlashDash == null) cachedSlashDash = cachedPlayer.GetComponent<PlayerSlashDashSkill>();
+        if (cachedBladeBolt == null) cachedBladeBolt = cachedPlayer.GetComponent<PlayerBladeBoltSkill>();
+        if (cachedCrossSlash == null) cachedCrossSlash = cachedPlayer.GetComponent<PlayerCrossSlashSkill>();
+    }
+
+    static void Shuffle<T>(List<T> list)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            int j = UnityEngine.Random.Range(i, list.Count);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
+    void Pick(int optionIndex)
+    {
+        if (!selecting || currentOffers == null || optionIndex < 0 || optionIndex >= currentOffers.Length) return;
+
+        WaveBonusOffer picked = currentOffers[optionIndex];
+        selecting = false;
+        ShowUi(false);
+
+        if (SkillTestSession.FreezeWaveProgression)
+        {
+            ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+            CompletePick();
+            return;
+        }
+
+        RunInventoryManager.Ensure();
+        if (RunInventoryState.TryAddToFirstEmpty(picked, out _))
+        {
+            ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+            CompletePick();
+            return;
+        }
+
+        RunInventoryManager.Instance.BeginSwapAfterWavePick(picked, cachedPlayer, cachedBladeStorm, CompletePick);
+    }
+
+    /// <summary>웨이브 보상 UI·일시정지를 강제 종료(보스 웨이브 점프 등 디버그용). onCompleted 콜백은 호출하지 않습니다.</summary>
+    public void ForceAbortSelection()
+    {
+        if (!selecting) return;
+        selecting = false;
+        onPicked = null;
+        currentOffers = null;
+        if (pauseDuringSelection)
+            Time.timeScale = 1f;
+        ShowUi(false);
+    }
+
+    void CompletePick()
+    {
+        if (pauseDuringSelection)
+            Time.timeScale = 1f;
+
+        Action callback = onPicked;
+        onPicked = null;
+        callback?.Invoke();
+    }
+
+    public static string FormatOfferLabel(WaveBonusOffer offer) => Instance != null
+        ? Instance.FormatOfferLabelInstance(offer)
+        : FormatOfferLabelFallback(offer);
+
+    string FormatOfferLabelInstance(WaveBonusOffer offer)
+    {
+        if (!offer.isSkill)
+            return FormatOfferLabelFallback(offer);
+
+        bool up = SkillAlreadyHeld(offer);
+        string upTag = up ? "강화" : "습득";
+        return $"{FormatOfferLabelFallback(offer)} [{upTag}]";
+    }
+
+    static string FormatOfferLabelFallback(WaveBonusOffer offer)
+    {
+        if (!offer.isSkill)
+        {
+            return offer.stat switch
+            {
+                StatOfferKind.MaxHealthPlus20 => "체력 +20 · 즉시 회복 +25",
+                StatOfferKind.MaxStaminaPlus15 => "최대 스태미나 +15",
+                StatOfferKind.MoveSpeedPlus5Pct => "이동 속도 +5%",
+                StatOfferKind.AttackSpeedPlus5Pct => "공격 속도 +5%",
+                StatOfferKind.PotionCooldownDown12Pct => "물약 쿨타임 -12%",
+                StatOfferKind.PotionHealPlus10 => "물약 회복량 +10",
+                StatOfferKind.IncomingDamageDown5Pct => "받는 피해 -5%",
+                _ => offer.stat.ToString()
+            };
+        }
+
+        string tier = SkillTierUtil.ShortKo(offer.skillTier);
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash => $"{tier} 슬래시 대시 (E)",
+            SkillOfferKind.BladeBolt => $"{tier} 원거리 검기 (W)",
+            SkillOfferKind.CrossSlash => $"{tier} 교차 베기 (Q)",
+            SkillOfferKind.BladeStorm => $"{tier} 검기난무 (R)",
+            _ => offer.skill.ToString()
+        };
+    }
+
+    public void ApplyOffer(WaveBonusOffer offer, PlayerController player, PlayerDualSkillsGH bladeStorm)
+    {
+        cachedPlayer = player;
+        cachedBladeStorm = bladeStorm;
+        RefreshCachedSkillRefs();
+
+        if (offer.isSkill)
+        {
+            ApplySkillOffer(offer);
+            return;
+        }
+
+        if (cachedPlayer == null)
+            cachedPlayer = FindAnyObjectByType<PlayerController>();
+        if (cachedPlayer == null) return;
+
+        switch (offer.stat)
+        {
+            case StatOfferKind.MaxHealthPlus20:
+                cachedPlayer.IncreaseMaxHealth(20);
+                cachedPlayer.Heal(25);
+                break;
+            case StatOfferKind.MaxStaminaPlus15:
+                cachedPlayer.IncreaseMaxStamina(15f);
+                break;
+            case StatOfferKind.MoveSpeedPlus5Pct:
+                cachedPlayer.moveSpeed *= 1.05f;
+                break;
+            case StatOfferKind.AttackSpeedPlus5Pct:
+                cachedPlayer.AddAttackSpeedBonusPercent(5f);
+                break;
+            case StatOfferKind.PotionCooldownDown12Pct:
+                cachedPlayer.AddPotionCooldownReductionPercent(12f);
+                break;
+            case StatOfferKind.PotionHealPlus10:
+                cachedPlayer.AddPotionHealBonusFlat(10);
+                break;
+            case StatOfferKind.IncomingDamageDown5Pct:
+                cachedPlayer.AddIncomingDamageReductionPercent(5f);
+                break;
+        }
+    }
+
+    public void RevokeOffer(WaveBonusOffer offer, PlayerController player)
+    {
+        if (offer.isSkill)
+            return;
+
+        cachedPlayer = player ?? FindAnyObjectByType<PlayerController>();
+        if (cachedPlayer == null) return;
+
+        switch (offer.stat)
+        {
+            case StatOfferKind.MaxHealthPlus20:
+                cachedPlayer.IncreaseMaxHealth(-20);
+                break;
+            case StatOfferKind.MaxStaminaPlus15:
+                cachedPlayer.IncreaseMaxStamina(-15f);
+                break;
+            case StatOfferKind.MoveSpeedPlus5Pct:
+                cachedPlayer.moveSpeed /= 1.05f;
+                break;
+            case StatOfferKind.AttackSpeedPlus5Pct:
+                cachedPlayer.AddAttackSpeedBonusPercent(-5f);
+                break;
+            case StatOfferKind.PotionCooldownDown12Pct:
+                cachedPlayer.AddPotionCooldownReductionPercent(-12f);
+                break;
+            case StatOfferKind.PotionHealPlus10:
+                cachedPlayer.AddPotionHealBonusFlat(-10);
+                break;
+            case StatOfferKind.IncomingDamageDown5Pct:
+                cachedPlayer.AddIncomingDamageReductionPercent(-5f);
+                break;
+        }
+    }
+
+    void ApplySkillOffer(WaveBonusOffer offer)
+    {
+        if (cachedPlayer == null)
+            cachedPlayer = FindAnyObjectByType<PlayerController>();
+
+        PlayerSkillUnlocks gates = cachedPlayer != null ? cachedPlayer.GetComponent<PlayerSkillUnlocks>() : null;
+        if (gates == null && cachedPlayer != null)
+            gates = cachedPlayer.gameObject.AddComponent<PlayerSkillUnlocks>();
+
+        if (gates == null) return;
+
+        switch (offer.skill)
+        {
+            case SkillOfferKind.SlashDash:
+                gates.UnlockOrUpgradeSlashDash(offer.skillTier);
+                break;
+            case SkillOfferKind.BladeBolt:
+                gates.UnlockOrUpgradeBladeBolt(offer.skillTier);
+                break;
+            case SkillOfferKind.CrossSlash:
+                gates.UnlockOrUpgradeCrossSlash(offer.skillTier);
+                break;
+            case SkillOfferKind.BladeStorm:
+                gates.UnlockOrUpgradeBladeStorm(offer.skillTier);
+                break;
+        }
+    }
+
+    void PopulateUi()
+    {
+        if (uiRoot == null) return;
+
+        if (uiHeaderText != null)
+            uiHeaderText.text = $"Wave {clearedWaveContext} 클리어 — 보상 1개 선택";
+
+        for (int i = 0; i < 3; i++)
+        {
+            bool has = currentOffers != null && i < currentOffers.Length;
+            if (uiButtons[i] != null)
+                uiButtons[i].gameObject.SetActive(has);
+            if (!has) continue;
+
+            WaveBonusOffer offer = currentOffers[i];
+            if (uiButtonLabels[i] != null)
+                uiButtonLabels[i].text = $"<b>{i + 1}</b>   {FormatOfferLabelInstance(offer)}";
+            if (uiButtonAccents[i] != null)
+                uiButtonAccents[i].color = offer.isSkill ? SkillTierUtil.GetColor(offer.skillTier) : new Color(1f, 1f, 1f, 0.16f);
+        }
+
+        RefreshSubText();
+    }
+
+    void RefreshSubText()
+    {
+        if (uiSubText == null) return;
+
+        float left = Mathf.Max(0f, autoPickSeconds - (Time.unscaledTime - selectionStartedAt));
+        string inv = SkillTestSession.FreezeWaveProgression
+            ? ""
+            : $"   ·   인벤 {RunInventoryState.OccupiedCount}/{RunInventoryState.SlotCount}";
+        uiSubText.text = $"1 / 2 / 3 키 또는 클릭   ·   {Mathf.CeilToInt(left)}초 후 자동 선택{inv}";
+    }
+
+    static bool SkillAlreadyHeld(WaveBonusOffer offer)
+    {
+        if (!offer.isSkill) return false;
+
+        PlayerController pc = FindAnyObjectByType<PlayerController>();
+        if (pc == null) return false;
+
+        PlayerSkillUnlocks g = pc.GetComponent<PlayerSkillUnlocks>();
+        if (g == null) return false;
+
+        return offer.skill switch
+        {
+            SkillOfferKind.SlashDash => g.slashDashUnlocked,
+            SkillOfferKind.BladeBolt => g.bladeBoltUnlocked,
+            SkillOfferKind.CrossSlash => g.crossSlashUnlocked,
+            SkillOfferKind.BladeStorm => g.bladeStormUnlocked,
+            _ => false
+        };
+    }
+
+    void ShowUi(bool active)
+    {
+        if (uiRoot != null)
+            uiRoot.SetActive(active);
+    }
+
+    // ── 런타임 uGUI 선택 패널 (M4) ──────────────────────────────────────────
+
+    void EnsureUi()
+    {
+        if (uiRoot != null) return;
+
+        EnsureEventSystem();
+
+        TMP_FontAsset font = HudFontResolver.GetFont();
+
+        var canvasGo = new GameObject("WaveBonusCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
+            typeof(GraphicRaycaster));
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 100; // GameHudRoot(50) 위, GameOverScreen(32000) 아래
+        var scaler = canvasGo.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+
+        uiRoot = canvasGo;
+
+        // 전체 화면 딤
+        var dim = NewUiChild(canvasGo.transform, "Dim", out RectTransform dimRt);
+        Stretch(dimRt);
+        var dimImg = dim.AddComponent<Image>();
+        dimImg.color = new Color(0f, 0f, 0f, 0.62f);
+        dimImg.raycastTarget = true; // 뒤 클릭 차단
+
+        // 중앙 패널
+        var panel = NewUiChild(canvasGo.transform, "Panel", out RectTransform panelRt);
+        panelRt.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRt.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRt.pivot = new Vector2(0.5f, 0.5f);
+        panelRt.sizeDelta = new Vector2(920f, 560f);
+        panelRt.anchoredPosition = Vector2.zero;
+        var panelImg = panel.AddComponent<Image>();
+        panelImg.color = new Color(0.05f, 0.07f, 0.12f, 0.98f);
+
+        var accentBar = NewUiChild(panel.transform, "TopAccent", out RectTransform accentRt);
+        accentRt.anchorMin = new Vector2(0f, 1f);
+        accentRt.anchorMax = new Vector2(1f, 1f);
+        accentRt.pivot = new Vector2(0.5f, 1f);
+        accentRt.sizeDelta = new Vector2(0f, 6f);
+        accentRt.anchoredPosition = Vector2.zero;
+        accentBar.AddComponent<Image>().color = new Color(0.35f, 0.95f, 1f, 1f);
+
+        uiHeaderText = NewTmp(panel.transform, "Header", font, 40, FontStyles.Bold,
+            TextAlignmentOptions.Center, new Color(0.55f, 0.95f, 1f));
+        RectTransform hRt = uiHeaderText.rectTransform;
+        hRt.anchorMin = new Vector2(0f, 1f);
+        hRt.anchorMax = new Vector2(1f, 1f);
+        hRt.pivot = new Vector2(0.5f, 1f);
+        hRt.sizeDelta = new Vector2(-64f, 56f);
+        hRt.anchoredPosition = new Vector2(0f, -28f);
+
+        uiSubText = NewTmp(panel.transform, "Sub", font, 24, FontStyles.Normal,
+            TextAlignmentOptions.Center, new Color(0.82f, 0.9f, 1f));
+        RectTransform sRt = uiSubText.rectTransform;
+        sRt.anchorMin = new Vector2(0f, 1f);
+        sRt.anchorMax = new Vector2(1f, 1f);
+        sRt.pivot = new Vector2(0.5f, 1f);
+        sRt.sizeDelta = new Vector2(-64f, 34f);
+        sRt.anchoredPosition = new Vector2(0f, -92f);
+
+        float btnH = 118f;
+        float btnGap = 16f;
+        float firstY = -150f;
+        for (int i = 0; i < 3; i++)
+            BuildOptionButton(i, panel.transform, font, firstY - i * (btnH + btnGap), btnH);
+
+        canvasGo.SetActive(false);
+    }
+
+    void BuildOptionButton(int index, Transform parent, TMP_FontAsset font, float topY, float height)
+    {
+        var go = NewUiChild(parent, $"Option{index + 1}", out RectTransform rt);
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.sizeDelta = new Vector2(-48f, height);
+        rt.anchoredPosition = new Vector2(0f, topY);
+
+        var img = go.AddComponent<Image>();
+        img.color = new Color(0.12f, 0.16f, 0.22f, 1f);
+
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        var colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(0.72f, 0.86f, 1f, 1f);
+        colors.pressedColor = new Color(0.5f, 0.62f, 0.78f, 1f);
+        colors.selectedColor = new Color(0.72f, 0.86f, 1f, 1f);
+        colors.fadeDuration = 0.06f;
+        btn.colors = colors;
+        int captured = index;
+        btn.onClick.AddListener(() => Pick(captured));
+
+        // 좌측 등급 색 띠
+        var accent = NewUiChild(go.transform, "Accent", out RectTransform accRt);
+        accRt.anchorMin = new Vector2(0f, 0f);
+        accRt.anchorMax = new Vector2(0f, 1f);
+        accRt.pivot = new Vector2(0f, 0.5f);
+        accRt.sizeDelta = new Vector2(8f, 0f);
+        accRt.anchoredPosition = Vector2.zero;
+        uiButtonAccents[index] = accent.AddComponent<Image>();
+        uiButtonAccents[index].color = new Color(1f, 1f, 1f, 0.16f);
+
+        var label = NewTmp(go.transform, "Label", font, 28, FontStyles.Bold,
+            TextAlignmentOptions.Left, Color.white);
+        RectTransform lRt = label.rectTransform;
+        Stretch(lRt);
+        lRt.offsetMin = new Vector2(30f, 6f);
+        lRt.offsetMax = new Vector2(-20f, -6f);
+        label.textWrappingMode = TextWrappingModes.Normal;
+        uiButtonLabels[index] = label;
+
+        uiButtons[index] = btn;
+    }
+
+    static void EnsureEventSystem()
+    {
+        if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null)
+            return;
+
+        var go = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+        DontDestroyOnLoad(go);
+    }
+
+    static GameObject NewUiChild(Transform parent, string name, out RectTransform rt)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        rt = (RectTransform)go.transform;
+        return go;
+    }
+
+    static void Stretch(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+    }
+
+    static TextMeshProUGUI NewTmp(Transform parent, string name, TMP_FontAsset font, float size, FontStyles style,
+        TextAlignmentOptions align, Color color)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var t = go.AddComponent<TextMeshProUGUI>();
+        t.font = font;
+        t.fontSize = size;
+        t.fontStyle = style;
+        t.alignment = align;
+        t.color = color;
+        t.raycastTarget = false;
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.overflowMode = TextOverflowModes.Overflow;
+        return t;
+    }
+}
