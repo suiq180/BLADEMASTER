@@ -36,6 +36,7 @@ public class EnemyDashAI : MonoBehaviour
     Rigidbody2D rb;
     Animator animator;
     SpriteRenderer spriteRenderer;
+    Collider2D selfCollider;
     float flipBaseScaleAbsX = 1f;
     Transform player;
 
@@ -52,6 +53,7 @@ public class EnemyDashAI : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
+        selfCollider = GetComponent<Collider2D>();
         spriteRenderer = GetComponent<SpriteRenderer>();
         if (spriteRenderer == null)
             spriteRenderer = GetComponentInChildren<SpriteRenderer>(true);
@@ -106,6 +108,18 @@ public class EnemyDashAI : MonoBehaviour
     void FixedUpdate()
     {
         if (isDead || rb == null) return;
+
+        // 자가 복구(2026-09-30): 실플레이 중 죽은 채로 있던 개체가 스크립트 재컴파일(도메인 리로드)을
+        // 겪으면, 콜라이더 꺼짐·Rigidbody Static처럼 엔진에 직렬화된 "진짜 죽음" 상태는 남는데
+        // 직렬화 안 되는 private isDead 필드만 기본값(false)으로 리셋되는 디싱크가 관측됨 —
+        // "죽은 것처럼 보이는데 여전히 걷고 공격하는" 유령 몬스터의 원인. 물리 상태를 역으로 검사해
+        // 즉시 자가 재정합.
+        if (rb.bodyType == RigidbodyType2D.Static || (selfCollider != null && !selfCollider.enabled))
+        {
+            isDead = true;
+            return;
+        }
+
         if (player == null && Time.time >= nextPlayerLookupTime)
         {
             player = GameRefs.GetPlayerTransform();
@@ -225,6 +239,9 @@ public class EnemyDashAI : MonoBehaviour
 
     void TryHitPlayer()
     {
+        // 방어적 가드(2026-09-30): 호출부는 이미 !isDead를 체크하지만, 죽은 뒤에도 접근하면 맞는다는
+        // 신고가 있어 이 메서드 자체에도 이중으로 걸어둠.
+        if (isDead) return;
         Collider2D hit = Physics2D.OverlapCircle(StrikeWorldPosition, Mathf.Max(0.05f, strikeRadius), playerLayer);
         if (hit != null && hit.TryGetComponent<PlayerController>(out var pc))
             pc.TakeDamage(contactDamage);

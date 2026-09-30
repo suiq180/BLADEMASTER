@@ -11,6 +11,45 @@ using UnityEngine.TextCore.LowLevel;
 public static class HudFontResolver
 {
     static TMP_FontAsset s_cached;
+    static Font s_cachedLegacy;
+
+    static readonly string[] KoreanOsFontNames =
+    {
+        "Malgun Gothic",
+        "NanumGothic",
+        "Nanum Gothic",
+        "Apple SD Gothic Neo",
+        "Gulim",
+        "Malgun Gothic Semilight",
+    };
+
+    /// <summary>레거시 UnityEngine.UI.Text용 한글 폰트(2026-09-30). TMP를 안 쓰는 런타임 UI(게임오버·토스트 등)에서
+    /// "LegacyRuntime.ttf"(한글 글리프 없음)를 쓰면 한글이 □□□로 깨지는 문제 방지.</summary>
+    public static Font GetLegacyFont()
+    {
+        if (s_cachedLegacy != null)
+            return s_cachedLegacy;
+
+        foreach (string n in KoreanOsFontNames)
+        {
+            try
+            {
+                Font os = Font.CreateDynamicFontFromOSFont(n, 42);
+                if (os != null)
+                {
+                    s_cachedLegacy = os;
+                    return s_cachedLegacy;
+                }
+            }
+            catch
+            {
+                // try next
+            }
+        }
+
+        s_cachedLegacy = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return s_cachedLegacy;
+    }
 
     public static TMP_FontAsset GetFont()
     {

@@ -81,6 +81,15 @@ public static class CampaignSpawnTemplates
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
         go.AddComponent<CircleCollider2D>();
+
+        // 2026-09-30 버그수정: Animator를 안 붙이면 EnemyFlyingEyeAI.Awake()가 참조할 애니메이터가
+        // 없어서 스프라이트가 영원히 비어있는 채로(투명) 스폰됨 — Goblin 폴백(FindOrCreateGoblin)과
+        // 동일하게 Animator + BM_FlyingEye 컨트롤러를 직접 붙여줌.
+        var anim = go.AddComponent<Animator>();
+        RuntimeAnimatorController ctrl = Resources.Load<RuntimeAnimatorController>("BM/BM_FlyingEye");
+        if (ctrl != null)
+            anim.runtimeAnimatorController = ctrl;
+
         go.AddComponent<EnemyFlyingEyeAI>();
         go.SetActive(false);
         return go;

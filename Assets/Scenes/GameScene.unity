@@ -256,14 +256,29 @@ MonoBehaviour:
   spawnList:
   - monsterPrefab: {fileID: 2080786516}
     maxCount: 5
+    maxAliveCount: 3
     spawnDelay: 0
     spawnInterval: 2
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   fixedY: -2.92
   minX: -30
   maxX: 30
+  useWaveScaling: 1
+  aliveBonusPerWave: 1
+  aliveBonusEvery: 2
+  intervalScalePerWave: 0.08
+  minSpawnInterval: 0.25
+  currentFlavor: 0
+  eliteChance: 0
+  runtimeMoveSpeedMultiplier: 1
+  runtimeHealthMultiplier: 1
+  runtimeDamageMultiplier: 1
 --- !u!4 &7293620
 Transform:
   m_ObjectHideFlags: 0
@@ -317,11 +332,14 @@ MonoBehaviour:
   moveSpeed: 3
   attackRange: 2
   attackCooldown: 1.5
+  xpReward: 8
   attackPoint: {fileID: 196826153}
   attackRadius: 2
   playerLayer:
     serializedVersion: 2
     m_Bits: 128
+  hurtStunDuration: 0.12
+  hitFlashDuration: 0.15
 --- !u!61 &29428401
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -524,14 +542,29 @@ MonoBehaviour:
   spawnList:
   - monsterPrefab: {fileID: 2080786516}
     maxCount: 10
+    maxAliveCount: 3
     spawnDelay: 0
     spawnInterval: 1
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   fixedY: -2.92
   minX: -30
   maxX: 30
+  useWaveScaling: 1
+  aliveBonusPerWave: 1
+  aliveBonusEvery: 2
+  intervalScalePerWave: 0.08
+  minSpawnInterval: 0.25
+  currentFlavor: 0
+  eliteChance: 0
+  runtimeMoveSpeedMultiplier: 1
+  runtimeHealthMultiplier: 1
+  runtimeDamageMultiplier: 1
 --- !u!4 &42147447
 Transform:
   m_ObjectHideFlags: 0
@@ -1143,28 +1176,53 @@ MonoBehaviour:
   spawnList:
   - monsterPrefab: {fileID: 2080786516}
     maxCount: 10
+    maxAliveCount: 3
     spawnDelay: 10
     spawnInterval: 2
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   - monsterPrefab: {fileID: 1530247580}
     maxCount: 3
+    maxAliveCount: 3
     spawnDelay: 10
     spawnInterval: 5
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   - monsterPrefab: {fileID: 29428399}
     maxCount: 2
+    maxAliveCount: 3
     spawnDelay: 20
     spawnInterval: 6
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   fixedY: -2.92
   minX: -30
   maxX: 30
+  useWaveScaling: 1
+  aliveBonusPerWave: 1
+  aliveBonusEvery: 2
+  intervalScalePerWave: 0.08
+  minSpawnInterval: 0.25
+  currentFlavor: 0
+  eliteChance: 0
+  runtimeMoveSpeedMultiplier: 1
+  runtimeHealthMultiplier: 1
+  runtimeDamageMultiplier: 1
 --- !u!4 &148023192
 Transform:
   m_ObjectHideFlags: 0
@@ -3149,6 +3207,8 @@ MonoBehaviour:
   player: {fileID: 883418878}
   offset: {x: 0, y: 0, z: 0}
   minY: 0
+  defaultShakeIntensity: 0.12
+  defaultShakeDuration: 0.12
 --- !u!82 &519420034
 AudioSource:
   m_ObjectHideFlags: 0
@@ -3256,12 +3316,40 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 0
+  m_RequiresOpaqueTextureOption: 0
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
   m_RenderPostProcessing: 1
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &526653498
 GameObject:
   m_ObjectHideFlags: 0
@@ -3566,8 +3654,19 @@ MonoBehaviour:
     requiredKills: 1
   useCampaignNineWaveFlow: 1
   campaignFirstWaveKills: 5
+  earlyWaveMaxAlive: 3
+  normalWaveMaxAlive: 4
   useFixedEightWaveMonsterComposition: 1
-  enableWaveBonusSelection: 1
+  earlyWaveTiming:
+    spawnDelay: 0.6
+    spawnInterval: 1.2
+  midWaveTiming:
+    spawnDelay: 0.2
+    spawnInterval: 1.05
+  lateWaveTiming:
+    spawnDelay: 0.2
+    spawnInterval: 0.95
+  forceSingleMonsterInEarlyWaves: 0
   autoAdvanceWave: 1
   firstWaveStartDelay: 0.75
   nextWaveStartDelay: 1.25
@@ -4037,6 +4136,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 1
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -4364,8 +4464,11 @@ MonoBehaviour:
   moveSpeed: 2
   attackRange: 1.5
   attackCooldown: 2
+  hurtStunDuration: 0.2
+  hurtStunLockout: 1
   attack1Damage: 15
   attack2Damage: 30
+  xpReward: 200
   attackPoint: {fileID: 406541306}
   attackRadius: 1.5
   playerLayer:
@@ -4921,14 +5024,29 @@ MonoBehaviour:
   spawnList:
   - monsterPrefab: {fileID: 656489199}
     maxCount: 1
+    maxAliveCount: 3
     spawnDelay: 1
     spawnInterval: 2
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   fixedY: -2.92
   minX: -30
   maxX: 30
+  useWaveScaling: 1
+  aliveBonusPerWave: 1
+  aliveBonusEvery: 2
+  intervalScalePerWave: 0.08
+  minSpawnInterval: 0.25
+  currentFlavor: 0
+  eliteChance: 0
+  runtimeMoveSpeedMultiplier: 1
+  runtimeHealthMultiplier: 1
+  runtimeDamageMultiplier: 1
 --- !u!4 &774436016
 Transform:
   m_ObjectHideFlags: 0
@@ -5770,6 +5888,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 5
   jumpForce: 10
+  footstepSfxEnabled: 1
+  footstepMinInterval: 0.28
+  footstepMaxInterval: 0.42
+  footstepMinHorizontalSpeed: 0.38
   jumpKey: 32
   attackKey: 97
   debugInput: 0
@@ -5780,13 +5902,52 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 8
   attackDuration: 0.3
-  attackDamage: 100
+  attackDamage: 22
   attackRange: 1.3
   attackPoint: {fileID: 1478834106}
   enemyLayer:
     serializedVersion: 2
     m_Bits: 64
+  attackEffectPrefab: {fileID: 0}
+  attackEffectDestroyAfter: 3
+  applySkillBalanceSheet: 1
+  skillBalance:
+    crossSlash:
+      baseDamage: 15
+      forwardReach: 2.4
+      crossHalfWidth: 0.38
+      verticalHalfHeight: 1.25
+      damageAxisCount: 2
+      cooldown: 7
+      staminaCost: 24
+    bladeBolt:
+      damage: 22
+      boltHitRadius: 1.36
+      boltSpeed: 16
+      boltLifetime: 1.45
+      boltMaxRange: 20
+      cooldown: 5.25
+      staminaCost: 28
+    slashDash:
+      damage: 26
+      sweepRadius: 1.32
+      sweepForwardOffset: 0.48
+      slideDuration: 0.38
+      slideSpeed: 12
+      sweepDamageEveryNFixedFrames: 1
+      cooldown: 6.5
+      staminaCost: 42
+    bladeStorm:
+      damage: 30
+      range: 2.4
+      cooldown: 3.2
+      stormHitTicks: 5
+  drawSkillRangeGizmos: 1
   maxHealth: 100
+  hurtInvulnerabilityDuration: 0.35
+  hitFlashDuration: 0.28
+  hitFlashBlinkHz: 12
+  hitFlashDarkPhaseBrightness: 0.38
   hpSlider: {fileID: 2142042762}
   maxStamina: 100
   staminaRegenPerSecond: 20
@@ -5797,11 +5958,18 @@ MonoBehaviour:
   dashDuration: 0.12
   dashCooldown: 0.25
   dashStaminaCost: 25
+  dashGaugeFill: {fileID: 0}
+  dashGaugeReadyColor: {r: 0.15, g: 0.55, b: 1, a: 1}
+  dashGaugeNotReadyColor: {r: 0.22, g: 0.38, b: 0.58, a: 0.92}
   maxJumpCount: 2
   healAmount: 30
   potionCooldown: 15
   cooldownOverlay: {fileID: 864667020}
   cooldownText: {fileID: 199830718}
+  hitstopDuration: 0.07
+  bossHitstopDuration: 0.1
+  playerHurtShakeIntensity: 0.1
+  playerHurtShakeDuration: 0.08
 --- !u!1 &892936985
 GameObject:
   m_ObjectHideFlags: 0
@@ -8969,11 +9137,14 @@ MonoBehaviour:
   moveSpeed: 0.7
   attackRange: 1.5
   attackCooldown: 6
+  xpReward: 8
   attackPoint: {fileID: 816137074}
   attackRadius: 1.5
   playerLayer:
     serializedVersion: 2
     m_Bits: 128
+  hurtStunDuration: 0.12
+  hitFlashDuration: 0.15
 --- !u!61 &1530247582
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -9659,21 +9830,41 @@ MonoBehaviour:
   spawnList:
   - monsterPrefab: {fileID: 2080786516}
     maxCount: 10
+    maxAliveCount: 3
     spawnDelay: 0
     spawnInterval: 1
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   - monsterPrefab: {fileID: 1530247580}
     maxCount: 2
+    maxAliveCount: 3
     spawnDelay: 10
     spawnInterval: 5
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   fixedY: -2.92
   minX: -30
   maxX: 30
+  useWaveScaling: 1
+  aliveBonusPerWave: 1
+  aliveBonusEvery: 2
+  intervalScalePerWave: 0.08
+  minSpawnInterval: 0.25
+  currentFlavor: 0
+  eliteChance: 0
+  runtimeMoveSpeedMultiplier: 1
+  runtimeHealthMultiplier: 1
+  runtimeDamageMultiplier: 1
 --- !u!4 &1758359749
 Transform:
   m_ObjectHideFlags: 0
@@ -10662,28 +10853,53 @@ MonoBehaviour:
   spawnList:
   - monsterPrefab: {fileID: 2080786516}
     maxCount: 10
+    maxAliveCount: 3
     spawnDelay: 1
     spawnInterval: 2
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   - monsterPrefab: {fileID: 1530247580}
     maxCount: 2
+    maxAliveCount: 3
     spawnDelay: 10
     spawnInterval: 5
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   - monsterPrefab: {fileID: 29428399}
     maxCount: 1
+    maxAliveCount: 3
     spawnDelay: 20
     spawnInterval: 1
     spawnedCount: 0
     lastSpawnTime: -10
     spawnStarted: 0
+    baseCaptured: 0
+    baseMaxAliveCount: 0
+    baseSpawnInterval: 1
+    loggedMissingPrefab: 0
   fixedY: -2.92
   minX: -30
   maxX: 30
+  useWaveScaling: 1
+  aliveBonusPerWave: 1
+  aliveBonusEvery: 2
+  intervalScalePerWave: 0.08
+  minSpawnInterval: 0.25
+  currentFlavor: 0
+  eliteChance: 0
+  runtimeMoveSpeedMultiplier: 1
+  runtimeHealthMultiplier: 1
+  runtimeDamageMultiplier: 1
 --- !u!4 &1947167872
 Transform:
   m_ObjectHideFlags: 0
@@ -11458,11 +11674,14 @@ MonoBehaviour:
   moveSpeed: 1
   attackRange: 1
   attackCooldown: 3
+  xpReward: 8
   attackPoint: {fileID: 1507943998}
   attackRadius: 0.8
   playerLayer:
     serializedVersion: 2
     m_Bits: 128
+  hurtStunDuration: 0.12
+  hitFlashDuration: 0.15
 --- !u!1 &2091370940
 GameObject:
   m_ObjectHideFlags: 0

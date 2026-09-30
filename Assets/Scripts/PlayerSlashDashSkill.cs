@@ -375,7 +375,7 @@ public class PlayerSlashDashSkill : MonoBehaviour
         if (legendaryCritAllowed && legendaryCritChance > 0f && Random.value < legendaryCritChance)
             d = Mathf.Max(1, Mathf.RoundToInt(baseDamageAmount * legendaryCritMultiplier));
 
-        if (EnemyDamageBridge.ApplyDamage(root, d, out bool wasBoss))
+        if (EnemyDamageBridge.ApplyDamage(root, d, ComboTag.Shock, out bool wasBoss))
             player?.NotifyCombatHit(wasBoss);
         if (applyBleed && bleedEnabled)
             EnemyBleedDot.TryApply(root, bleedPerTick, bleedTickCount, bleedIntervalSeconds);

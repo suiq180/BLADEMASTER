@@ -26,6 +26,7 @@ public class EnemyRangedAI : MonoBehaviour
     Rigidbody2D rb;
     Animator animator;
     Transform player;
+    Collider2D selfCollider;
 
     int currentHealth;
     bool isDead;
@@ -38,6 +39,7 @@ public class EnemyRangedAI : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
+        selfCollider = GetComponent<Collider2D>();
         player = GameRefs.GetPlayerTransform();
         currentHealth = maxHealth;
         playerLayer = LayerMask.GetMask("PlayerLayers");
@@ -46,6 +48,14 @@ public class EnemyRangedAI : MonoBehaviour
     void FixedUpdate()
     {
         if (isDead || rb == null) return;
+
+        // 자가 복구(2026-09-30): EnemyAI/EnemyDashAI와 동일한 도메인 리로드 디싱크 방지.
+        if (rb.bodyType == RigidbodyType2D.Static || (selfCollider != null && !selfCollider.enabled))
+        {
+            isDead = true;
+            return;
+        }
+
         if (player == null && Time.time >= nextPlayerLookupTime)
         {
             player = GameRefs.GetPlayerTransform();

@@ -79,23 +79,8 @@ public static class HqForestParallaxBackground
             sr.sortingOrder = layer.sortingOrder;
 
             var parallax = go.AddComponent<ParallaxLayer>();
-            SetParallaxFactor(parallax, layer.parallax);
+            parallax.SetParallaxFactor(layer.parallax);
         }
-    }
-
-    static void SetParallaxFactor(ParallaxLayer layer, float factor)
-    {
-        if (layer == null) return;
-        var so = new SerializedObject(layer);
-        SerializedProperty prop = so.FindProperty("parallaxFactor");
-        if (prop != null)
-        {
-            prop.floatValue = factor;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return;
-        }
-
-        // Fallback if field rename: use reflection-free default from AddComponent (0.5) — editor only path above
     }
 
     static Sprite LoadSprite(string spriteName)

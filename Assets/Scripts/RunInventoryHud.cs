@@ -16,12 +16,21 @@ public class RunInventoryHud : MonoBehaviour
         public Image frame;
         public Image icon;
         public Image tierAccent;
+        public Image cooldownFill;
+        public TextMeshProUGUI cooldownText;
     }
 
     GameObject barRoot;
     SlotView[] slots = new SlotView[RunInventoryState.SlotCount];
     Sprite emptyFrameSprite;
     static Sprite s_whiteSprite;
+
+    // F2 안 눌러도 쿨타임이 보이도록(사용자 요청, 2026-09-30) — 인벤 슬롯 위에 원형 쿨타임 오버레이.
+    PlayerController cooldownPlayer;
+    PlayerCrossSlashSkill cachedCrossSlash;
+    PlayerBladeBoltSkill cachedBladeBolt;
+    PlayerSlashDashSkill cachedSlashDash;
+    PlayerDualSkillsGH cachedBladeStorm;
 
     public void Rebuild(Transform hudRoot, TMP_FontAsset font)
     {
@@ -103,6 +112,39 @@ public class RunInventoryHud : MonoBehaviour
         iconRt.offsetMax = Vector2.zero;
         iconImg.enabled = false;
 
+        // 원형 쿨타임 오버레이 — 아이콘 위에서 남은 쿨타임 비율만큼 어둡게 덮는다(시계 방향 소진).
+        var cdGo = new GameObject("CooldownFill", typeof(RectTransform), typeof(Image));
+        cdGo.transform.SetParent(root.transform, false);
+        Image cdImg = cdGo.GetComponent<Image>();
+        cdImg.sprite = WhiteSprite();
+        cdImg.type = Image.Type.Filled;
+        cdImg.fillMethod = Image.FillMethod.Radial360;
+        cdImg.fillOrigin = (int)Image.Origin360.Top;
+        cdImg.fillClockwise = true;
+        cdImg.color = new Color(0f, 0f, 0f, 0.78f);
+        cdImg.raycastTarget = false;
+        cdImg.fillAmount = 0f;
+        RectTransform cdRt = cdGo.GetComponent<RectTransform>();
+        cdRt.anchorMin = iconRt.anchorMin;
+        cdRt.anchorMax = iconRt.anchorMax;
+        cdRt.offsetMin = Vector2.zero;
+        cdRt.offsetMax = Vector2.zero;
+
+        // 남은 쿨타임을 숫자로도 보여준다 — 원형 오버레이만으로는 직관성이 부족하다는 피드백(2026-09-30).
+        var cdTextGo = new GameObject("CooldownText", typeof(RectTransform));
+        cdTextGo.transform.SetParent(root.transform, false);
+        var cdText = cdTextGo.AddComponent<TextMeshProUGUI>();
+        cdText.font = font;
+        cdText.fontSize = 20f;
+        cdText.fontStyle = FontStyles.Bold;
+        cdText.alignment = TextAlignmentOptions.Center;
+        cdText.color = Color.white;
+        cdText.outlineWidth = 0.25f;
+        cdText.outlineColor = new Color(0f, 0f, 0f, 0.9f);
+        cdText.raycastTarget = false;
+        cdText.enabled = false;
+        Stretch(cdTextGo.GetComponent<RectTransform>());
+
         var num = new GameObject("Index", typeof(RectTransform));
         num.transform.SetParent(root.transform, false);
         var numText = num.AddComponent<TextMeshProUGUI>();
@@ -120,7 +162,7 @@ public class RunInventoryHud : MonoBehaviour
         numRt.anchoredPosition = new Vector2(-4f, 3f);
         numRt.sizeDelta = new Vector2(18f, 16f);
 
-        return new SlotView { frame = frameImg, icon = iconImg, tierAccent = accentImg };
+        return new SlotView { frame = frameImg, icon = iconImg, tierAccent = accentImg, cooldownFill = cdImg, cooldownText = cdText };
     }
 
     void OnEnable()
@@ -162,6 +204,8 @@ public class RunInventoryHud : MonoBehaviour
             slot.frame.color = Color.white;
             slot.icon.enabled = false;
             slot.tierAccent.color = new Color(1f, 1f, 1f, 0f);
+            if (slot.cooldownFill != null) slot.cooldownFill.fillAmount = 0f;
+            if (slot.cooldownText != null) slot.cooldownText.enabled = false;
             return;
         }
 
@@ -179,6 +223,77 @@ public class RunInventoryHud : MonoBehaviour
         else
         {
             slot.tierAccent.color = new Color(0.35f, 0.88f, 0.72f, 0.22f);
+        }
+    }
+
+    /// <summary>플레이어 참조가 바뀌었을 때만 스킬 컴포넌트를 다시 캐시.</summary>
+    public void SetPlayer(PlayerController pc)
+    {
+        if (pc == cooldownPlayer) return;
+        cooldownPlayer = pc;
+        cachedCrossSlash = pc != null ? pc.GetComponent<PlayerCrossSlashSkill>() : null;
+        cachedBladeBolt = pc != null ? pc.GetComponent<PlayerBladeBoltSkill>() : null;
+        cachedSlashDash = pc != null ? pc.GetComponent<PlayerSlashDashSkill>() : null;
+        cachedBladeStorm = pc != null ? pc.GetComponent<PlayerDualSkillsGH>() : null;
+    }
+
+    /// <summary>F2 스킬 패널을 안 열어도 인벤 슬롯 위에서 바로 쿨타임을 확인할 수 있게 매 프레임 갱신.</summary>
+    public void UpdateCooldowns()
+    {
+        if (slots == null || slots.Length == 0 || barRoot == null || !barRoot.activeSelf) return;
+
+        for (int i = 0; i < RunInventoryState.SlotCount; i++)
+        {
+            SlotView slot = slots[i];
+            if (slot.cooldownFill == null) continue;
+
+            RunInventoryState.InventoryEntry entry = RunInventoryState.GetSlot(i);
+            float remaining = 0f;
+            float max = 0f;
+            if (entry.occupied && entry.offer.isSkill)
+                SkillCooldown(entry.offer.skill, out remaining, out max);
+
+            float frac = max > 0f ? Mathf.Clamp01(remaining / max) : 0f;
+            slot.cooldownFill.fillAmount = frac;
+
+            if (slot.cooldownText != null)
+            {
+                // 0.05초 미만은 거의 다 된 것으로 보고 숫자를 감춰 깜빡임 방지.
+                bool showNumber = remaining > 0.05f;
+                slot.cooldownText.enabled = showNumber;
+                if (showNumber)
+                    slot.cooldownText.text = remaining >= 9.95f ? Mathf.CeilToInt(remaining).ToString() : remaining.ToString("0.0");
+            }
+        }
+    }
+
+    /// <summary>스킬 종류별 남은 쿨타임·최대 쿨타임(초). 미해금/미장착이면 둘 다 0.</summary>
+    void SkillCooldown(SkillOfferKind kind, out float remaining, out float max)
+    {
+        remaining = 0f;
+        max = 0f;
+        switch (kind)
+        {
+            case SkillOfferKind.CrossSlash:
+                if (cachedCrossSlash == null) return;
+                remaining = cachedCrossSlash.CooldownRemaining;
+                max = cachedCrossSlash.cooldown;
+                return;
+            case SkillOfferKind.BladeBolt:
+                if (cachedBladeBolt == null) return;
+                remaining = cachedBladeBolt.CooldownRemaining;
+                max = cachedBladeBolt.cooldown;
+                return;
+            case SkillOfferKind.SlashDash:
+                if (cachedSlashDash == null) return;
+                remaining = cachedSlashDash.CooldownRemaining;
+                max = cachedSlashDash.cooldown;
+                return;
+            case SkillOfferKind.BladeStorm:
+                if (cachedBladeStorm == null) return;
+                remaining = cachedBladeStorm.StormCooldownRemaining;
+                max = cachedBladeStorm.stormCooldown;
+                return;
         }
     }
 

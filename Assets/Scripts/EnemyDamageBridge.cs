@@ -59,4 +59,16 @@ public static class EnemyDamageBridge
 
         return false;
     }
+
+    /// <summary>
+    /// Q/W/E/R처럼 콤보 낙인을 주고받는 스킬 전용 오버로드. 데미지 적용 후 낙인 적용/반응 판정을
+    /// <see cref="EnemyComboTagState"/>에 위임한다. DOT 등 기존 호출부(2·3인자 오버로드)는 영향 없음.
+    /// </summary>
+    public static bool ApplyDamage(GameObject root, int amount, ComboTag tag, out bool wasBoss)
+    {
+        bool applied = ApplyDamage(root, amount, out wasBoss);
+        if (applied && tag != ComboTag.None)
+            EnemyComboTagState.OnSkillHit(root, tag, amount, wasBoss);
+        return applied;
+    }
 }

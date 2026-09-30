@@ -233,7 +233,7 @@ public class PlayerCrossSlashSkill : MonoBehaviour
             if (h == null) continue;
             GameObject root = h.transform.root.gameObject;
             if (!struck.Add(root)) continue;
-            if (EnemyDamageBridge.ApplyDamage(root, dmg, out bool wasBoss))
+            if (EnemyDamageBridge.ApplyDamage(root, dmg, ComboTag.Rend, out bool wasBoss))
                 player?.NotifyCombatHit(wasBoss);
         }
     }

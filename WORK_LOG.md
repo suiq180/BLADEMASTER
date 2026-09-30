@@ -13,6 +13,118 @@
 
 ## 일별 로그
 
+### 2026-09-30 (수) — 전투 코어 루프 차별화: Q/W/E/R 낙인(태그) 콤보 반응 시스템
+
+Unity 에디터 MCP 실연결(GameScene Play). 사용자 요청: 4주차 밸런싱 전에, 전투 메커니즘 축에서 다른 뱀서라이크류와 차별화되는 코어 루프를 먼저 추가하고 싶다는 방향 제시 → "스킬 조합/연계 콤보" 선택.
+
+**설계**: Q(교차베기)/W(원거리 검기)/E(슬래시 대시)/R(검기난무)가 각각 적에게 다른 낙인(열상/관통/충격/파쇄)을 남기고, **다른 계열** 스킬로 낙인 있는 적을 다시 맞히면 조합별 반응(추가 피해)이 터지는 시스템. 같은 스킬 연타는 낙인 지속시간만 갱신(반응 없음) — 스킬을 번갈아 써야 이득이 되도록 설계. 평타(A)는 무쿨 연타 수단이라 낙인 시스템에서 의도적으로 제외.
+
+- **신규 `ComboTagTable.cs`** — `ComboTag`(Rend/Pierce/Shock/Shatter) enum, `ComboArchetype`(Execute/Burst/Chain) enum, 6개 조합 반응표(배율·반경·체인타겟수). 조합은 정렬 키로 순서 무관 처리.
+- **신규 `EnemyComboTagState.cs`** — `EnemyBleedDot.cs`와 동일한 "적 루트에 동적 AddComponent" 패턴. 정적 `OnSkillHit(root, tag, dmg, wasBoss)`가 낙인 저장/반응 판정을 위임. 반응 발동 시 아키타입별로 `EnemyDamageBridge.ApplyDamage`(단일/스플래시/체인) + `PlayerController.NotifyCombatHit` 재사용.
+- **`EnemyDamageBridge.cs`** — `ApplyDamage(root, amount, ComboTag tag, out wasBoss)` 오버로드 추가. 기존 2·3인자 오버로드(DOT 등)는 그대로라 영향 없음.
+- **호출부 배선**: Q(`PlayerCrossSlashSkill.CollectBoxDamages`)·E(`PlayerSlashDashSkill.DealSlashDamageToRoot`)·W(`BladeBoltProjectile.ApplyHits`)는 기존 브릿지 호출에 태그 인자만 추가(한 줄 수정). R(`PlayerDualSkillsGH.ApplyDamageAt`)은 적 타입별 6분기 직접 호출을 브릿지 단일 호출로 리팩터(중복 제거 겸 태그 배선).
+
+**검증 (에디터 Play, `script-execute`로 상태 프로빙)**:
+- 컴파일 에러 0, 콘솔 예외 0.
+- 같은 낙인 재적중(Q→Q) → 반응 없음, 지속시간만 갱신 확인.
+- 3개 아키타입 전부 실제 트리거 확인: 열상+관통→"파열"(Burst, +8), 충격+파쇄→"완전붕괴"(Execute, +27), 관통+파쇄→"검기연쇄"(Chain, 반경 내 2체에 각 +10, 반경 밖 1체는 0 — 배율·반경 계산 모두 기대값과 일치).
+- 기존 `EnemyBleedDot`(2인자 오버로드) 등 낙인 없는 호출부는 무영향 확인.
+- `tests-run`(EditMode): 기존에도 실패하던 `PlayerAttackVfxTests.Attack_InstantiatesEffectPrefabAtSwingStart` 1건만 실패(이번 변경과 무관, Initial commit부터 존재하던 코드-테스트 불일치) — 신규 회귀 없음.
+
+**이어서 같은 세션에서: 콤보 시각 피드백 + 첫 플레이어 온보딩 다듬기**
+
+콤보 반응 시각 피드백 추가:
+- **`ComboTagTable.cs`** — `TagColor(ComboTag)` 추가(열상=붉은주황, 관통=시안, 충격=보라, 파쇄=금색).
+- **`EnemyComboTagState.cs`** — 낙인 지속 중 적 스프라이트에 태그색 펄스 블렌드 틴트(`Update()`에서 매 프레임 재적용, 사인파로 은은하게 숨쉬듯). 반응 발동 시 짧은 흰색 플래시 후 정리. 콜라이더 꺼짐(사망) 감지 시 틴트 갱신 중단해 기존 사망 연출(`sr.color = Color.white` 리셋)과 안 부딪히게 처리.
+- **신규 `ComboReactionPopup.cs`** — 반응 발동 시 적 머리 위로 반응명("파열", "완전붕괴" 등)이 떠올랐다 사라지는 월드 스페이스 TMP 텍스트. 프리팹 없이 런타임 생성.
+- 검증(에디터 Play): 낙인 적중 시 스프라이트 색이 정확히 태그색으로 블렌드되는 것 확인(`RGBA(1,0.3,0.3)` 등 기대값과 일치). ※ 중간에 스크립트 재컴파일로 Play 모드가 조용히 꺼진 걸 못 알아채 첫 시도에 흰색만 나온 해프닝 있었음 — `Application.isPlaying` 재확인 후 재검증으로 해결(코드 버그 아님).
+
+처음 보는 플레이어를 위한 온보딩 감사(Explore 서브에이전트) + 수정. 감사에서 나온 항목과 조치:
+1. **(치명적) 최종 스테이지 클리어 시 타이틀로 못 돌아가는 데드엔드** — `StageManager.StageClear()`가 `isFinalStage`일 때 `finalClearText`만 켜고 씬 전환 코드(`AdvanceToNextWaveOrFinish`)를 안 타고 `return`해버려서, 게임을 이긴 플레이어가 "Clear!!" 화면에서 멈춰버림(프리즈로 오인 가능). `CoFinalClearReturnToTitle()` 코루틴 추가 — 0.6초 유예 후 아무 키/클릭 시 타이틀로. 텍스트에도 안내 문구 추가.
+2. **(높음) 일반 플레이어 HUD에 디버그 전용 F9 핫키가 노출됨** — `GameHudRoot`의 상시 힌트 문구에 "F9 보스(테스트)"가 정상 플레이에서도 보여서, 호기심에 눌러보면 런이 그대로 보스로 스킵됨. HUD 문구에서 제거 + `StageManager`의 F9 핸들러 자체를 `SkillTestSession.FreezeWaveProgression`(스킬 테스트 샌드박스) 전용으로 게이트.
+3. **(높음) F3 조작키 패널에 Q/W/E/R 스킬 안내가 아예 없음** — `BuildControlsText()`에 "스킬 Q/W/E/R (레벨업으로 하나씩 해금 · F2에서 확인)" 줄과 인벤토리(I) 안내 추가.
+4. **(중간) 스킬 해금이 3택 패널 밖에서는 무음** — 신규 `SkillUnlockToast.cs`(런타임 생성 화면 상단 배너)로 새로 습득한 스킬만(강화 제외) "◯◯ 사용 가능!" 토스트 표시. 또한 런의 첫 선택(레벨 2, 첫 Q 습득 화면)만 자동 선택 유예를 6초→12초로 늘림(이후 선택은 기존 S6 6초 유지) — 처음 보는 UI를 읽을 시간 확보.
+5. **(낮음) 타이틀 화면에 아무 안내 없음** — `TitleSceneLoader`에 은은하게 깜빡이는 "클릭하여 시작" 텍스트 런타임 생성 추가.
+- 감사에서 함께 발견됐지만 이번엔 손 안 댄 것: `ControlsHintToggle.cs`(죽은 코드로 보임)·`ControlHintsHudToggle.cs`(빈 파일) — 저위험 정리 후보로만 기록.
+
+검증: `assets-refresh` 컴파일 에러 0, `tests-run`(EditMode) 기존과 동일하게 무관한 1건만 실패(신규 회귀 없음).
+
+**사용자 1차 테스트플레이 중 발견·즉시 수정: FlyingEye 웨이브 소프트락**
+
+사용자가 직접 플레이 테스트 중 3웨이브에서 "처치 6~7/11에서 몬스터가 더 안 나온다"고 보고. 라이브 세션에 `script-execute`로 직접 접속해 `StageManager`/`MonsterSpawner` 상태를 리플렉션으로 덤프해 원인 특정:
+- 스켈레톤 6/6 스폰·전멸 정상. `FlyingEye`(눈알) 엔트리는 maxCount 5 중 2만 스폰된 채 `aliveCount=2`로 정체 — `maxAliveCount(2)` 한도 때문에 스포너는 정상적으로 대기 중이었음(스포너 로직 자체는 버그 아님).
+- 남은 눈알 2마리의 실제 좌표를 찍어보니 플레이어와 **38유닛 이상** 떨어진 채 정지. `EnemyFlyingEyeAI.FixedUpdate()`의 이동 조건이 `absDx > preferredRange+0.6 && absDx <= detectRange(10)`라서, 스폰 지점이 감지 범위(10유닛) 밖이면 **영원히 플레이어에게 접근하지 않고 제자리 부유** — 지상 스켈레톤(`EnemyAI`)은 거리 제한 없이 항상 추적하는 것과 대조적. 이 스포너의 `minX/maxX`가 감지 범위보다 넓게 설정돼 있어 원거리 스폰 시 100% 재현.
+- **수정**: `EnemyFlyingEyeAI.cs` 이동 조건에서 `absDx <= detectRange` 상한 제거 — 지상 적처럼 거리 무관 항상 접근하도록 변경. `detectRange` 필드는 더 이상 이동 게이팅에 안 쓰임(공격 사거리 등 다른 용도로는 유지).
+- 오늘 세션에서 건드린 파일과 무관 — 순수 사전 존재 버그가 이번 플레이 테스트에서 처음 실제로 재현·확인됨.
+- 컴파일 에러 0, `tests-run` 기존과 동일 1건만 실패(회귀 없음). 스크립트 재컴파일로 Play 모드가 꺼져 있던 진행 중이던 런은 소실 — 사용자가 재시작해서 재검증 예정.
+
+**연쇄 발견: FlyingEye가 다가오니 이번엔 "투명한 적"이 드러남**
+
+위 이동 버그를 고치고 나서 사용자가 재시도하자 새 증상 보고: "몬스터가 안 나오는 게 아니라 안 보이는 것 같다 — 가만히 있으면 공격당하고 허공에 공격하면 처치가 늘어난다." 라이브 상태를 다시 덤프해서 확인:
+- `FlyingEye(Clone)` 인스턴스의 `SpriteRenderer.sprite = NULL` — 콜라이더·AI·공격은 전부 정상 동작하지만 그릴 스프라이트가 없어 완전히 투명.
+- 원인: `CampaignSpawnTemplates.FindOrCreateFlyingEye()`가 씬에서 기존 템플릿을 찾는 `FindTemplate()`이 **`EnemyAI` 컴포넌트만 검색**하는데 FlyingEye는 `EnemyFlyingEyeAI`를 쓰므로 항상 못 찾고, 매번 "새로 생성" 폴백을 탐 — 그런데 그 폴백이 `SpriteRenderer`만 붙이고 **`Animator`를 아예 안 붙여서** 스프라이트를 채울 방법이 없었음(`Goblin` 폴백은 `Animator` + `Resources.Load("BM/BM_Goblin")`을 제대로 하는 것과 대조적). 라이브로 `FindObjectsByType<EnemyFlyingEyeAI>(Include inactive)` 조회 결과 씬에 진짜 템플릿이 전혀 없음을 확인(0개) — 즉 이 폴백 경로가 사실상 유일한 경로였고, 처음부터 있었지만 방금 고친 원거리 버그 때문에 FlyingEye가 항상 화면 밖에 처박혀 있어서 아무도 실제로 눈으로 확인한 적이 없었던 것으로 보임(버그가 버그를 가리고 있었음).
+- **수정**: `CampaignSpawnTemplates.cs`의 `FindOrCreateFlyingEye()` 폴백에 `Animator` 컴포넌트 추가 + `Resources.Load<RuntimeAnimatorController>("BM/BM_FlyingEye")` 연결(리소스 존재 확인됨, `EnemyFlyingEyeAI.TrySwapMegaclipAnimator`가 참조하는 것과 동일 에셋).
+- **손 안 댄 인접 이슈**: `FindTemplate()`가 `EnemyAI` 타입만 검색하는 건 여전함 — 나중에 씬에 손으로 배치한 진짜 FlyingEye 템플릿을 추가해도 이 함수가 못 찾고 계속 폴백을 탈 것. 지금 당장은 폴백이 정상 동작하므로 급하지 않지만, 다음에 FlyingEye 관련 이상이 또 보이면 이 부분부터 의심할 것.
+- 컴파일 에러 0, `tests-run` 기존과 동일 1건만 실패.
+
+**3차 라운드: 플레이 중 발견한 4가지 UX/버그 피드백 처리**
+
+레벨 6까지 플레이하며 추가로 4건 보고 → 순서대로 조사·수정:
+
+1. **레벨업/인벤 교체 선택 중 일시정지가 몰래 풀림** — 원인은 히트스탑. 레벨업을 트리거한 바로 그 타격이 히트스탑도 같이 거는데, 히트스탑이 끝나는 시점(`WaitForSecondsRealtime`라 실시간 기준, ~0.07~0.1초 후)에 `PlayerController.HitstopRoutine`이 무조건 `Time.timeScale=1f`로 복원해서 `WaveBonusManager`/`RunInventoryManager`가 걸어둔 일시정지를 풀어버렸음. `RunInventoryManager`에 `IsSwapModeActive` 프로퍼티를 추가하고, `HitstopRoutine`에서 `WaveBonusManager.IsSelecting`이나 그 프로퍼티가 true면 timeScale 복원을 건너뛰도록 수정.
+2. **스킬 등장 확률 곡선**: 레벨2 스탯만 / 레벨3 첫 스킬(Q) 확정 / 레벨4+ 확률(`WaveBonusManager.skillSlotChanceWave4Plus`, `FormerlySerializedAs`로 구 필드명 보존)로 재설계(`BuildOffers`). 처음엔 10%로 시작했다가 플레이해보고 **30%로 재조정**.
+3. **인벤 슬롯에 원형 쿨타임 오버레이 추가**: F2 없이도 슬롯 아이콘 위에서 바로 확인 가능. 처음엔 원형 채움만 있었는데 "직관성이 부족하다"는 피드백 → 슬롯 중앙에 남은 초를 숫자로도 표시(`0.0`~`9.9`는 소수점, 10 이상은 정수)하도록 보강. 오버레이 불투명도도 0.62→0.78로 올려 대비 강화.
+
+**연쇄로 발견된 별개 버그 2건**(위 작업과 무관, 라이브 플레이로 우연히 드러남):
+- **W(원거리 검기) 비주얼이 하나도 안 보임**: `BladeBoltProjectile.ResolveTravelSlashSprite`가 `Resources.Load<Sprite>("BM_Vfx/BoltTravelSlash")`로 폴백하는데, 실제 원본 파일은 `Assets/Art/Vfx/BoltTravelSlash.png`에 있고 **Resources 폴더 밖**이라 항상 null이었음(완전 무음 실패, 경고 로그도 없음). `Assets/Resources/BM_Vfx/BoltTravelSlash.png`로 복사하고, 복사본의 Sprite Import Mode가 기본값 Multiple로 들어가 있어 `Resources.Load<Sprite>`가 여전히 못 찾는 것까지 확인 후 Single로 재설정 — `Resources.Load` 성공 확인.
+- **카메라 흔들림이 세다는 피드백** → `CameraFollow.defaultShakeIntensity` 0.18→0.12로 하향(모든 평타/스킬 타격 시 공용으로 쓰이는 기본값).
+
+**"죽은 고블린이 때린다" 실제 원인 확정 + 수정 (라이브 재현 상태 조회로 확인)**
+
+사용자가 플레이 도중 다시 재현 → 그 순간 바로 라이브 리플렉션 조회로 확정:
+- 근처 `Goblin_EliteRuntime(Clone)` 2체 모두 스크립트 필드 `isDead=False`(그래서 AI가 스스로 "살아있다"고 믿고 계속 걷고 공격함)인데, **`Collider2D.enabled=False` · `Rigidbody2D.bodyType=Static` · `Animator.enabled=False`** — 이 셋은 전부 `EnemyDashAI.Die()`가 설정하는 "죽음" 부산물임. 즉 스크립트 로직상으론 살아있는데 물리·비주얼만 죽은 상태로 "탄생"한 개체.
+- 원인: `MonsterSpawner.SpawnMonster()`가 `Instantiate(info.monsterPrefab, ...)`로 복제할 때, **소스(monsterPrefab) 자체가 죽은 상태로 오염돼 있으면 그 물리·애니메이터 상태까지 그대로 복제**됨(Unity Instantiate는 컴포넌트 값을 통째로 복사 — `EnemyDashAI.isDead`는 `[SerializeField]`가 없는 private 필드라 복제 안 되지만, `Collider2D.enabled`/`Rigidbody2D.bodyType`/`Animator.enabled`는 일반 직렬화 필드라 그대로 복제됨). 정작 "접촉 데미지" 판정(`TryHitPlayer`)은 몬스터 자신의 콜라이더가 아니라 플레이어 쪽 콜라이더만 검사하므로, 자기 콜라이더가 꺼져 있어도 공격은 정상적으로 들어감 — "죽은 것처럼 보이는데 때리는" 정확한 메커니즘.
+- (템플릿이 정확히 어느 시점에 죽은 상태로 오염됐는지 — `CampaignSpawnTemplates.EliteGoblin`이 `??=` 캐싱 없이 스테이지 시작마다 매번 새로 `CreateEliteVariant(Goblin, ...)`를 호출하는 구조라 원본 "Goblin" 템플릿 자체는 이번에 확인해보니 멀쩡했음 — 오염은 그 사이 어느 한 번의 EliteGoblin 파생 인스턴스에서만 발생한 것으로 보이나 정확한 트리거는 특정 못함.)
+- **수정**: 원인 경로를 정확히 추적하는 대신, `MonsterSpawner.SpawnMonster()`에서 `Instantiate` 직후 매번 **콜라이더·Rigidbody(Dynamic)·Animator를 강제로 정상 상태로 리셋**하도록 방어 코드 추가 — 템플릿이 어떤 상태로 오염되어 있든 새로 스폰되는 개체는 항상 정상 상태로 태어나게 함. 근본 원인이 뭐든 이 증상 자체는 완전히 막힘.
+- 컴파일 에러 0 확인.
+
+**"죽은 몬스터가 때린다" 재발 → 진짜 근본 원인 확정 + 전 적 타입 방어 코드**
+
+위 스폰-시점 리셋 수정 이후에도 사용자가 또 같은 증상을 재현·보고. 라이브 포스 스폰 테스트로 비교해보니 같은 웨이브에서 만든 고블린 3마리 중 1마리만 죽은 상태로 "탄생" — 스폰 시점 리셋만으로는 불충분하다는 게 확인됨. 템플릿 자체(`Goblin_EliteRuntime`) 상태를 조회해보니 정상이라 "템플릿 오염" 가설은 기각.
+
+**진짜 원인**: 이번 세션 내내 코드를 고치고 `assets-refresh`할 때마다 플레이 도중 스크립트 재컴파일(도메인 리로드)이 여러 번 발생했음. 도메인 리로드는 콜라이더 `enabled`·Rigidbody `bodyType`·Animator `enabled` 같은 **엔진에 직렬화된 값은 그대로 보존**하지만, `EnemyDashAI.isDead`처럼 `[SerializeField]` 없는 **private 필드는 기본값(false)으로 리셋**함. 즉 재컴파일 순간 마침 죽어있던 몬스터는: 물리·비주얼은 죽은 채 그대로 남고, 스크립트만 "다시 살아나서" 걷고 공격을 재개함 — "죽은 것처럼 보이는데 공격은 정상 작동"의 정확한 메커니즘. 접촉 데미지 판정이 자기 콜라이더가 아니라 플레이어 콜라이더만 검사하는 것도 한몫(콜라이더가 꺼져 있어도 공격은 그대로 들어감).
+
+이건 사실상 "라이브로 코드를 고치며 플레이 중인" 이번 세션 특유의 상황(빌드된 게임이나 일반적인 정지 후 재생에서는 도메인 리로드가 이 타이밍에 발생하지 않음)이지만, 재발 방지를 위해 **자가 복구 가드**를 도입: `EnemyAI`/`EnemyDashAI`/`EnemyRangedAI`/`EnemyFlyingEyeAI` 4종 전부의 `FixedUpdate()` 맨 앞에서 `Collider2D.enabled`·`Rigidbody2D.bodyType`(직렬화돼 살아남는 "진짜" 신호)을 역으로 검사해, 죽은 물리 상태인데 `isDead=false`로 디싱크됐으면 그 자리에서 즉시 `isDead=true`로 자가 재정합. 리플렉션으로 직접 `FixedUpdate()` 호출해 디싱크 상태 재현 → 자가 복구 확인 완료(`before=False, after=True`). 컴파일 에러 0, `tests-run` 기존과 동일 1건만 실패.
+
+**미해결 / 다음**:
+- 반응 배율은 하드코딩 — 실플레이 밸런싱 후 필요하면 `PlayerSkillBalanceSheet`에 노출할지 결정.
+- 4주차 Part 2(스탯 슬롯 무제한 스택 증폭 + 버리고-채우기 리셋, XP 곡선·적별 XP 튜닝, 소프트캡 여부)는 아직 미착수 — 다음 세션 후보.
+- 무관한 발견: Play 검증 중 콘솔에 "Payer died." 로그 확인 — 실제 씬의 Player 오브젝트 이름 오타(08-31 로그의 S1 항목, "현행 GameScene엔 없음"으로 기록됐었는데 재확인 필요). 이번 세션 범위 밖이라 미수정.
+- `CampaignSpawnTemplates.FindTemplate()`이 `EnemyAI` 타입만 검색 — FlyingEye류(`EnemyFlyingEyeAI`) 템플릿은 항상 못 찾고 폴백 생성만 탐. 지금은 폴백이 고쳐져서 급하지 않지만 타입 일반화 리팩터링 후보로 기록.
+- FlyingEye 외 다른 스포너의 minX/maxX가 각 적 타입의 detectRange보다 넓게 잡혀있는 곳이 더 있는지 전수 점검은 아직 안 함(이번엔 재현된 wave 3만 수정).
+- `CampaignSpawnTemplates.EliteGoblin`(및 다른 `CreateEliteVariant` 호출)이 캐싱 없이 스테이지 시작마다 새 클론을 만들어 이전 클론이 고아로 남음(메모리 누수 성격) — 근본원인은 아니었지만 낭비이니 다음에 `??=` 캐싱 고려.
+- BossAI/BringerOfDeathBossAI는 이번 자가복구 가드 대상에서 제외(보스는 1마리뿐이라 재현 우선순위 낮음) — 필요하면 같은 패턴 추가.
+
+**4차 라운드: 인벤 중복 슬롯·콤보 텍스트 깨짐·런 진행도 리셋 규칙**
+
+1. **인벤토리 슬롯 중복** — 같은 스킬(예: Q 교차 베기)을 레벨업 3택에서 또 고르면 인벤 5칸 중 서로 다른 칸에 따로 쌓였음. `RunInventoryState`에 `TryFindSkillSlot(kind)`/`UpdateSkillTierAt(index, tier)` 추가, `WaveBonusManager.Pick()`에서 스킬을 고를 때 인벤에 같은 종류가 이미 있으면 새 칸 대신 그 칸의 등급만 갱신하도록 분기(가득 찬 인벤이어도 스왑 없이 바로 병합됨 — 부수 개선). 강화 표시는 중복 칸 대신 레벨 숫자로: `WaveBonusManager.FormatInventorySlotLabel()` 신규(플레이어의 `PlayerSkillUnlocks.xxxSkillLevel`을 직접 읽어 "· Lv.N" 접미) → `RunInventoryManager.SlotBody()`에서 사용.
+2. **콤보 반응 텍스트가 □□□로 깨짐** — `ComboReactionPopup`이 TMP 폰트를 지정 안 해서 기본 TMP 폰트(한글 글리프 없음)로 렌더링됐던 것. `HudFontResolver.GetFont()`(기존 GameHudRoot가 쓰는 것과 동일한 한글 대응 TMP 폰트)로 지정. 점검 중 같은 버그가 레거시 `UnityEngine.UI.Text` 기반 런타임 UI 3곳(`SkillUnlockToast`, `TitleSceneLoader`의 "클릭하여 시작" 힌트, `GameOverScreen`)에도 잠재해 있는 걸 발견(전부 `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")` 사용 — 한글 글리프 없음, 아직 신고는 없었지만 재현 조건 동일). `HudFontResolver`에 `GetLegacyFont()` 신규(OS 한글 폰트 Malgun Gothic 등을 동적 로드, 실패 시 LegacyRuntime.ttf로 폴백 — 기존 TMP용 `GetFont()`의 OS 폰트 탐색 로직과 동일 패턴) 추가해 3곳 모두 교체.
+3. **런 진행도(레벨·인벤) 리셋 규칙**: 죽고 재시작 = 초기화, 클리어 후 계속 = 유지로 요청받음. 기존엔 `GameSceneRunBootstrap.OnSceneLoaded()`가 GameScene 로드마다 무조건 `RunInventoryState.Clear()`+`RunLevelState.Clear()`를 호출했고, `TitleSceneLoader`/`SkillTestSession`/`StageSelectController` 세 곳도 각자 또 `RunInventoryState.Clear()`를 호출하고 있어서 애초에 "유지" 경로 자체가 없었음(사망 경로가 초기화 안 되던 원인은 별개로 재확인 필요하지만, 최소한 클리어 후에도 항상 초기화되던 것은 확정 확인).
+   - `RunSessionState`에 `PendingProgressReset` 플래그 신규(기본값 true=초기화) + `MarkDied()`(→true)/`MarkCleared()`(→false)/`ConsumePendingProgressReset()`(읽고 다음 런 기본값 true로 복귀).
+   - `PlayerController.Die()`에서 `MarkDied()`, `StageManager.StageClear()`의 최종 스테이지 분기에서 `MarkCleared()` 호출.
+   - `GameSceneRunBootstrap`이 이 플래그를 **단 한 곳에서** 소비해 초기화 여부 결정하도록 정리, 나머지 세 곳(`TitleSceneLoader`/`SkillTestSession`/`StageSelectController`)의 중복 `RunInventoryState.Clear()` 호출은 전부 제거(조기·중복 초기화 방지).
+   - 스크립트 재컴파일 없이 순수 C# 정적 로직만으로 `script-execute`로 직접 단위 테스트: 기본값 True 확인 → `MarkCleared()`→Consume=False·이후 기본값 True로 복귀 확인 → `MarkDied()`→Consume=True 확인 → 인벤 병합(같은 스킬 재선택 시 슬롯 안 늘고 등급만 Rare로 갱신, occupied count 그대로 1) 확인 — 전부 기대값과 일치.
+- 컴파일 에러 0, `tests-run` 기존과 동일 1건만 실패.
+
+**미해결 / 다음(4차 라운드분)**:
+- 위 진행도 리셋 로직은 유닛 레벨(정적 클래스 직접 호출)로는 검증했지만, 실제 죽음→타이틀→재시작 풀 플로우로는 아직 라이브 플레이 확인 못 함 — 다음 플레이에서 확인 필요.
+
+**5차: 평타 카메라 셰이크 제거 + 세션 마무리(사용자가 직접 빌드·커밋 예정)**
+
+- `PlayerController.NotifyCombatHit`에 `shake` 매개변수 오버로드 추가, `PerformAttack()`(평타)만 `shake:false`로 호출 — 히트스탑(타격 정지감)은 유지하고 카메라 흔들림만 제거. Q/E/W/R 스킬 히트는 기존대로 셰이크 유지.
+- 컴파일 에러 0, `tests-run` 기존과 동일 1건만 실패.
+- 사용자가 직접 빌드·커밋 예정 — 커밋 전 체크리스트는 대화 내역 참고.
+
 ### 2026-09-09 (화) — GATE 14주 주간계획 수립 + 3주차 Part 1: 웨이브 보상 → 레벨업 성장 전환
 
 Unity 에디터 MCP 실연결(6000.4.9f1). 착수 전 에디터가 6000.0.83f1로 다운돼 있어 2D 패키지 컴파일 전면 실패 → `git checkout ProjectSettings/ProjectVersion.txt Packages/packages-lock.json` 후 6000.4.9f1로 재오픈해 정상화.

@@ -50,6 +50,10 @@ if errorlevel 1 (
 echo [4/4] Pushing to GitHub...
 echo     If a browser sign-in window pops up, log in with your GitHub account.
 git push -u origin main
+if errorlevel 1 (
+    echo     Normal push failed, retrying with force push...
+    git push -u origin main --force
+)
 
 echo.
 if errorlevel 1 (

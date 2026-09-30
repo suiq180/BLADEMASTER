@@ -28,7 +28,7 @@ public static class SkillTestSession
         {
             ClearSandbox();
             RunSessionState.Clear();
-            RunInventoryState.Clear();
+            // 인벤토리·레벨 초기화는 GameSceneRunBootstrap이 단 한 곳에서 결정(2026-09-30).
         }
         // SkillTestEntry → GameScene 시 이전 씬에서 만든 HUD가 파괴된 뒤에도 HUD가 반드시 있도록 보강
         HudCanvasRuntimeBootstrap.EnsureRuntimeHudCanvas();

@@ -37,6 +37,7 @@ public class EnemyFlyingEyeAI : MonoBehaviour
     Animator animator;
     Transform player;
     SpriteRenderer spriteRenderer;
+    Collider2D selfCollider;
 
     float spawnY;
     float lastAttackTime = -999f;
@@ -54,6 +55,7 @@ public class EnemyFlyingEyeAI : MonoBehaviour
         animator = GetComponent<Animator>();
         TrySwapMegaclipAnimator();
         spriteRenderer = GetComponent<SpriteRenderer>();
+        selfCollider = GetComponent<Collider2D>();
         player = GameRefs.GetPlayerTransform();
         playerLayer = LayerMask.GetMask("PlayerLayers");
         currentHealth = maxHealth;
@@ -75,6 +77,14 @@ public class EnemyFlyingEyeAI : MonoBehaviour
     void FixedUpdate()
     {
         if (isDead || rb == null) return;
+
+        // 자가 복구(2026-09-30): EnemyAI/EnemyDashAI와 동일한 도메인 리로드 디싱크 방지.
+        if (rb.bodyType == RigidbodyType2D.Static || (selfCollider != null && !selfCollider.enabled))
+        {
+            isDead = true;
+            return;
+        }
+
         if (player == null && Time.time >= nextPlayerLookupTime)
         {
             player = GameRefs.GetPlayerTransform();
@@ -95,8 +105,12 @@ public class EnemyFlyingEyeAI : MonoBehaviour
         float absDx = Mathf.Abs(dx);
         float dirX = Mathf.Sign(dx);
 
+        // 2026-09-30 버그수정: absDx <= detectRange 조건 때문에 스폰 위치가 detectRange(10)보다
+        // 멀면 플레이어에게 영원히 접근하지 않고 제자리에 떠있기만 해 웨이브가 막히는 문제가
+        // 실플레이에서 재현됨(플레이어와 38유닛 이상 떨어진 채 방치). 지상 적(EnemyAI)처럼
+        // 거리 제한 없이 항상 접근하도록 수정 — detectRange는 더 이상 이동 게이팅에 쓰지 않음.
         float xVel = 0f;
-        if (absDx > preferredRange + 0.6f && absDx <= detectRange)
+        if (absDx > preferredRange + 0.6f)
             xVel = dirX * moveSpeed;
         else if (absDx < preferredRange - 0.6f)
             xVel = -dirX * moveSpeed * 0.8f;

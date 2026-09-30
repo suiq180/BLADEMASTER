@@ -7,7 +7,8 @@ public class CameraFollow : MonoBehaviour
     public float minY = 0f;
 
     [Header("Shake")]
-    public float defaultShakeIntensity = 0.18f;
+    // 2026-09-30: 사용자 피드백으로 기본 타격 셰이크를 살짝 줄임(0.18 → 0.12).
+    public float defaultShakeIntensity = 0.12f;
     public float defaultShakeDuration  = 0.12f;
 
     public static CameraFollow Instance { get; private set; }

@@ -116,8 +116,9 @@ public class StageManager : MonoBehaviour
         if (!autoAdvanceWave && Input.GetKeyDown(KeyCode.Space))
             AdvanceToNextWaveOrFinish();
 
-        // QA용: F9로 마지막 보스 웨이브로 즉시 점프 (HUD 안내와 동일 키).
-        if (Input.GetKeyDown(KeyCode.F9) && stages != null && stages.Length > 0)
+        // QA용: F9로 마지막 보스 웨이브로 즉시 점프. 일반 플레이어가 실수로 누르면 런이 망가지므로
+        // 스킬 테스트 샌드박스에서만 동작(2026-09-30: 일반 캠페인 HUD 안내 문구도 함께 제거).
+        if (SkillTestSession.FreezeWaveProgression && Input.GetKeyDown(KeyCode.F9) && stages != null && stages.Length > 0)
             JumpToBossWave();
     }
 
@@ -525,9 +526,14 @@ public class StageManager : MonoBehaviour
             if (clearPanel != null)
                 clearPanel.SetActive(false);
             if (finalClearText != null)
+            {
                 finalClearText.gameObject.SetActive(true);
+                finalClearText.text = "Clear!!\n\n아무 키나 누르면 타이틀로 돌아갑니다";
+            }
 
             CampaignProgress.MarkCleared(RunSessionState.SelectedCampaignStageIndex);
+            // 사용자 요청(2026-09-30): 클리어하고 계속하면 레벨·인벤토리 유지(죽고 재시작할 때만 초기화).
+            RunSessionState.MarkCleared();
         }
         else if (clearPanel != null)
         {
@@ -545,12 +551,28 @@ public class StageManager : MonoBehaviour
             AudioManager.Instance.PlayWaveClear();
 
         if (isFinalStage)
+        {
+            // 마지막 스테이지는 다음 웨이브가 없어 CoAutoAdvanceWave를 안 타므로,
+            // 여기서 직접 입력을 기다렸다가 타이틀로 복귀시킨다(안 그러면 Clear 화면에서 멈춤).
+            StartCoroutine(CoFinalClearReturnToTitle());
             return;
+        }
 
         // 성장 보상은 웨이브 클리어가 아니라 레벨업(RunLevelController)에서 처리한다.
         // 웨이브 클리어는 곧바로 다음 웨이브로 자동 전환.
         if (autoAdvanceWave)
             StartCoroutine(CoAutoAdvanceWave());
+    }
+
+    IEnumerator CoFinalClearReturnToTitle()
+    {
+        // 승리 직전 입력(예: 마지막 타격 키)이 그대로 넘어와 바로 넘어가는 것을 막는 짧은 유예.
+        yield return new WaitForSecondsRealtime(0.6f);
+
+        while (!Input.anyKeyDown && !Input.GetMouseButtonDown(0))
+            yield return null;
+
+        SceneManager.LoadScene("TitleScene");
     }
 
     IEnumerator CoAutoAdvanceWave()

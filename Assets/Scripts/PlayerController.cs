@@ -750,19 +750,23 @@ public class PlayerController : MonoBehaviour
         }
 
         if (hitAny)
-            NotifyCombatHit(hitBoss);
+            // 2026-09-30 사용자 요청: 평타 타격 카메라 셰이크 제거(히트스탑은 유지, 손맛은 남기되 흔들림만 뺌).
+            NotifyCombatHit(hitBoss, shake: false);
     }
 
     /// <summary>
-    /// 적을 성공적으로 타격했을 때 공용 히트스탑+카메라 셰이크를 재생합니다.
+    /// 적을 성공적으로 타격했을 때 공용 히트스탑(+선택적 카메라 셰이크)을 재생합니다.
     /// 평타(PerformAttack)뿐 아니라 Q/E/R/G/H 스킬·투사체(EnemyDamageBridge 경유)에서도 호출해
     /// 모든 공격 수단의 타격감이 동일한 규칙을 따르도록 함 (2026-08-14 폴리싱).
     /// </summary>
-    public void NotifyCombatHit(bool isBoss)
+    public void NotifyCombatHit(bool isBoss) => NotifyCombatHit(isBoss, shake: true);
+
+    /// <param name="shake">false면 히트스탑만 걸고 카메라 셰이크는 생략(평타 전용, 2026-09-30).</param>
+    public void NotifyCombatHit(bool isBoss, bool shake)
     {
         float hs = isBoss ? bossHitstopDuration : hitstopDuration;
         TriggerHitstop(hs);
-        if (CameraFollow.Instance != null)
+        if (shake && CameraFollow.Instance != null)
             CameraFollow.Instance.Shake();
     }
 
@@ -776,7 +780,19 @@ public class PlayerController : MonoBehaviour
     {
         Time.timeScale = 0f;
         yield return new WaitForSecondsRealtime(duration);
-        Time.timeScale = 1f;
+
+        // 2026-09-30 버그수정: 적을 처치한 타격이 레벨업/웨이브 보상 선택을 동시에 띄우면,
+        // 히트스탑이 끝나는 시점(실시간 기준이라 선택 패널과 무관하게 흐름)에 여기서 무조건
+        // timeScale=1로 되돌려 WaveBonusManager/RunInventoryManager가 걸어둔 일시정지를
+        // 풀어버려서 선택하는 동안 몬스터에게 계속 맞을 수 있었음. 다른 모달이 여전히
+        // 일시정지를 원하면 복원하지 않는다.
+        bool otherModalWantsPause =
+            (WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting) ||
+            (RunInventoryManager.Instance != null && RunInventoryManager.Instance.IsSwapModeActive);
+
+        if (!otherModalWantsPause)
+            Time.timeScale = 1f;
+
         hitstopRoutine = null;
     }
 
@@ -838,6 +854,10 @@ public class PlayerController : MonoBehaviour
     void Die()
     {
         Debug.Log($"{gameObject.name} died.");
+
+        // 사용자 요청(2026-09-30): 죽고 다시 시작하면 레벨·인벤토리 초기화. 실제 초기화는
+        // 다음 GameScene 진입 시 GameSceneRunBootstrap이 이 플래그를 보고 수행.
+        RunSessionState.MarkDied();
 
         rb.linearVelocity = Vector2.zero;
         rb.bodyType = RigidbodyType2D.Static;

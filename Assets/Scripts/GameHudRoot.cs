@@ -156,6 +156,13 @@ public class GameHudRoot : MonoBehaviour
             xpFill.fillAmount = RunLevelState.Progress01;
         if (levelText != null)
             levelText.text = $"Lv.{RunLevelState.Level}";
+
+        // F2 안 눌러도 인벤 슬롯에서 바로 쿨타임이 보이도록(사용자 요청, 2026-09-30).
+        if (runInventoryHud != null)
+        {
+            runInventoryHud.SetPlayer(wiredPlayer);
+            runInventoryHud.UpdateCooldowns();
+        }
     }
 
     void BuildHud()
@@ -170,12 +177,15 @@ public class GameHudRoot : MonoBehaviour
         BuildInventoryBar(font);
     }
 
+    RunInventoryHud runInventoryHud;
+
     void BuildInventoryBar(TMP_FontAsset font)
     {
         var hud = GetComponent<RunInventoryHud>();
         if (hud == null)
             hud = gameObject.AddComponent<RunInventoryHud>();
         hud.Rebuild(transform, font);
+        runInventoryHud = hud;
     }
 
     void BuildTopBar(TMP_FontAsset font)
@@ -227,8 +237,8 @@ public class GameHudRoot : MonoBehaviour
         hintRt.anchoredPosition = new Vector2(0f, -86f);
         hintRt.sizeDelta = new Vector2(0f, 40f);
         pauseHintText.text = SkillTestSession.FreezeWaveProgression
-            ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키"
-            : "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리 · F9 보스(테스트)";
+            ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F9 보스(테스트)"
+            : "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리";
 
         // ── 레벨 / 경험치 (TopBar 하단, 항상 표시) ──
         levelText = TmpBlock(bgGo.transform, "LevelText", font, 26, FontStyles.Bold, TextAlignmentOptions.Right,
@@ -548,7 +558,8 @@ public class GameHudRoot : MonoBehaviour
         return
             "플레이어 조작키\n" +
             "이동 ←/→   점프 Space   평타 A\n" +
-            "대시 Shift   물약 X   일시정지 P";
+            "대시 Shift   물약 X   일시정지 P\n" +
+            "스킬 Q/W/E/R (레벨업으로 하나씩 해금 · F2에서 확인)   인벤토리 I";
     }
 
     static string BuildStatsText(PlayerController pc)

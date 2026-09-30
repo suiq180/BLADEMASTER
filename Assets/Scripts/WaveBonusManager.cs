@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 public enum StatOfferKind
@@ -44,9 +45,10 @@ public class WaveBonusManager : MonoBehaviour
 {
     public static WaveBonusManager Instance { get; private set; }
 
-    [Header("웨이브 3+ 스킬 칸")]
-    [Tooltip("3칸 중 하나가 스킬(또는 강화) 후보가 될 확률. 웨이브 1은 스킬 없음, 웨이브 2는 Q 고정.")]
-    [Range(0f, 1f)] public float skillSlotChanceWave3Plus = 0.2f;
+    [Header("레벨 4+ 스킬 칸")]
+    [FormerlySerializedAs("skillSlotChanceWave3Plus")]
+    [Tooltip("3칸 중 하나가 스킬(또는 강화) 후보가 될 확률. 레벨 2는 스탯만, 레벨 3은 첫 스킬(Q) 확정.")]
+    [Range(0f, 1f)] public float skillSlotChanceWave4Plus = 0.3f;
 
     [Header("선택 동작")]
     public bool pauseDuringSelection = true;
@@ -104,9 +106,14 @@ public class WaveBonusManager : MonoBehaviour
 
         RefreshSubText();
 
-        if (Time.unscaledTime - selectionStartedAt >= Mathf.Max(1f, autoPickSeconds))
+        if (Time.unscaledTime - selectionStartedAt >= EffectiveAutoPickSeconds)
             Pick(UnityEngine.Random.Range(0, 3));
     }
+
+    /// <summary>런의 첫 선택(레벨 2, 처음 보는 Q 습득 화면)은 처음 보는 UI를 읽을 시간을 더 준다.
+    /// 이후 선택은 S6에서 정한 6초를 그대로 유지.</summary>
+    float EffectiveAutoPickSeconds =>
+        Mathf.Max(1f, clearedWaveContext <= 2 ? Mathf.Max(autoPickSeconds, 12f) : autoPickSeconds);
 
     public static WaveBonusManager Ensure()
     {
@@ -161,20 +168,22 @@ public class WaveBonusManager : MonoBehaviour
     {
         RefreshCachedSkillRefs();
 
-        if (clearedWave <= 1)
+        // 2026-09-30 확률 곡선 조정(사용자 요청): 레벨 2는 스탯만, 레벨 3에 첫 스킬(Q) 확정 지급,
+        // 레벨 4부터는 스킬 후보가 낮은 확률(기본 10%)로만 섞인다.
+        if (clearedWave <= 2)
             return BuildThreeRandomStats();
 
-        if (clearedWave == 2)
-            return BuildWaveTwoOffers();
+        if (clearedWave == 3)
+            return BuildFirstSkillGuaranteedOffers();
 
-        if (UnityEngine.Random.value < skillSlotChanceWave3Plus)
+        if (UnityEngine.Random.value < skillSlotChanceWave4Plus)
             return BuildOneSkillPlusTwoStats(SkillTierUtil.RollTier(clearedWave));
 
         return BuildThreeRandomStats();
     }
 
-    /// <summary>웨이브 2 전용: Q(교차 베기) 스킬 1칸 + 스탯 2칸. 컴포넌트 없을 때만 기존 랜덤 1스킬+2스탯으로 폴백.</summary>
-    WaveBonusOffer[] BuildWaveTwoOffers()
+    /// <summary>첫 스킬 확정 지급(레벨 3): Q(교차 베기) 스킬 1칸 + 스탯 2칸. 컴포넌트 없을 때만 기존 랜덤 1스킬+2스탯으로 폴백.</summary>
+    WaveBonusOffer[] BuildFirstSkillGuaranteedOffers()
     {
         RefreshCachedSkillRefs();
         if (cachedCrossSlash == null)
@@ -305,6 +314,11 @@ public class WaveBonusManager : MonoBehaviour
         selecting = false;
         ShowUi(false);
 
+        // ApplyOffer가 해금 상태를 바꾸기 전에 "새로 습득"인지 먼저 판정해둔다(강화와 구분).
+        bool isNewSkill = picked.isSkill && !SkillAlreadyHeld(picked);
+        if (isNewSkill)
+            SkillUnlockToast.Show($"{FormatOfferLabelFallback(picked)} 사용 가능!");
+
         if (SkillTestSession.FreezeWaveProgression)
         {
             ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
@@ -313,6 +327,17 @@ public class WaveBonusManager : MonoBehaviour
         }
 
         RunInventoryManager.Ensure();
+
+        // 사용자 요청(2026-09-30): 같은 스킬을 또 고르면 인벤 새 칸을 쓰지 않고 기존 칸의 등급만 갱신
+        // (강화는 레벨 숫자로 별도 표시 — RunInventoryManager.SlotBody 참고).
+        if (picked.isSkill && RunInventoryState.TryFindSkillSlot(picked.skill, out int existingSkillSlot))
+        {
+            RunInventoryState.UpdateSkillTierAt(existingSkillSlot, picked.skillTier);
+            ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+            CompletePick();
+            return;
+        }
+
         if (RunInventoryState.TryAddToFirstEmpty(picked, out _))
         {
             ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
@@ -348,6 +373,37 @@ public class WaveBonusManager : MonoBehaviour
     public static string FormatOfferLabel(WaveBonusOffer offer) => Instance != null
         ? Instance.FormatOfferLabelInstance(offer)
         : FormatOfferLabelFallback(offer);
+
+    /// <summary>인벤토리 칸 표시 전용(2026-09-30) — [습득]/[강화] 대신 현재 레벨 숫자를 붙인다.
+    /// 같은 스킬을 여러 번 고르면 칸은 하나로 유지되고 이 레벨 숫자만 올라간다.</summary>
+    public static string FormatInventorySlotLabel(WaveBonusOffer offer) => Instance != null
+        ? Instance.FormatInventorySlotLabelInstance(offer)
+        : FormatOfferLabelFallback(offer);
+
+    string FormatInventorySlotLabelInstance(WaveBonusOffer offer)
+    {
+        string baseLabel = FormatOfferLabelFallback(offer);
+        if (!offer.isSkill) return baseLabel;
+
+        int level = CurrentSkillLevel(offer.skill);
+        return level > 0 ? $"{baseLabel} · Lv.{level}" : baseLabel;
+    }
+
+    int CurrentSkillLevel(SkillOfferKind kind)
+    {
+        PlayerController pc = cachedPlayer != null ? cachedPlayer : FindAnyObjectByType<PlayerController>();
+        PlayerSkillUnlocks gates = pc != null ? pc.GetComponent<PlayerSkillUnlocks>() : null;
+        if (gates == null) return 0;
+
+        return kind switch
+        {
+            SkillOfferKind.SlashDash => gates.slashDashSkillLevel,
+            SkillOfferKind.BladeBolt => gates.bladeBoltSkillLevel,
+            SkillOfferKind.CrossSlash => gates.crossSlashSkillLevel,
+            SkillOfferKind.BladeStorm => gates.bladeStormSkillLevel,
+            _ => 0
+        };
+    }
 
     string FormatOfferLabelInstance(WaveBonusOffer offer)
     {
@@ -522,7 +578,7 @@ public class WaveBonusManager : MonoBehaviour
     {
         if (uiSubText == null) return;
 
-        float left = Mathf.Max(0f, autoPickSeconds - (Time.unscaledTime - selectionStartedAt));
+        float left = Mathf.Max(0f, EffectiveAutoPickSeconds - (Time.unscaledTime - selectionStartedAt));
         string inv = SkillTestSession.FreezeWaveProgression
             ? ""
             : $"   ·   인벤 {RunInventoryState.OccupiedCount}/{RunInventoryState.SlotCount}";

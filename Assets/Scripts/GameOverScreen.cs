@@ -49,7 +49,7 @@ public class GameOverScreen : MonoBehaviour
         bgImg.color = new Color(0f, 0f, 0f, 0.82f);
         Stretch(bg);
 
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font font = HudFontResolver.GetLegacyFont();
 
         var title = NewChild(canvasGo.transform, "Title");
         var titleText = title.gameObject.AddComponent<Text>();

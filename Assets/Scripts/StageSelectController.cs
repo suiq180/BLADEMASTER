@@ -75,7 +75,7 @@ public class StageSelectController : MonoBehaviour
     void StartRun()
     {
         RunSessionState.SelectCampaignStage(selectedIndex);
-        RunInventoryState.Clear();
+        // 인벤토리·레벨 초기화는 GameSceneRunBootstrap이 단 한 곳에서 결정(죽음=초기화/클리어=유지, 2026-09-30).
         SceneManager.LoadScene(gameSceneName);
     }
 

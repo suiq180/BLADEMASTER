@@ -9,6 +9,9 @@ public class RunInventoryManager : MonoBehaviour
 {
     public static RunInventoryManager Instance { get; private set; }
 
+    /// <summary>웨이브 보상 인벤 교체 패널이 떠서 Time.timeScale을 0으로 잡고 있는 동안 true.</summary>
+    public bool IsSwapModeActive => swapMode;
+
     bool viewOpen;
     bool swapMode;
     WaveBonusOffer pendingSwapOffer;
@@ -118,7 +121,7 @@ public class RunInventoryManager : MonoBehaviour
     static string SlotBody(int index)
     {
         RunInventoryState.InventoryEntry entry = RunInventoryState.GetSlot(index);
-        return entry.occupied ? WaveBonusManager.FormatOfferLabel(entry.offer) : "(비어 있음)";
+        return entry.occupied ? WaveBonusManager.FormatInventorySlotLabel(entry.offer) : "(비어 있음)";
     }
 
     void PopulateView()

@@ -267,65 +267,18 @@ public class PlayerDualSkillsGH : MonoBehaviour
         EnsureEnemyLayerFromPlayer();
         float r = Mathf.Max(0.05f, range);
         int n = OverlapQuery2D.Circle(center, r, enemyLayer, DualOverlapScratch);
-        var dealt = new HashSet<Object>();
+        var struckRoots = new HashSet<GameObject>();
 
         for (int i = 0; i < n; i++)
         {
             Collider2D col = DualOverlapScratch[i];
             if (col == null) continue;
 
-            EnemyAI enemy = col.GetComponentInParent<EnemyAI>();
-            if (enemy != null)
-            {
-                if (!dealt.Add(enemy)) continue;
-                enemy.TakeDamage(damage);
-                PlayerController.Instance?.NotifyCombatHit(false);
-                continue;
-            }
+            GameObject root = col.transform.root.gameObject;
+            if (!struckRoots.Add(root)) continue;
 
-            EnemyDashAI dashEnemy = col.GetComponentInParent<EnemyDashAI>();
-            if (dashEnemy != null)
-            {
-                if (!dealt.Add(dashEnemy)) continue;
-                dashEnemy.TakeDamage(damage);
-                PlayerController.Instance?.NotifyCombatHit(false);
-                continue;
-            }
-
-            EnemyRangedAI rangedEnemy = col.GetComponentInParent<EnemyRangedAI>();
-            if (rangedEnemy != null)
-            {
-                if (!dealt.Add(rangedEnemy)) continue;
-                rangedEnemy.TakeDamage(damage);
-                PlayerController.Instance?.NotifyCombatHit(false);
-                continue;
-            }
-
-            EnemyFlyingEyeAI flyingEyeEnemy = col.GetComponentInParent<EnemyFlyingEyeAI>();
-            if (flyingEyeEnemy != null)
-            {
-                if (!dealt.Add(flyingEyeEnemy)) continue;
-                flyingEyeEnemy.TakeDamage(damage);
-                PlayerController.Instance?.NotifyCombatHit(false);
-                continue;
-            }
-
-            BringerOfDeathBossAI bringer = col.GetComponentInParent<BringerOfDeathBossAI>();
-            if (bringer != null)
-            {
-                if (!dealt.Add(bringer)) continue;
-                bringer.TakeDamage(damage);
-                PlayerController.Instance?.NotifyCombatHit(true);
-                continue;
-            }
-
-            BossAI boss = col.GetComponentInParent<BossAI>();
-            if (boss != null)
-            {
-                if (!dealt.Add(boss)) continue;
-                boss.TakeDamage(damage);
-                PlayerController.Instance?.NotifyCombatHit(true);
-            }
+            if (EnemyDamageBridge.ApplyDamage(root, damage, ComboTag.Shatter, out bool wasBoss))
+                PlayerController.Instance?.NotifyCombatHit(wasBoss);
         }
     }
 

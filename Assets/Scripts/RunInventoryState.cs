@@ -75,6 +75,35 @@ public static class RunInventoryState
         return slots[index];
     }
 
+    /// <summary>이미 같은 스킬 종류를 담고 있는 칸을 찾는다(같은 스킬 재선택 시 새 칸 대신 이 칸을 갱신하기 위함).</summary>
+    public static bool TryFindSkillSlot(SkillOfferKind kind, out int slotIndex)
+    {
+        for (int i = 0; i < SlotCount; i++)
+        {
+            if (slots[i].occupied && slots[i].offer.isSkill && slots[i].offer.skill == kind)
+            {
+                slotIndex = i;
+                return true;
+            }
+        }
+
+        slotIndex = -1;
+        return false;
+    }
+
+    /// <summary>같은 스킬 재선택(강화) 시 칸에 표시된 등급을 최고 등급으로 갱신.</summary>
+    public static void UpdateSkillTierAt(int index, SkillTier newTier)
+    {
+        index = Math.Clamp(index, 0, SlotCount - 1);
+        if (!slots[index].occupied) return;
+        if (SkillTierUtil.TierRank(newTier) <= SkillTierUtil.TierRank(slots[index].offer.skillTier)) return;
+
+        WaveBonusOffer updated = slots[index].offer;
+        updated.skillTier = newTier;
+        slots[index].offer = updated;
+        Changed?.Invoke();
+    }
+
     public static void ReplaceAt(int index, WaveBonusOffer newOffer, out WaveBonusOffer previous, out bool hadPrevious)
     {
         index = Math.Clamp(index, 0, SlotCount - 1);

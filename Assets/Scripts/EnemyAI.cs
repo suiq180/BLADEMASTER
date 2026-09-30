@@ -28,6 +28,7 @@ public class EnemyAI : MonoBehaviour
     private Rigidbody2D rb;
     private Animator animator;
     private SpriteRenderer sr;
+    private Collider2D selfCollider;
     private float lastAttackTime = -999f;
     private float attackStartedAt = -999f;
     private bool isAttacking = false;
@@ -43,6 +44,7 @@ public class EnemyAI : MonoBehaviour
         animator = GetComponent<Animator>();
         sr = GetComponent<SpriteRenderer>();
         if (sr == null) sr = GetComponentInChildren<SpriteRenderer>();
+        selfCollider = GetComponent<Collider2D>();
         currentHealth = maxHealth;
         playerLayer = LayerMask.GetMask("PlayerLayers");
     }
@@ -50,6 +52,16 @@ public class EnemyAI : MonoBehaviour
     void FixedUpdate()
     {
         if (isDead) return;
+
+        // 자가 복구(2026-09-30): 스크립트 재컴파일(도메인 리로드) 중 죽은 개체가 있으면, 콜라이더
+        // 꺼짐·Rigidbody Static 같은 엔진 직렬화 상태는 남는데 비직렬화 private isDead 필드만
+        // false로 리셋되는 디싱크가 관측됨 — "죽은 것처럼 보이는데 계속 공격하는" 원인. 물리 상태로
+        // 역추적해 즉시 자가 재정합.
+        if ((rb != null && rb.bodyType == RigidbodyType2D.Static) || (selfCollider != null && !selfCollider.enabled))
+        {
+            isDead = true;
+            return;
+        }
 
         if (player == null && Time.time >= nextPlayerLookupTime)
         {

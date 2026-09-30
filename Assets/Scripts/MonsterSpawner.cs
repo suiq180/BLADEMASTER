@@ -116,6 +116,19 @@ public class MonsterSpawner : MonoBehaviour
         GameObject spawned = Instantiate(info.monsterPrefab, spawnPos, Quaternion.identity);
         if (!spawned.activeSelf)
             spawned.SetActive(true);
+
+        // 2026-09-30 버그수정: 템플릿(monsterPrefab)이 죽은 상태(콜라이더 꺼짐·Rigidbody Static·
+        // Animator 꺼짐)로 남아있으면 Instantiate가 그 상태를 그대로 복제해, 스크립트상 isDead는
+        // false라 정상적으로 걷고 공격하는데 시각적으로는 사망 포즈에 얼어붙은 채 콜라이더도 꺼진
+        // "유령 몬스터"가 나온다(접촉 판정은 플레이어 쪽 콜라이더만 보므로 공격은 그대로 들어감).
+        // 새로 스폰된 개체는 항상 정상 상태로 시작하도록 강제 리셋.
+        if (spawned.TryGetComponent<Collider2D>(out var spawnedCol))
+            spawnedCol.enabled = true;
+        if (spawned.TryGetComponent<Rigidbody2D>(out var spawnedRb) && spawnedRb.bodyType != RigidbodyType2D.Dynamic)
+            spawnedRb.bodyType = RigidbodyType2D.Dynamic;
+        if (spawned.TryGetComponent<Animator>(out var spawnedAnim))
+            spawnedAnim.enabled = true;
+
         ApplyRuntimeModifiers(spawned);
         AttachBossFootAlignIfNeeded(spawned, ResolvePlayfieldGroundY(fixedY));
         info.spawnedCount++;
