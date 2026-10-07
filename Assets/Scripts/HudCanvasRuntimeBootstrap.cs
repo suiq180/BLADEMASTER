@@ -16,9 +16,22 @@ public static class HudCanvasRuntimeBootstrap
 
 
 
+    // 2026-10-07 버그수정: AfterSceneLoad는 프로세스당 딱 한 번만 호출된다(GameSceneRunBootstrap과
+    // 동일한 한계). 타이틀→스테이지선택→게임씬 순서로 플레이하면 타이틀 로드 때 한 번 불리고 끝나서
+    // GameScene 진입 시 레거시 Canvas 제거·새 HUD 생성이 전혀 안 됐음 — 플레이어가 옛날 프로토타입
+    // UI(Attack=z 등)를 계속 보게 되는 원인. SceneManager.sceneLoaded 구독으로 매 씬 로드마다 재실행.
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
 
-    static void RebuildHudCanvasOnLoad() => EnsureRuntimeHudCanvas();
+    static void Hook()
+
+    {
+
+        SceneManager.sceneLoaded += (scene, mode) => EnsureRuntimeHudCanvas();
+
+        EnsureRuntimeHudCanvas();
+
+    }
 
 
 

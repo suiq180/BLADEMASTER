@@ -96,11 +96,17 @@ public static class RunInventoryState
     {
         index = Math.Clamp(index, 0, SlotCount - 1);
         if (!slots[index].occupied) return;
-        if (SkillTierUtil.TierRank(newTier) <= SkillTierUtil.TierRank(slots[index].offer.skillTier)) return;
 
-        WaveBonusOffer updated = slots[index].offer;
-        updated.skillTier = newTier;
-        slots[index].offer = updated;
+        // 2026-10-07 버그수정(코드 리뷰): 호출부(WaveBonusManager.Pick)는 등급표시와 무관하게
+        // 매번 실제 스킬 레벨을 올린다. 등급 뱃지가 안 오를 때(이미 최고 등급 재선택 등)도
+        // 레벨은 올라갔으니 HUD/인벤토리 갱신 이벤트는 매번 쏴야 한다.
+        if (SkillTierUtil.TierRank(newTier) > SkillTierUtil.TierRank(slots[index].offer.skillTier))
+        {
+            WaveBonusOffer updated = slots[index].offer;
+            updated.skillTier = newTier;
+            slots[index].offer = updated;
+        }
+
         Changed?.Invoke();
     }
 

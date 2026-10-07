@@ -171,8 +171,9 @@ public class PlayerBladeBoltSkill : MonoBehaviour
         if (!IsBoltUnlocked()) return false;
         if (player == null || !player.CanUseAction()) return false;
         if (SkillTestSession.SkillCooldownBlocks(lastCastTime, cooldown)) return false;
-        if (player.CurrentStamina < staminaCost) return false;
-        if (!player.TrySpendStamina(staminaCost)) return false;
+        float effectiveStaminaCost = player.EffectiveStaminaCost(staminaCost);
+        if (player.CurrentStamina < effectiveStaminaCost) return false;
+        if (!player.TrySpendStamina(effectiveStaminaCost)) return false;
         if (castRoutine != null) return false;
 
         lastCastTime = Time.time;
@@ -287,8 +288,9 @@ public class PlayerBladeBoltSkill : MonoBehaviour
         if (player == null) return;
 
         float remainingCd = CooldownRemaining;
+        float effectiveStaminaCost = player.EffectiveStaminaCost(staminaCost);
         bool cooldownReady = remainingCd <= 0.001f;
-        bool staminaReady = player.CurrentStamina >= staminaCost;
+        bool staminaReady = player.CurrentStamina >= effectiveStaminaCost;
         bool ready = cooldownReady && staminaReady;
 
         if (skillGaugeFill != null)
@@ -296,7 +298,7 @@ public class PlayerBladeBoltSkill : MonoBehaviour
             if (ready)
                 skillGaugeFill.fillAmount = 1f;
             else if (cooldownReady && !staminaReady)
-                skillGaugeFill.fillAmount = Mathf.Clamp01(player.CurrentStamina / Mathf.Max(0.01f, staminaCost));
+                skillGaugeFill.fillAmount = Mathf.Clamp01(player.CurrentStamina / Mathf.Max(0.01f, effectiveStaminaCost));
             else
                 skillGaugeFill.fillAmount = cooldown > 0.01f ? Mathf.Clamp01(remainingCd / cooldown) : 1f;
 

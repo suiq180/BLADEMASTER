@@ -54,14 +54,21 @@ public static class InventoryOfferIcons
             case StatOfferKind.AttackSpeedPlus5Pct:
                 DrawSlash(px, 32, 32, new Color(1f, 0.72f, 0.32f, 1f));
                 break;
-            case StatOfferKind.PotionCooldownDown12Pct:
-                DrawHourglass(px, 32, 32, new Color(0.72f, 0.55f, 1f, 1f));
+            case StatOfferKind.HpRegenPlus1PerSec:
+                FillCircle(px, 32, 30, 14, new Color(0.92f, 0.28f, 0.38f, 0.5f));
+                DrawArrow(px, 32, 32, new Color(0.4f, 0.95f, 0.65f, 1f), horizontal: false);
                 break;
-            case StatOfferKind.PotionHealPlus10:
-                DrawPlus(px, 32, 32, 12, new Color(0.4f, 0.95f, 0.65f, 1f));
+            case StatOfferKind.DamageAbsorbPlus3:
+                DrawShield(px, 32, 34, new Color(1f, 0.78f, 0.3f, 1f));
                 break;
             case StatOfferKind.IncomingDamageDown5Pct:
                 DrawShield(px, 32, 34, new Color(0.45f, 0.82f, 1f, 1f));
+                break;
+            case StatOfferKind.StaminaCostDown10Pct:
+                DrawHourglass(px, 32, 32, new Color(0.35f, 0.95f, 0.5f, 1f));
+                break;
+            case StatOfferKind.AttackDamagePlus4:
+                DrawSlash(px, 32, 32, new Color(0.95f, 0.25f, 0.2f, 1f));
                 break;
             default:
                 DrawPlus(px, 32, 32, 8, Color.white);

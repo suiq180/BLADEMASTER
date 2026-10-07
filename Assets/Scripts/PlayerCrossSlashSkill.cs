@@ -130,7 +130,7 @@ public class PlayerCrossSlashSkill : MonoBehaviour
         if (!Unlocked()) return false;
         if (player == null || !player.CanUseAction()) return false;
         if (SkillTestSession.SkillCooldownBlocks(lastCastTime, cooldown)) return false;
-        if (!player.TrySpendStamina(staminaCost)) return false;
+        if (!player.TrySpendStamina(player.EffectiveStaminaCost(staminaCost))) return false;
 
         lastCastTime = Time.time;
         float dirX = FacingDirX();

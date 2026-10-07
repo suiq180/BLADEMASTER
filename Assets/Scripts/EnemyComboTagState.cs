@@ -134,7 +134,10 @@ public class EnemyComboTagState : MonoBehaviour
                 break;
         }
 
-        PlayerController.Instance?.NotifyCombatHit(wasBoss);
+        // 2026-10-07 버그수정(코드 리뷰): 여기서 NotifyCombatHit을 또 부르면, 이 반응을 유발한
+        // 스킬의 호출부(ApplyDamage가 true를 반환한 뒤)가 이미 같은 wasBoss로 호출하는 것과
+        // 같은 프레임에 두 번 겹쳐서 히트스탑/카메라 셰이크가 불필요하게 재시작됨. 호출부가
+        // 이미 처리하므로 여기서는 제거.
         if (IsAliveForTint())
         {
             StartCoroutine(ReactionFlashRoutine());

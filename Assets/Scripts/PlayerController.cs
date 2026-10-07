@@ -54,19 +54,21 @@ public class PlayerController : MonoBehaviour
     [Tooltip("웨이브 보상 등으로 누적된 공격 속도 보너스(%). 예: 15이면 약 15% 빠른 평타.")]
     float attackSpeedBonusPercent;
 
-    [Tooltip("웨이브 보너스: 물약 쿨타임 추가 감소(%, 최대 누적 60%).")]
-    float bonusPotionCooldownReductionPercent;
+    [Tooltip("웨이브 보너스: 초당 체력 자연 회복량. 상한 없음 — 누적될수록 강해지는 걸 의도함.")]
+    float bonusHpRegenPerSecond;
+    float hpRegenCarry;
 
-    [Tooltip("웨이브 보너스: 물약 기본 회복량(healAmount)에 더해지는 회복량.")]
-    int bonusPotionHealFlat;
+    [Tooltip("웨이브 보너스: 피격 시 받는 피해를 이 값만큼 먼저 깎고(0 밑으로는 안 내려감) 남은 피해에 아래 %% 감소를 적용. 상한 없음.")]
+    int bonusFlatDamageAbsorb;
 
     [Tooltip("웨이브 보너스: 일반 피격 시 받는 데미지 추가 감소(%, 최대 누적 65%). TryPayHealthCost 등은 제외.")]
     float bonusIncomingDamageReductionPercent;
 
-    /// <summary>체비·체력 대가처럼 명시적인 체대가 피해를 비율 줄이려면 이 경로 대신 따로 처리.</summary>
-    public const float MaxBonusPotionCooldownReductionPercent = 60f;
+    [Tooltip("웨이브 보너스: 대시·Q/W/E 스킬의 스태미나 소모 감소(%, 최대 누적 50%). R은 애초에 스태미나를 안 써서 무관.")]
+    float bonusStaminaCostReductionPercent;
 
     public const float MaxBonusIncomingDamageReductionPercent = 65f;
+    public const float MaxBonusStaminaCostReductionPercent = 50f;
     [InspectorName("평타 데미지")]
     public int attackDamage = 22;
     [InspectorName("평타 판정 반경")]
@@ -294,6 +296,7 @@ public class PlayerController : MonoBehaviour
         GroundCheck();
 
         RegenStamina();
+        RegenHealth();
         HandleInput();
         UpdateAnimations();
     }
@@ -407,13 +410,14 @@ public class PlayerController : MonoBehaviour
     {
         if (dashGaugeFill == null) return;
 
+        float effectiveDashCost = EffectiveStaminaCost(dashStaminaCost);
         bool cooldownOk = Time.time - lastDashTime >= dashCooldown;
-        bool staminaOk = currentStamina >= dashStaminaCost;
+        bool staminaOk = currentStamina >= effectiveDashCost;
 
         if (!cooldownOk)
             dashGaugeFill.fillAmount = Mathf.Clamp01((Time.time - lastDashTime) / dashCooldown);
         else if (!staminaOk)
-            dashGaugeFill.fillAmount = Mathf.Clamp01(currentStamina / dashStaminaCost);
+            dashGaugeFill.fillAmount = Mathf.Clamp01(currentStamina / effectiveDashCost);
         else
             dashGaugeFill.fillAmount = 1f;
 
@@ -540,6 +544,20 @@ public class PlayerController : MonoBehaviour
         if (staminaSlider != null) staminaSlider.value = currentStamina;
     }
 
+    void RegenHealth()
+    {
+        if (bonusHpRegenPerSecond <= 0f) return;
+        if (currentHealth <= 0 || currentHealth >= maxHealth) return;
+
+        hpRegenCarry += bonusHpRegenPerSecond * Time.deltaTime;
+        int whole = Mathf.FloorToInt(hpRegenCarry);
+        if (whole <= 0) return;
+
+        hpRegenCarry -= whole;
+        currentHealth = Mathf.Min(maxHealth, currentHealth + whole);
+        if (hpSlider != null) hpSlider.value = currentHealth;
+    }
+
     public bool TrySpendStamina(float amount)
     {
         if (amount <= 0f) return true;
@@ -598,7 +616,7 @@ public class PlayerController : MonoBehaviour
         if (SkillDrivesRigidbodyMovement) return;
         if (Time.time - lastDashTime < dashCooldown) return;
         if (isAttacking || bladeStormPresentationLock) return;
-        if (!TrySpendStamina(dashStaminaCost)) return;
+        if (!TrySpendStamina(EffectiveStaminaCost(dashStaminaCost))) return;
 
         float dir = horizontalInput;
         if (Mathf.Abs(dir) < 0.01f)
@@ -948,17 +966,16 @@ public class PlayerController : MonoBehaviour
     }
 
     /// <seealso cref="WaveBonusManager"/>
-    public void AddPotionCooldownReductionPercent(float percentPoints)
+    public void AddHpRegenPerSecond(float amount)
     {
-        if (Mathf.Abs(percentPoints) < 0.001f) return;
-        bonusPotionCooldownReductionPercent = Mathf.Clamp(
-            bonusPotionCooldownReductionPercent + percentPoints, 0f, MaxBonusPotionCooldownReductionPercent);
+        if (Mathf.Abs(amount) < 0.001f) return;
+        bonusHpRegenPerSecond = Mathf.Max(0f, bonusHpRegenPerSecond + amount);
     }
 
-    public void AddPotionHealBonusFlat(int amount)
+    public void AddFlatDamageAbsorb(int amount)
     {
         if (amount == 0) return;
-        bonusPotionHealFlat = Mathf.Max(0, bonusPotionHealFlat + amount);
+        bonusFlatDamageAbsorb = Mathf.Max(0, bonusFlatDamageAbsorb + amount);
     }
 
     public void AddIncomingDamageReductionPercent(float percentPoints)
@@ -968,28 +985,46 @@ public class PlayerController : MonoBehaviour
             bonusIncomingDamageReductionPercent + percentPoints, 0f, MaxBonusIncomingDamageReductionPercent);
     }
 
-    public float EffectivePotionCooldownSeconds =>
-        Mathf.Max(0.35f, potionCooldown * (1f - Mathf.Clamp01(bonusPotionCooldownReductionPercent / 100f)));
+    public void AddStaminaCostReductionPercent(float percentPoints)
+    {
+        if (Mathf.Abs(percentPoints) < 0.001f) return;
+        bonusStaminaCostReductionPercent = Mathf.Clamp(
+            bonusStaminaCostReductionPercent + percentPoints, 0f, MaxBonusStaminaCostReductionPercent);
+    }
 
-    public int EffectivePotionHealAmount => Mathf.Max(0, healAmount + bonusPotionHealFlat);
+    /// <summary>대시·Q/W/E 스킬이 실제로 깎을 스태미나(원가에 감소율 적용, 최소 1).</summary>
+    public float EffectiveStaminaCost(float baseCost) =>
+        Mathf.Max(1f, baseCost * (1f - Mathf.Clamp01(bonusStaminaCostReductionPercent / 100f)));
 
-    public float PotionCooldownReductionBonusPercent => bonusPotionCooldownReductionPercent;
+    /// <summary>물약 쿨타임/회복량은 더 이상 웨이브 보상으로 강화되지 않음 — 고정값.</summary>
+    public float EffectivePotionCooldownSeconds => potionCooldown;
 
-    public int PotionHealBonusFlat => bonusPotionHealFlat;
+    public int EffectivePotionHealAmount => healAmount;
+
+    public float HpRegenPerSecond => bonusHpRegenPerSecond;
+
+    public int FlatDamageAbsorb => bonusFlatDamageAbsorb;
 
     public float IncomingDamageReductionBonusPercent => bonusIncomingDamageReductionPercent;
 
+    public float StaminaCostReductionBonusPercent => bonusStaminaCostReductionPercent;
+
+    /// <summary>먼저 <see cref="bonusFlatDamageAbsorb"/>로 받는 피해를 깎고(완전 무효화 가능),
+    /// 남은 피해에만 <see cref="bonusIncomingDamageReductionPercent"/>를 적용해 최소 1은 보장.</summary>
     int ApplyIncomingDamageMitigation(int rawDamage)
     {
         if (rawDamage <= 0)
             return 0;
+
+        int afterAbsorb = Mathf.Max(0, rawDamage - bonusFlatDamageAbsorb);
+        if (afterAbsorb <= 0)
+            return 0;
+
         if (bonusIncomingDamageReductionPercent <= 0.001f)
-            return rawDamage;
+            return afterAbsorb;
+
         float mult = 1f - Mathf.Clamp01(bonusIncomingDamageReductionPercent / 100f);
-        int dealt = Mathf.RoundToInt(rawDamage * mult);
-        if (rawDamage >= 1)
-            dealt = Mathf.Max(dealt, 1);
-        return dealt;
+        return Mathf.Max(1, Mathf.RoundToInt(afterAbsorb * mult));
     }
 
     public float AttackSpeedBonusPercent => attackSpeedBonusPercent;

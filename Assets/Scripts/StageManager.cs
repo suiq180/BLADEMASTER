@@ -307,25 +307,7 @@ public class StageManager : MonoBehaviour
         if (skeletonTemplate != null)
             return;
 
-        EnemyAI[] enemies = FindObjectsByType<EnemyAI>(FindObjectsInactive.Include);
-        // exact name first
-        for (int i = 0; i < enemies.Length; i++)
-        {
-            if (enemies[i] != null && enemies[i].gameObject.name == "Skeleton")
-            {
-                skeletonTemplate = enemies[i].gameObject;
-                return;
-            }
-        }
-        // fallback: StartsWith (e.g. "Skeleton 3")
-        for (int i = 0; i < enemies.Length; i++)
-        {
-            if (enemies[i] != null && enemies[i].gameObject.name.StartsWith("Skeleton"))
-            {
-                skeletonTemplate = enemies[i].gameObject;
-                return;
-            }
-        }
+        skeletonTemplate = CampaignSpawnTemplates.Skeleton;
     }
 
     // M1 fix: GameScene ships 2~3 offscreen Skeletons (y≈37) that exist only to be cloned
@@ -476,11 +458,14 @@ public class StageManager : MonoBehaviour
     /// <param name="xpReward">이 처치로 플레이어가 얻는 경험치. 0이면 XP 없이 처치 수만 증가.</param>
     public void AddKill(int xpReward)
     {
-        if (xpReward > 0 && !SkillTestSession.FreezeWaveProgression)
-            RunLevelState.AddXp(xpReward);
-
+        // 2026-10-07 버그수정(코드 리뷰): 스테이지가 이미 클리어/전환 중일 때도 XP가 먼저
+        // 들어가버려서, 클리어 직후 겹쳐 죽는 적들의 XP로 다음 판에 들어가기 전에 레벨업
+        // 패널이 뜨는 등 타이밍이 어긋났다. 처치 수 증가와 동일한 조기 반환 뒤로 이동.
         if (stageCleared || isTransitioning)
             return;
+
+        if (xpReward > 0 && !SkillTestSession.FreezeWaveProgression)
+            RunLevelState.AddXp(xpReward);
 
         currentKillCount++;
         UpdateUI();

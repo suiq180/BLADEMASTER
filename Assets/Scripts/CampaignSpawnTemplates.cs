@@ -5,18 +5,20 @@ public static class CampaignSpawnTemplates
 {
     const float TemplatePreserveMinY = 18f;
 
-    static GameObject skeleton;
+    static GameObject skeletonPrefab;
     static GameObject flyingEye;
     static GameObject goblin;
 
     public static void ResetCache()
     {
-        skeleton = null;
+        skeletonPrefab = null;
         flyingEye = null;
         goblin = null;
     }
 
-    public static GameObject Skeleton => skeleton ??= FindTemplate("Skeleton");
+    // 2026-10-07: 전엔 씬 오프스크린(y≈36)에 놓인 "Skeleton" 오브젝트를 찾아 템플릿으로 썼음 —
+    // 씬을 열 때마다 보이는 원본 몬스터가 불편하다는 피드백으로 Resources 프리팹으로 교체.
+    public static GameObject Skeleton => skeletonPrefab ??= Resources.Load<GameObject>("Enemies/Skeleton");
     public static GameObject FlyingEye => flyingEye ??= FindOrCreateFlyingEye();
     public static GameObject Goblin => goblin ??= FindOrCreateGoblin();
 

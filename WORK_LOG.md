@@ -13,6 +13,107 @@
 
 ## 일별 로그
 
+### 2026-10-07 (화) — ★WebGL 한글 깨짐 위험 실제로 고침 (itch.io 빌드 전)
+
+8/14~10/7 내내 "WebGL은 StreamingAssets 동기 파일 읽기·OS 폰트 열람이 둘 다 막혀있어서 한글이 □□□로 깨질 수 있다"고 경고만 하고 실제로는 안 고친 상태였음. 사용자가 itch.io 빌드 직전에 "한국어는 고쳤어?" 물어봐서 — 아니요였고, 이번에 실제로 고침.
+
+**근본 원인**: [HudFontResolver.cs](Assets/Scripts/HudFontResolver.cs)의 두 폴백 경로가 전부 WebGL에서 동작 안 함 — `TryCreateFromStreamingNanum()`은 `File.Exists`+동기 파일 읽기(WebGL은 브라우저 샌드박스라 동기 파일 I/O 없음), `TryCreateFromOsKoreanFonts()`는 `Font.CreateDynamicFontFromOSFont`(WebGL엔 "OS 폰트 목록"이라는 개념 자체가 없음). 둘 다 실패하면 `TMP_Settings.defaultFontAsset`(한글 글리프 없음)까지 떨어져서 모든 한글 UI 텍스트가 깨짐.
+
+**수정**: 런타임 파일 I/O·OS 쿼리 자체를 없애고 에디터에서 미리 구운 자산으로 교체.
+- 게임 전체 스크립트·씬을 스캔해 실제 쓰이는 한글 글자 584자 추출(`script-execute`로 `TMP_FontAsset.CreateFontAsset` + `TryAddCharacters` 직접 호출 — Font Asset Creator 창을 수동으로 안 열어도 됨).
+- 정적(Static) 아틀라스로 구워 `Assets/Resources/Fonts/BM_Korean_SDF.asset`에 저장 — 런타임엔 텍스처 샘플링만 하므로 플랫폼 무관하게 동일 동작, `atlasPopulationMode = Static`으로 잠가서 런타임에 새 글리프를 시도하지도 않음(안전).
+- 기존 `Assets/StreamingAssets/Fonts/NanumGothic-Regular.ttf`를 `Assets/Resources/Fonts/`에도 복사해 Unity 에셋 파이프라인이 정식 `Font` 오브젝트로 임포트하게 함 — 레거시 `UnityEngine.UI.Text`용(`GetLegacyFont()`, 게임오버·토스트 등)도 이걸 최우선으로 쓰도록 교체.
+- `HudFontResolver.GetFont()`/`GetLegacyFont()` 둘 다 새 에셋을 최우선으로 시도하고, 기존 StreamingAssets/OS 폰트 경로는 혹시 모를 폴백으로 그대로 남겨둠(해 안 됨, 코드 최소 변경).
+- **주의(향후 유지보수)**: 새 한글 문자열을 추가했는데 화면에 안 보이면 이 폰트를 재생성해야 함 — 584자 밖의 글자라서 그럼. 재생성 방법은 이번에 쓴 것과 동일(스크립트 전체 한글 문자 스캔 → `TMP_FontAsset.CreateFontAsset` 재실행).
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지. `script-execute`로 `HudFontResolver.GetFont()`/`GetLegacyFont()`가 실제로 새 에셋을 반환하고 `HasCharacter('가')==true`인 것까지 직접 확인. **실제 WebGL 빌드에서 브라우저로 렌더링 확인은 제가 할 수 없어서 — itch.io 올리기 전에 로컬 WebGL 빌드로 한글이 잘 나오는지 꼭 직접 확인 필요.**
+
+### 2026-10-07 (화) — 평타 데미지 증가 스탯 + 임계치 돌파 시 시각 효과
+
+사용자 요청: 평타 데미지 스탯이 아예 없었음을 확인 → 신규 추가, 게다가 일정 수치를 넘으면 뭔가 달라 보였으면 좋겠다는 추가 요청.
+
+- `WaveBonusManager`에 `AttackDamagePlus4`(평타 데미지 +4, 상한 없음) 레벨업 보상 1종 추가. 라벨·아이콘(기존 `DrawSlash` 재사용, 진한 빨강으로 공격속도 스탯과 구분)까지 배선.
+- 신규 [PlayerDamagePowerGlow.cs](Assets/Scripts/PlayerDamagePowerGlow.cs) — `player.attackDamage`가 임계값(기본 40, 기본 22에 +4 스탯 5번쯤 쌓으면 넘는 수준)을 넘으면 플레이어 스프라이트가 붉은 기운으로 펄스 블렌드(`EnemyComboTagState`의 틴트 펄스와 동일 테크닉). 임계값 밑으로 내려가면(디버그 치트로 깎는 등) 원래 색으로 복귀. 플레이어 피격 플래시는 `MaterialPropertyBlock`으로 별도 처리돼 있어 이 틴트와 서로 안 부딪힘. 씬의 "Payer" 오브젝트에 직접 추가(이동 잔상과 동일하게 항상 켜진 베이스 컴포넌트로 취급).
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지.
+
+### 2026-10-07 (화) — 스태미나 소모량 감소 스탯 추가
+
+사용자 요청: 대시·스킬(Q/W/E) 모두에 적용되는 스태미나 소모 감소 스탯. [PlayerController.cs](Assets/Scripts/PlayerController.cs)에 `bonusStaminaCostReductionPercent`(최대 누적 50%) + `AddStaminaCostReductionPercent`/`EffectiveStaminaCost(baseCost)`(최소 1 보장) 추가. 대시(`TryDash`/`UpdateDashGaugeUI`)와 Q/W/E 세 스킬의 발동 체크·소모·게이지 표시를 전부 `EffectiveStaminaCost` 경유로 교체 — R은 원래 스태미나를 안 써서 그대로 무관. `WaveBonusManager`에 `StaminaCostDown10Pct`(-10%p, 레벨업 보상 1종) 신규 추가, 라벨/아이콘(기존 `DrawHourglass` 재사용, 스태미나색)까지 배선.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지.
+
+### 2026-10-07 (화) — 스킬 테스트 샌드박스: 스탯 치트 + 몬스터 소환 디버그 UI
+
+사용자 요청: 스킬 테스트 씬에서 스탯을 자유롭게 조절하고 몬스터를 마음대로 소환할 수 있는 UI, 둘 다 껐다 켰다 가능하게. 신규 [SkillTestDebugTools.cs](Assets/Scripts/SkillTestDebugTools.cs) — OnGUI 기반(기존 `PlayerStatsOverlay.cs` 스타일 그대로 재사용), `SkillTestSession.FreezeWaveProgression`(SkillTestEntry 경유 샌드박스)일 때만 생성되고 실제 게임 플레이에는 절대 안 뜸.
+
+- **F5 스탯 치트 패널**: 체력/스태미나 최대치·이동속도·평타 데미지·공격속도%·초당 체력회복·피해흡수·받는피해감소% 전부 +/- 버튼으로 즉시 조절. `WaveBonusManager`가 실제 레벨업 보상에서 쓰는 것과 동일한 `PlayerController.Add*`/`Increase*` 메서드를 그대로 호출해 실제 스탯 중첩 로직과 100% 동일하게 동작. 풀피/풀스태미나 원클릭 버튼도 포함.
+- **F6 몬스터 소환 패널**: 스켈레톤/정예 스켈레톤/고블린/정예 고블린/크림슨 고블린/날개눈/정예 날개눈/보스(데스 브링어) 버튼 — 전부 `CampaignSpawnTemplates`/`BringerOfDeathBossFactory`를 재사용해 실제 웨이브 스폰과 동일한 템플릿·안전 리셋(콜라이더/Rigidbody/Animator) 경로를 탐. 플레이어 앞에 스폰. "필드 몬스터 전부 제거" 버튼도 포함(`StageManager.ClearFieldEnemies`와 동일한 오프스크린 템플릿 보호 기준 y≥18 적용).
+- `GameHudRoot.cs`의 샌드박스 모드 일시정지 힌트 텍스트에 "F5 스탯치트 · F6 몬스터소환" 추가해 발견 가능하게 함.
+- 부트스트랩은 `GameSceneRunBootstrap`/`HudCanvasRuntimeBootstrap`과 동일하게 `SceneManager.sceneLoaded` 구독 방식(오늘 고친 one-shot 버그 패턴을 처음부터 피함) — 씬 로드마다 샌드박스 여부 확인 후 생성/파괴.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지. `script-execute`로 리플렉션 호출해 스탯 치트 전 메서드·몬스터 소환 전 종류·필드 클리어까지 예외 없이 동작 확인(에디트 모드 한계로 `Destroy()`가 즉시 반영 안 되는 테스트 아티팩트만 발생 — Play 모드에선 정상 동작하는 기존에 확인된 Unity 특성, 테스트용 잔여 오브젝트는 수동 정리 완료).
+
+**후속(같은 날)**: 4K 등 고해상도에서 두 패널 글자가 너무 작다는 피드백 — `PlayerStatsOverlay.cs`와 동일한 `GUI.matrix` 확대(기본 2.4배, `uiScale` 인스펙터로 조절 가능) 적용 + 기본 폰트 13→17/16→20, 패널 폭·높이·버튼 폭도 비례해서 키움.
+
+### 2026-10-07 (화) — 이동 속도 잔상(Afterimage) 추가
+
+사용자 요청: "플레이어의 이동속도가 일정속도를 넘어가면 잔상이 떳으면 좋겠어". 신규 [PlayerSpeedAfterimage.cs](Assets/Scripts/PlayerSpeedAfterimage.cs) — `rb.linearVelocity.x`가 임계값(기본 9, 기본 이동속도 6.2보다 빠르고 대시 13.5는 확실히 넘김)을 넘으면 0.045초 간격으로 플레이어 스프라이트를 복제한 반투명 잔상(하늘색, 알파 0.45)을 생성, 0.25초에 걸쳐 페이드 후 자동 파괴. 대시는 항상 발동하고, 평소엔 "이동 속도 +5%" 스탯을 여러 번 중첩해야(약 8회 이상) 넘는 수준이라 일반 이동 중엔 거의 안 보이다가 빠른 순간에만 터지도록 임계값을 잡음. 씬의 "Payer" 오브젝트에 직접 컴포넌트 추가(스킬처럼 런타임에 해금되는 게 아니라 처음부터 항상 켜져 있는 이동 피드백이라 베이스 컴포넌트와 동일하게 처리).
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지.
+
+### 2026-10-07 (화) — ★치명 버그: 타이틀→게임씬 플레이 시 새 HUD가 영영 안 뜨던 문제
+
+사용자가 Unity 에디터 Game 뷰 스크린샷을 보내며 "실제 게임하고 UI가 달라" — 받은 스크린샷이 이번 시즌 내내 작업한 한국어 HUD(레벨/경험치, 인벤토리, 콤보 등)가 전혀 없고 "Attack = z / Jump = c / Heal = v" 같은 아주 옛날 프로토타입 영어 플레이스홀더 UI만 보임.
+
+**원인**: [HudCanvasRuntimeBootstrap.cs](Assets/Scripts/HudCanvasRuntimeBootstrap.cs)가 레거시 씬 Canvas(처음부터 있던 hpSlider·StageText·KillText·ClearPanal·조작 힌트 등 전체 구 UI)를 지우고 새 한국어 HUD(`GameHudRoot`)를 생성하는 역할인데, `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`로만 걸려있었음 — 이 콜백은 **프로세스당 딱 한 번**, 가장 처음 로드되는 씬에서만 호출됨(오늘 오전에 `GameSceneRunBootstrap.cs`에서 고친 것과 완전히 동일한 Unity 함정). 실제 플레이 순서(타이틀→스테이지선택→게임씬)에서는 타이틀 씬 로드 때 한 번 불리고 끝나서, GameScene 진입 시 레거시 Canvas 제거도 새 HUD 생성도 전혀 안 일어났던 것 — `GameHudRoot`가 아예 안 만들어지니 `StageManager.stageText`/`killText`가 옛날 Canvas의 Text 컴포넌트를 계속 가리킨 채로 남아있고(이것 자체는 정상 동작), 플레이어 눈엔 구닥다리 영어 UI만 보임. 파일 자체에 "SkillTestSession 쪽은 같은 한계 때문에 sceneLoaded로 우회해뒀다"는 주석까지 있었는데 정작 본 게임 플로우(Title→StageSelect→GameScene)는 빠져있었음 — 오전 코드 리뷰 때 diff 범위 밖이라 못 잡았던 동일 버그의 2번째 사례.
+
+**수정**: `GameSceneRunBootstrap.cs`에 적용한 것과 동일한 패턴 — `SceneManager.sceneLoaded` 구독으로 교체해 씬이 로드될 때마다(한 번이 아니라) 재실행되도록 함.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지, 컴파일 정상. **Play 모드 자동화 도구가 없어 실제 타이틀→스테이지선택→게임씬 플레이로 새 HUD가 뜨는지는 사용자 직접 확인 필요** — 코드 변경 자체는 오전에 검증된 것과 동일한 패턴이라 신뢰도는 높음.
+
+### 2026-10-07 (화) — 인벤토리 UI 확대 + 씬 몬스터 템플릿 구조 정리
+
+**인벤토리 1.5배 확대**: 쿨타임 숫자가 작아서 안 보인다는 피드백 — [RunInventoryHud.cs](Assets/Scripts/RunInventoryHud.cs) 슬롯 크기(54→81)·간격·여백·쿨타임/인덱스 폰트 크기를 전부 1.5배로 확대.
+
+**씬 몬스터 템플릿 구조 개선**: GameScene을 열 때마다 메인맵 위 오프스크린(y≈36.7)에 "Skeleton"/"Skeleton 2"/"Skeleton 3" 3개 원본 몬스터가 떠 있어서 씬 작업이 불편하다는 피드백. 조사해보니 `CampaignSpawnTemplates.Skeleton`(런타임에 `GameObject.Find`/`FindObjectsByType<EnemyAI>`로 씬을 스캔해 이름이 "Skeleton"인 오브젝트를 찾아 그대로 `Instantiate` 템플릿으로 쓰는 구조)과 `StageManager.CacheSkeletonTemplate()`(동일한 스캔을 중복 구현) 때문에 실제로 씬에 "Skeleton" 오브젝트가 **존재해야만** 몬스터가 스폰되는 구조였음 — Goblin/FlyingEye/Elite류는 이미 전부 코드에서 절차적으로 생성돼 씬 의존이 없었고, "Skeleton"만 유일하게 씬 오브젝트에 묶여 있었음("Skeleton 2"/"3"은 완전 중복이라 코드에서 아예 참조조차 안 됨 — 순수 방치된 클러터였음).
+- 씬의 "Skeleton"을 `Assets/Resources/Enemies/Skeleton.prefab`로 Prefab화(AttackPoint 자식·Animator 컨트롤러·EnemyAI 스탯 전부 보존 확인).
+- `CampaignSpawnTemplates.Skeleton`을 `Resources.Load<GameObject>("Enemies/Skeleton")`로 교체 — 더 이상 씬 스캔 안 함.
+- `StageManager.CacheSkeletonTemplate()`을 `CampaignSpawnTemplates.Skeleton` 재사용으로 단순화(중복 스캔 로직 제거).
+- 씬에서 "Skeleton"·"Skeleton 2"·"Skeleton 3" 전부 삭제, 저장.
+- **"Boss"는 그대로 둠** — 오프스크린 클러터가 아니라 실제 보스전 아레나 위치(y≈-1.45)에 비활성 상태로 미리 배치된, 스테이지0·1(사신의 숲 제외) 보스로 실제 쓰이는 오브젝트라 "원본 몬스터 클러터"에 해당 안 함.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지. `script-execute`로 (1) `Resources.Load`/`CampaignSpawnTemplates.Skeleton`/`Goblin` 정상 동작 확인, (2) `CampaignWaveComposition.BuildFixedWaveSpawnLists()`로 실제 8웨이브 전체 구성을 돌려 Skeleton/FlyingEye/Goblin/각 Elite 변형까지 `monsterPrefab` null 0건 확인(스킬 테스트 중 생긴 임시 Goblin 클론은 즉시 정리).
+
+### 2026-10-07 (화) — 레벨업 스탯 보상 밸런스 조정 (몬스터 시체 안 남게 + 스탯 보상 교체)
+
+**몬스터 시체 안 남게**: [EnemyAI.cs](Assets/Scripts/EnemyAI.cs) `Die()`가 사망 후 시체를 화면 밖(y=-3.42)으로 옮겨서 "숨기기"만 하던 것을, 다른 적 타입(`EnemyDashAI`/`EnemyRangedAI`)과 동일하게 공용 유틸 `EnemyDeathAnimUtil.RunDeathThenVanish`로 교체해 사망 애니 재생 후 실제로 제거(Destroy)하도록 수정.
+
+**스탯 보상 재구성** (사용자 요청: 레벨업할수록 "너무 세진다"는 느낌을 의도적으로 유지하면서, 물약 회복량/쿨타임 강화는 삭제하고 새 스탯 2종 추가):
+- **삭제**: `PotionCooldownDown12Pct`(물약 쿨타임 -12%)·`PotionHealPlus10`(물약 회복량 +10) 스탯 보상 2종 완전 제거. 물약 쿨타임/회복량은 이제 `PlayerController.potionCooldown`/`healAmount` 고정값만 사용(웨이브 보상으로 더 이상 강화 안 됨) — `EffectivePotionCooldownSeconds`/`EffectivePotionHealAmount`를 단순 고정값 반환으로 축소.
+- **추가**: `HpRegenPlus1PerSec`(초당 체력 자연 회복 +1, 상한 없음) — `PlayerController.RegenHealth()`를 신규로 `Update()`에 연결해 매 프레임 소수점 누적(`hpRegenCarry`) 후 정수 단위로 체력 회복.
+- **추가**: `DamageAbsorbPlus3`(피해 흡수 +3, 상한 없음) — 기존 "받는 피해 -5%"(퍼센트 감소, 그대로 유지)와 별개로, 피격 시 먼저 고정값만큼 데미지를 깎아내는(0 밑으로는 안 내려감 — 약한 공격은 아예 무효화 가능) 완전히 새로운 경감 경로. `ApplyIncomingDamageMitigation`을 "고정 흡수 → 남은 피해에 % 감소(최소 1 보장)" 순서로 재작성.
+- 두 신규 스탯 다 의도적으로 상한을 안 둠(기존 체력/스태미나/공격속도처럼 무한 중첩) — 쿨다운%/피해감소%만 밸런스상 상한(60%/65%)이 걸린 예외.
+- `WaveBonusManager`(enum·상점 라벨·`ApplyOffer`/`RevokeOffer`), `InventoryOfferIcons`(신규 아이콘 2종: 체력 서클+화살표, 금색 방패), `GameHudRoot`/`PlayerStatsOverlay`(HUD·F2 디버그 패널의 물약 줄 제거, 초당회복/피해흡수 줄 추가) 전부 동기화.
+
+**검증**: `assets-refresh` 후 `console-get-logs` 에러 0건(직전부터 있던 그래픽스 API 환경 경고는 무관), `tests-run`(EditMode) — 기존부터 실패하던 `PlayerAttackVfxTests` 1건만 실패, 신규 회귀 없음. **Unity 에디터 실제 플레이로 체력 회복 틱/피해 흡수 체감은 아직 미검증.**
+
+### 2026-10-07 (화) — `/code-review` 코드 리뷰 10건 수정 (`feature/levelup-progression` 브랜치)
+
+8각도 파인더 + 1-vote 검증으로 `feature/levelup-progression` 전체 diff를 리뷰(`BUG_LIST.md`가 8/31 이후 정체돼 있었고, 콤보 시스템/레벨업 전환 작업 전체에 걸친 체계적 리뷰가 없었어서 요청). CONFIRMED 10건 중 8건 수정, 2건(altitude 레벨 설계 관찰)은 `no_change_needed`로 종결.
+
+- **`GameSceneRunBootstrap.cs`** — `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`는 프로세스당 단 한 번만 불린다는 걸 놓쳐서, 실제 플레이 순서(타이틀→스테이지선택→게임씬)에서는 타이틀 씬 로드 때 한 번 불리고 끝나 **GameScene 진입 시 전혀 재실행되지 않던** 치명 버그. 이번 세션 테스트가 전부 "에디터에서 GameScene 직접 열고 Play"였어서 가려져 있었음. `HudCanvasRuntimeBootstrap.cs`가 이미 남겨둔 동일 한계 주석/우회 패턴(`SceneManager.sceneLoaded` 구독)을 그대로 적용해 수정.
+- **`RunLevelState.cs` / `RunLevelController.cs`** — 보스 처치 등으로 한 번에 여러 레벨을 뛸 때, 큐에 쌓인 보상 패널 전부가 "현재(최종) 레벨"을 읽어가 레벨2/3 전용 화면을 건너뛰던 버그. `PendingLevelUps`를 단순 카운터에서 `Queue<int>`(레벨업마다 도달 레벨을 직접 저장)로 교체.
+- **`EnemyAI.cs`** — `Die()`가 `this.enabled = false`로 컴포넌트 자체를 꺼버려 `FixedUpdate` 상단의 자가복구 가드(도메인 리로드 디싱크 감지, 지난주 다른 적 3종엔 이미 적용됨)가 스켈레톤(가장 흔한 적 타입)에서만 죽은 코드였음. 컴포넌트를 끄지 않아도 동작은 동일해 그 줄만 제거.
+- **`EnemyComboTagState.cs`** — 콤보 반응 발동 시 `NotifyCombatHit`을 반응 코드에서 또 호출해, 호출부의 동일 호출과 겹쳐 히트스탑/카메라 셰이크가 한 프레임에 두 번 재시작되던 중복 호출 제거.
+- **`WaveBonusManager.cs`** — 첫 선택 화면에 더 긴 타이머(12초)를 주는 조건이 `clearedWaveContext<=2`로, 지난 세션에 첫 스킬 보장 레벨이 2→3으로 바뀐 걸 반영 안 해서 정작 늘려줘야 할 레벨3 화면이 기본 6초를 쓰던 버그. `<=3`으로 수정.
+- **`StageManager.cs`** — `AddKill`이 `stageCleared`/`isTransitioning` 체크보다 먼저 XP를 적립해, 클리어 직후 지연 처치(DOT 틱 등)가 클리어 화면 위에 레벨업 패널을 띄울 수 있던 버그. 체크를 XP 적립보다 앞으로 재배치.
+- **`RunInventoryState.cs`** — `UpdateSkillTierAt`이 등급이 안 오를 때(이미 최고 등급 재선택 등) `Changed` 이벤트를 안 쏴서, 실제 스킬 레벨은 매번 오르는데 인벤토리 HUD의 "· Lv.N" 표시만 갱신 안 되고 멈춰있던 버그. `Changed?.Invoke()`를 조건 밖으로 빼서 매번 발동하도록 수정.
+- **`HudFontResolver.cs`** — 한글 OS 폰트 이름 목록이 `KoreanOsFontNames` 필드와 `TryCreateFromOsKoreanFonts()` 로컬 배열에 동일하게 중복 정의돼 있던 것을 하나로 통합(나중에 폰트 하나만 갱신하고 다른 쪽을 깜빡하면 TMP/레거시 UI 간 한글 깨짐이 다시 생길 수 있는 위험 제거).
+- **종결(수정 안 함, no_change_needed)**: (1) 위 GameSceneRunBootstrap/EnemyAI 두 버그를 "값 추적 대신 조건에서 직접 유도" 패턴으로 통합하는 더 근본적인 리팩터 제안 — 이미 코드베이스에 확립된 각각의 관용구로 개별 수정했으므로 두 건만 묶는 추상화는 과한 설계로 판단. (2) `EnemyDamageBridge.ApplyDamage`의 `ComboTag` 인자가 오버로드 선택을 통한 옵트인이라 향후 신규 스킬이 기존 2/3인자 호출부를 그대로 복사하면 조용히 콤보 시스템에서 빠질 수 있다는 전방위 설계 관찰 — 현재 diff엔 그런 호출부가 없어 이번엔 보류.
+
+**검증**: `assets-refresh` 후 `console-get-logs` 에러 0건, `tests-run`(EditMode) — 기존부터 실패하던 `PlayerAttackVfxTests.Attack_InstantiatesEffectPrefabAtSwingStart` 1건만 실패(이번 변경과 무관), 신규 회귀 없음.
+
 ### 2026-09-30 (수) — 전투 코어 루프 차별화: Q/W/E/R 낙인(태그) 콤보 반응 시스템
 
 Unity 에디터 MCP 실연결(GameScene Play). 사용자 요청: 4주차 밸런싱 전에, 전투 메커니즘 축에서 다른 뱀서라이크류와 차별화되는 코어 루프를 먼저 추가하고 싶다는 방향 제시 → "스킬 조합/연계 콤보" 선택.

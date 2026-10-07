@@ -30,6 +30,15 @@ public static class HudFontResolver
         if (s_cachedLegacy != null)
             return s_cachedLegacy;
 
+        // 2026-10-07 버그수정: WebGL에서는 Font.CreateDynamicFontFromOSFont가 항상 null(브라우저에
+        // OS 폰트 열람 권한이 없음) — 프로젝트 에셋으로 정식 임포트해둔 나눔고딕을 최우선으로 사용.
+        Font imported = Resources.Load<Font>("Fonts/NanumGothic-Regular");
+        if (imported != null)
+        {
+            s_cachedLegacy = imported;
+            return s_cachedLegacy;
+        }
+
         foreach (string n in KoreanOsFontNames)
         {
             try
@@ -55,6 +64,20 @@ public static class HudFontResolver
     {
         if (s_cached != null)
             return s_cached;
+
+        // 2026-10-07 버그수정: WebGL 빌드에서 한글이 □□□로 깨지던 근본 원인 — 아래 두 폴백은
+        // 각각 StreamingAssets 동기 파일 읽기, OS 폰트 열람인데 둘 다 WebGL에서 동작하지 않음(브라우저
+        // 샌드박스 제약). 에디터에서 미리 구워둔 정적 TMP_FontAsset(Assets/Resources/Fonts/BM_Korean_SDF,
+        // 실제 사용 중인 한글 584자 전부 포함)을 최우선으로 써서 런타임 파일 I/O 자체를 없앰 — 텍스처
+        // 샘플링만 하므로 플랫폼 무관하게 동일하게 동작. 새 한글 문자열을 추가했는데 안 보이면 이 폰트를
+        // 재생성해야 함(script-execute로 TMP_FontAsset.CreateFontAsset 재실행, WORK_LOG 참고).
+        TMP_FontAsset baked = Resources.Load<TMP_FontAsset>("Fonts/BM_Korean_SDF");
+        if (baked != null)
+        {
+            s_cached = baked;
+            AttachFallbackChain(s_cached);
+            return s_cached;
+        }
 
         s_cached = TryCreateFromStreamingNanum();
         if (s_cached != null)
@@ -97,17 +120,8 @@ public static class HudFontResolver
 
     static TMP_FontAsset TryCreateFromOsKoreanFonts()
     {
-        string[] names =
-        {
-            "Malgun Gothic",
-            "NanumGothic",
-            "Nanum Gothic",
-            "Apple SD Gothic Neo",
-            "Gulim",
-            "Malgun Gothic Semilight",
-        };
-
-        foreach (string n in names)
+        // 2026-10-07 버그수정(코드 리뷰): GetLegacyFont()와 똑같은 목록을 따로 들고 있었음 — 하나로 합침.
+        foreach (string n in KoreanOsFontNames)
         {
             try
             {

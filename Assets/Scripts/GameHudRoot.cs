@@ -237,7 +237,7 @@ public class GameHudRoot : MonoBehaviour
         hintRt.anchoredPosition = new Vector2(0f, -86f);
         hintRt.sizeDelta = new Vector2(0f, 40f);
         pauseHintText.text = SkillTestSession.FreezeWaveProgression
-            ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F9 보스(테스트)"
+            ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F5 스탯치트 · F6 몬스터소환 · F9 보스(테스트)"
             : "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리";
 
         // ── 레벨 / 경험치 (TopBar 하단, 항상 표시) ──
@@ -572,7 +572,7 @@ public class GameHudRoot : MonoBehaviour
             $"체력 {pc.CurrentHealth}/{pc.maxHealth}\n" +
             $"스태미나 {pc.CurrentStamina:0}/{pc.MaxStamina:0}\n" +
             $"공격력 {pc.attackDamage}   공격속도+ {pc.AttackSpeedBonusPercent:0.#}%\n" +
-            $"물약 쿨 {pc.EffectivePotionCooldownSeconds:0.##}s   회복 {pc.EffectivePotionHealAmount}\n" +
+            $"초당회복+ {pc.HpRegenPerSecond:0.#}   피해흡수+ {pc.FlatDamageAbsorb}\n" +
             $"피해감소+ {pc.IncomingDamageReductionBonusPercent:0.#}%";
     }
 

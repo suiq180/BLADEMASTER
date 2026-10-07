@@ -1,0 +1,2105 @@
+diff --git a/Assets/Scripts/BladeBoltProjectile.cs b/Assets/Scripts/BladeBoltProjectile.cs
+index b0d5bf8..4e356e1 100644
+--- a/Assets/Scripts/BladeBoltProjectile.cs
++++ b/Assets/Scripts/BladeBoltProjectile.cs
+@@ -207,7 +207,7 @@ public class BladeBoltProjectile : MonoBehaviour
+             if (h == null) continue;
+             GameObject root = h.transform.root.gameObject;
+             if (!struck.Add(root)) continue;
+-            if (EnemyDamageBridge.ApplyDamage(root, damageAmount, out bool wasBoss))
++            if (EnemyDamageBridge.ApplyDamage(root, damageAmount, ComboTag.Pierce, out bool wasBoss))
+                 PlayerController.Instance?.NotifyCombatHit(wasBoss);
+         }
+     }
+diff --git a/Assets/Scripts/BossAI.cs b/Assets/Scripts/BossAI.cs
+index e7b5e2e..465b5cd 100644
+--- a/Assets/Scripts/BossAI.cs
++++ b/Assets/Scripts/BossAI.cs
+@@ -14,6 +14,10 @@ public class BossAI : MonoBehaviour
+     public int attack1Damage = 15;
+     public int attack2Damage = 30;
+ 
++    [Header("경험치")]
++    [Tooltip("보스 처치 시 플레이어가 얻는 XP. 처치당 잡몹의 20~25배 → 연속 레벨업 유도.")]
++    public int xpReward = 200;
++
+     [Header("Attack Point")]
+     public Transform attackPoint;
+     public float attackRadius = 1.2f;
+@@ -209,7 +213,7 @@ public class BossAI : MonoBehaviour
+         StartCoroutine(FreezeBossDeathAnim());
+ 
+         var stageManager = GameRefs.GetStageManager();
+-        if (stageManager != null) stageManager.AddKill();
++        if (stageManager != null) stageManager.AddKill(xpReward);
+     }
+ 
+     IEnumerator FreezeBossDeathAnim()
+diff --git a/Assets/Scripts/BringerOfDeathBossAI.cs b/Assets/Scripts/BringerOfDeathBossAI.cs
+index da58cf3..c28e431 100644
+--- a/Assets/Scripts/BringerOfDeathBossAI.cs
++++ b/Assets/Scripts/BringerOfDeathBossAI.cs
+@@ -31,6 +31,10 @@ public class BringerOfDeathBossAI : MonoBehaviour
+     public int spellBoltDamage = 16;
+     public int spellBoltCount = 3;
+ 
++    [Header("경험치")]
++    [Tooltip("보스 처치 시 플레이어가 얻는 XP. 처치당 잡몹의 20~25배 → 연속 레벨업 유도.")]
++    public int xpReward = 200;
++
+     [Header("Cooldowns")]
+     public float meleeCooldown = 2.2f;
+     public float castCooldown = 6.5f;
+@@ -475,7 +479,7 @@ public class BringerOfDeathBossAI : MonoBehaviour
+         if (stageManager != null)
+         {
+             stageManager.NotifyMonsterUntracked(gameObject);
+-            stageManager.AddKill();
++            stageManager.AddKill(xpReward);
+         }
+ 
+         PlayAnim("Death", true);
+diff --git a/Assets/Scripts/CameraFollow.cs b/Assets/Scripts/CameraFollow.cs
+index ba87331..4756e47 100644
+--- a/Assets/Scripts/CameraFollow.cs
++++ b/Assets/Scripts/CameraFollow.cs
+@@ -7,7 +7,8 @@ public class CameraFollow : MonoBehaviour
+     public float minY = 0f;
+ 
+     [Header("Shake")]
+-    public float defaultShakeIntensity = 0.18f;
++    // 2026-09-30: 사용자 피드백으로 기본 타격 셰이크를 살짝 줄임(0.18 → 0.12).
++    public float defaultShakeIntensity = 0.12f;
+     public float defaultShakeDuration  = 0.12f;
+ 
+     public static CameraFollow Instance { get; private set; }
+diff --git a/Assets/Scripts/CampaignSpawnTemplates.cs b/Assets/Scripts/CampaignSpawnTemplates.cs
+index 2c1d378..f0ba6bc 100644
+--- a/Assets/Scripts/CampaignSpawnTemplates.cs
++++ b/Assets/Scripts/CampaignSpawnTemplates.cs
+@@ -81,6 +81,15 @@ public static class CampaignSpawnTemplates
+         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+ 
+         go.AddComponent<CircleCollider2D>();
++
++        // 2026-09-30 버그수정: Animator를 안 붙이면 EnemyFlyingEyeAI.Awake()가 참조할 애니메이터가
++        // 없어서 스프라이트가 영원히 비어있는 채로(투명) 스폰됨 — Goblin 폴백(FindOrCreateGoblin)과
++        // 동일하게 Animator + BM_FlyingEye 컨트롤러를 직접 붙여줌.
++        var anim = go.AddComponent<Animator>();
++        RuntimeAnimatorController ctrl = Resources.Load<RuntimeAnimatorController>("BM/BM_FlyingEye");
++        if (ctrl != null)
++            anim.runtimeAnimatorController = ctrl;
++
+         go.AddComponent<EnemyFlyingEyeAI>();
+         go.SetActive(false);
+         return go;
+diff --git a/Assets/Scripts/ComboReactionPopup.cs b/Assets/Scripts/ComboReactionPopup.cs
+new file mode 100644
+index 0000000..deefe28
+--- /dev/null
++++ b/Assets/Scripts/ComboReactionPopup.cs
+@@ -0,0 +1,62 @@
++using System.Collections;
++using TMPro;
++using UnityEngine;
++
++/// 콤보 반응 발동 시 월드 스페이스에 뜨는 반응명 플로팅 텍스트. 프리팹 없이 런타임 생성.
++public static class ComboReactionPopup
++{
++    const float RiseDistance = 0.85f;
++    const float Lifetime = 0.9f;
++    const int SortingOrder = 500;
++
++    public static void Spawn(Vector3 worldPos, string label, Color color)
++    {
++        if (string.IsNullOrEmpty(label)) return;
++
++        var go = new GameObject("ComboReactionPopup");
++        go.transform.position = worldPos;
++
++        TextMeshPro tmp = go.AddComponent<TextMeshPro>();
++        // 2026-09-30 버그수정: 폰트를 지정 안 하면 기본 TMP 폰트(한글 글리프 없음)라 반응명이 □□□로 깨짐.
++        tmp.font = HudFontResolver.GetFont();
++        tmp.text = label;
++        tmp.color = color;
++        tmp.fontSize = 4.2f;
++        tmp.alignment = TextAlignmentOptions.Center;
++        tmp.outlineWidth = 0.18f;
++        tmp.outlineColor = new Color(0f, 0f, 0f, 0.75f);
++        tmp.fontStyle = FontStyles.Bold;
++
++        Renderer renderer = tmp.renderer;
++        if (renderer != null)
++            renderer.sortingOrder = SortingOrder;
++
++        var runner = go.AddComponent<ComboReactionPopupRunner>();
++        runner.Begin(tmp);
++    }
++
++    class ComboReactionPopupRunner : MonoBehaviour
++    {
++        public void Begin(TextMeshPro tmp) => StartCoroutine(Animate(tmp));
++
++        IEnumerator Animate(TextMeshPro tmp)
++        {
++            Vector3 start = transform.position;
++            Vector3 end = start + Vector3.up * RiseDistance;
++            Color baseColor = tmp.color;
++            float t = 0f;
++
++            while (t < Lifetime)
++            {
++                t += Time.deltaTime;
++                float n = Mathf.Clamp01(t / Lifetime);
++                transform.position = Vector3.Lerp(start, end, n);
++                float alpha = n < 0.55f ? 1f : Mathf.Lerp(1f, 0f, (n - 0.55f) / 0.45f);
++                tmp.color = new Color(baseColor.r, baseColor.g, baseColor.b, alpha);
++                yield return null;
++            }
++
++            Destroy(gameObject);
++        }
++    }
++}
+diff --git a/Assets/Scripts/ComboTagTable.cs b/Assets/Scripts/ComboTagTable.cs
+new file mode 100644
+index 0000000..b93ea22
+--- /dev/null
++++ b/Assets/Scripts/ComboTagTable.cs
+@@ -0,0 +1,80 @@
++using System.Collections.Generic;
++using UnityEngine;
++
++/// Q/W/E/R 낙인 종류. 평타(A)는 낙인을 주고받지 않는다(무쿨 연타로 시스템이 무의미해지는 것 방지).
++public enum ComboTag
++{
++    None,
++    Rend,       // Q 교차 베기 — 열상
++    Pierce,     // W 원거리 검기 — 관통
++    Shock,      // E 슬래시 대시 — 충격
++    Shatter,    // R 검기난무 — 파쇄
++}
++
++public enum ComboArchetype
++{
++    /// 대상 단일 고정 배율 추가 피해(스플래시 없음) — 보스전 특화.
++    Execute,
++    /// 대상 추가 피해 + 작은 반경 스플래시.
++    Burst,
++    /// 주변 다른 적 N마리에게 전파 피해.
++    Chain,
++}
++
++public readonly struct ComboReaction
++{
++    public readonly string DisplayName;
++    public readonly ComboArchetype Archetype;
++    public readonly float DamageMultiplier;
++    public readonly float Radius;
++    public readonly int ChainTargets;
++
++    public ComboReaction(string displayName, ComboArchetype archetype, float damageMultiplier,
++        float radius = 0f, int chainTargets = 0)
++    {
++        DisplayName = displayName;
++        Archetype = archetype;
++        DamageMultiplier = damageMultiplier;
++        Radius = radius;
++        ChainTargets = chainTargets;
++    }
++}
++
++/// 낙인 지속시간·조합별 반응표. 조합은 순서 무관(정렬 키로 저장).
++public static class ComboTagTable
++{
++    public static float TagDuration(ComboTag tag) => tag switch
++    {
++        ComboTag.Rend => 4.5f,
++        ComboTag.Pierce => 4.5f,
++        ComboTag.Shock => 4.0f,
++        ComboTag.Shatter => 4.0f,
++        _ => 0f,
++    };
++
++    /// 낙인별 표식 색(적 스프라이트 틴트·플로팅 텍스트 공용).
++    public static Color TagColor(ComboTag tag) => tag switch
++    {
++        ComboTag.Rend => new Color(1f, 0.35f, 0.25f),
++        ComboTag.Pierce => new Color(0.25f, 0.95f, 1f),
++        ComboTag.Shock => new Color(0.85f, 0.4f, 1f),
++        ComboTag.Shatter => new Color(1f, 0.85f, 0.3f),
++        _ => Color.white,
++    };
++
++    static readonly Dictionary<(ComboTag, ComboTag), ComboReaction> Reactions = new()
++    {
++        [SortedKey(ComboTag.Rend, ComboTag.Pierce)] = new ComboReaction("파열", ComboArchetype.Burst, 0.6f, radius: 1.4f),
++        [SortedKey(ComboTag.Rend, ComboTag.Shock)] = new ComboReaction("연쇄베기", ComboArchetype.Execute, 0.8f),
++        [SortedKey(ComboTag.Rend, ComboTag.Shatter)] = new ComboReaction("출혈폭발", ComboArchetype.Execute, 1.0f),
++        [SortedKey(ComboTag.Pierce, ComboTag.Shock)] = new ComboReaction("관통충격", ComboArchetype.Burst, 0.65f, radius: 1.6f),
++        [SortedKey(ComboTag.Pierce, ComboTag.Shatter)] = new ComboReaction("검기연쇄", ComboArchetype.Chain, 0.5f, radius: 2.2f, chainTargets: 2),
++        [SortedKey(ComboTag.Shock, ComboTag.Shatter)] = new ComboReaction("완전붕괴", ComboArchetype.Execute, 0.9f),
++    };
++
++    public static bool TryGet(ComboTag a, ComboTag b, out ComboReaction reaction)
++        => Reactions.TryGetValue(SortedKey(a, b), out reaction);
++
++    static (ComboTag, ComboTag) SortedKey(ComboTag a, ComboTag b)
++        => (int)a <= (int)b ? (a, b) : (b, a);
++}
+diff --git a/Assets/Scripts/EnemyAI.cs b/Assets/Scripts/EnemyAI.cs
+index 9a99175..50402e7 100644
+--- a/Assets/Scripts/EnemyAI.cs
++++ b/Assets/Scripts/EnemyAI.cs
+@@ -10,6 +10,10 @@ public class EnemyAI : MonoBehaviour
+     public float attackRange = 1.0f;
+     public float attackCooldown = 1.0f;
+ 
++    [Header("경험치")]
++    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
++    public int xpReward = 8;
++
+     [Header("Attack Point")]
+     public Transform attackPoint;
+     public float attackRadius = 0.8f;
+@@ -24,6 +28,7 @@ public class EnemyAI : MonoBehaviour
+     private Rigidbody2D rb;
+     private Animator animator;
+     private SpriteRenderer sr;
++    private Collider2D selfCollider;
+     private float lastAttackTime = -999f;
+     private float attackStartedAt = -999f;
+     private bool isAttacking = false;
+@@ -39,6 +44,7 @@ public class EnemyAI : MonoBehaviour
+         animator = GetComponent<Animator>();
+         sr = GetComponent<SpriteRenderer>();
+         if (sr == null) sr = GetComponentInChildren<SpriteRenderer>();
++        selfCollider = GetComponent<Collider2D>();
+         currentHealth = maxHealth;
+         playerLayer = LayerMask.GetMask("PlayerLayers");
+     }
+@@ -47,6 +53,16 @@ public class EnemyAI : MonoBehaviour
+     {
+         if (isDead) return;
+ 
++        // 자가 복구(2026-09-30): 스크립트 재컴파일(도메인 리로드) 중 죽은 개체가 있으면, 콜라이더
++        // 꺼짐·Rigidbody Static 같은 엔진 직렬화 상태는 남는데 비직렬화 private isDead 필드만
++        // false로 리셋되는 디싱크가 관측됨 — "죽은 것처럼 보이는데 계속 공격하는" 원인. 물리 상태로
++        // 역추적해 즉시 자가 재정합.
++        if ((rb != null && rb.bodyType == RigidbodyType2D.Static) || (selfCollider != null && !selfCollider.enabled))
++        {
++            isDead = true;
++            return;
++        }
++
+         if (player == null && Time.time >= nextPlayerLookupTime)
+         {
+             player = GameRefs.GetPlayerTransform();
+@@ -153,7 +169,7 @@ public class EnemyAI : MonoBehaviour
+         {
+             Die();
+             StageManager stageManager = GameRefs.GetStageManager();
+-            if (stageManager != null) stageManager.AddKill();
++            if (stageManager != null) stageManager.AddKill(xpReward);
+         }
+     }
+ 
+diff --git a/Assets/Scripts/EnemyComboTagState.cs b/Assets/Scripts/EnemyComboTagState.cs
+new file mode 100644
+index 0000000..8e335d6
+--- /dev/null
++++ b/Assets/Scripts/EnemyComboTagState.cs
+@@ -0,0 +1,183 @@
++using System.Collections.Generic;
++using UnityEngine;
++
++/// Q/W/E/R 낙인 상태. EnemyBleedDot과 동일한 패턴 — 적 루트에 동적으로 붙는다.
++/// 다른 계열 낙인이 덮어 적중하면 반응(추가 피해)이 터지고 낙인은 소모된다.
++[DisallowMultipleComponent]
++public class EnemyComboTagState : MonoBehaviour
++{
++    static readonly Collider2D[] SplashScratch = new Collider2D[24];
++
++    const float TintBlend = 0.32f;
++    const float TintPulseAmplitude = 0.12f;
++    const float TintPulseHz = 2.2f;
++    const float ReactionFlashDuration = 0.12f;
++
++    ComboTag activeTag = ComboTag.None;
++    float tagExpireTime;
++    int lastTagDamage;
++
++    SpriteRenderer[] renderers;
++    Color[] baseColors;
++    Collider2D deathGuardCollider;
++    bool renderersReady;
++    bool reactionFlashActive;
++
++    public static void OnSkillHit(GameObject enemyRoot, ComboTag incomingTag, int incomingDamage, bool wasBoss)
++    {
++        if (enemyRoot == null || incomingTag == ComboTag.None || incomingDamage <= 0) return;
++
++        EnemyComboTagState state = enemyRoot.GetComponent<EnemyComboTagState>();
++        if (state == null) state = enemyRoot.AddComponent<EnemyComboTagState>();
++        state.Handle(incomingTag, incomingDamage, wasBoss);
++    }
++
++    void EnsureRenderersCached()
++    {
++        if (renderersReady) return;
++        renderersReady = true;
++
++        renderers = GetComponentsInChildren<SpriteRenderer>(true);
++        if (renderers == null || renderers.Length == 0) return;
++
++        baseColors = new Color[renderers.Length];
++        for (int i = 0; i < renderers.Length; i++)
++            if (renderers[i] != null) baseColors[i] = renderers[i].color;
++
++        deathGuardCollider = GetComponent<Collider2D>();
++    }
++
++    /// 죽어서 콜라이더가 꺼진 대상은 더 이상 틴트를 갱신하지 않는다(기존 사망 연출의 색 리셋과 충돌 방지).
++    bool IsAliveForTint()
++    {
++        EnsureRenderersCached();
++        if (renderers == null || renderers.Length == 0) return false;
++        if (deathGuardCollider != null && !deathGuardCollider.enabled) return false;
++        return true;
++    }
++
++    void Update()
++    {
++        if (activeTag == ComboTag.None) return;
++
++        if (!IsAliveForTint())
++        {
++            activeTag = ComboTag.None;
++            return;
++        }
++
++        if (Time.time >= tagExpireTime)
++        {
++            ClearTint();
++            activeTag = ComboTag.None;
++            return;
++        }
++
++        if (reactionFlashActive) return;
++        ApplyPulsingTint(ComboTagTable.TagColor(activeTag));
++    }
++
++    void ApplyPulsingTint(Color tagColor)
++    {
++        float pulse = 1f + TintPulseAmplitude * Mathf.Sin(Time.time * TintPulseHz * Mathf.PI * 2f);
++        float blend = Mathf.Clamp01(TintBlend * pulse);
++
++        for (int i = 0; i < renderers.Length; i++)
++        {
++            if (renderers[i] == null) continue;
++            renderers[i].color = Color.Lerp(baseColors[i], tagColor, blend);
++        }
++    }
++
++    void ClearTint()
++    {
++        if (renderers == null || baseColors == null) return;
++        for (int i = 0; i < renderers.Length; i++)
++            if (renderers[i] != null) renderers[i].color = baseColors[i];
++    }
++
++    void Handle(ComboTag incomingTag, int incomingDamage, bool wasBoss)
++    {
++        bool hasActive = activeTag != ComboTag.None && Time.time < tagExpireTime;
++
++        if (!hasActive || activeTag == incomingTag)
++        {
++            activeTag = incomingTag;
++            lastTagDamage = incomingDamage;
++            tagExpireTime = Time.time + ComboTagTable.TagDuration(incomingTag);
++            return;
++        }
++
++        if (ComboTagTable.TryGet(activeTag, incomingTag, out ComboReaction reaction))
++            ExecuteReaction(reaction, incomingDamage, wasBoss);
++
++        activeTag = ComboTag.None;
++        ClearTint();
++    }
++
++    void ExecuteReaction(ComboReaction reaction, int incomingDamage, bool wasBoss)
++    {
++        int avgDmg = Mathf.RoundToInt((lastTagDamage + incomingDamage) * 0.5f);
++        int bonus = Mathf.Max(1, Mathf.RoundToInt(avgDmg * reaction.DamageMultiplier));
++
++        switch (reaction.Archetype)
++        {
++            case ComboArchetype.Execute:
++                EnemyDamageBridge.ApplyDamage(gameObject, bonus);
++                break;
++            case ComboArchetype.Burst:
++                EnemyDamageBridge.ApplyDamage(gameObject, bonus);
++                SplashDamage(Mathf.Max(1, Mathf.RoundToInt(bonus * 0.5f)), reaction.Radius, int.MaxValue);
++                break;
++            case ComboArchetype.Chain:
++                SplashDamage(bonus, reaction.Radius, reaction.ChainTargets);
++                break;
++        }
++
++        PlayerController.Instance?.NotifyCombatHit(wasBoss);
++        if (IsAliveForTint())
++        {
++            StartCoroutine(ReactionFlashRoutine());
++            ComboReactionPopup.Spawn(transform.position + Vector3.up * 1.1f, reaction.DisplayName, Color.white);
++        }
++    }
++
++    System.Collections.IEnumerator ReactionFlashRoutine()
++    {
++        reactionFlashActive = true;
++        for (int i = 0; i < renderers.Length; i++)
++            if (renderers[i] != null) renderers[i].color = Color.white;
++
++        yield return new WaitForSeconds(ReactionFlashDuration);
++
++        reactionFlashActive = false;
++        ClearTint();
++    }
++
++    void OnDisable() => ClearTint();
++
++    /// 자기 자신은 제외하고 주변 적에게 dmg를 뿌린다. Execute/Chain 공용.
++    void SplashDamage(int dmg, float radius, int maxTargets)
++    {
++        if (dmg <= 0 || radius <= 0f) return;
++        PlayerController pc = PlayerController.Instance;
++        if (pc == null) return;
++
++        int n = OverlapQuery2D.Circle(transform.position, radius, pc.enemyLayer, SplashScratch);
++        int hitCount = 0;
++        var struckRoots = new HashSet<GameObject>();
++
++        for (int i = 0; i < n && hitCount < maxTargets; i++)
++        {
++            Collider2D col = SplashScratch[i];
++            if (col == null) continue;
++
++            GameObject root = col.transform.root.gameObject;
++            if (root == gameObject) continue;
++            if (!struckRoots.Add(root)) continue;
++
++            if (EnemyDamageBridge.ApplyDamage(root, dmg))
++                hitCount++;
++        }
++    }
++}
+diff --git a/Assets/Scripts/EnemyDamageBridge.cs b/Assets/Scripts/EnemyDamageBridge.cs
+index 1d91662..9d10bb1 100644
+--- a/Assets/Scripts/EnemyDamageBridge.cs
++++ b/Assets/Scripts/EnemyDamageBridge.cs
+@@ -59,4 +59,16 @@ public static class EnemyDamageBridge
+ 
+         return false;
+     }
++
++    /// <summary>
++    /// Q/W/E/R처럼 콤보 낙인을 주고받는 스킬 전용 오버로드. 데미지 적용 후 낙인 적용/반응 판정을
++    /// <see cref="EnemyComboTagState"/>에 위임한다. DOT 등 기존 호출부(2·3인자 오버로드)는 영향 없음.
++    /// </summary>
++    public static bool ApplyDamage(GameObject root, int amount, ComboTag tag, out bool wasBoss)
++    {
++        bool applied = ApplyDamage(root, amount, out wasBoss);
++        if (applied && tag != ComboTag.None)
++            EnemyComboTagState.OnSkillHit(root, tag, amount, wasBoss);
++        return applied;
++    }
+ }
+diff --git a/Assets/Scripts/EnemyDashAI.cs b/Assets/Scripts/EnemyDashAI.cs
+index dd3a275..9603054 100644
+--- a/Assets/Scripts/EnemyDashAI.cs
++++ b/Assets/Scripts/EnemyDashAI.cs
+@@ -11,6 +11,10 @@ public class EnemyDashAI : MonoBehaviour
+     public float attackRange = 1.1f;
+     public float hurtStunDuration = 0.16f;
+ 
++    [Header("경험치")]
++    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
++    public int xpReward = 11;
++
+     [Header("Contact strike")]
+     public Transform strikeOrigin;
+     public float strikeRadius = 0.72f;
+@@ -32,6 +36,7 @@ public class EnemyDashAI : MonoBehaviour
+     Rigidbody2D rb;
+     Animator animator;
+     SpriteRenderer spriteRenderer;
++    Collider2D selfCollider;
+     float flipBaseScaleAbsX = 1f;
+     Transform player;
+ 
+@@ -48,6 +53,7 @@ public class EnemyDashAI : MonoBehaviour
+     {
+         rb = GetComponent<Rigidbody2D>();
+         animator = GetComponent<Animator>();
++        selfCollider = GetComponent<Collider2D>();
+         spriteRenderer = GetComponent<SpriteRenderer>();
+         if (spriteRenderer == null)
+             spriteRenderer = GetComponentInChildren<SpriteRenderer>(true);
+@@ -102,6 +108,18 @@ public class EnemyDashAI : MonoBehaviour
+     void FixedUpdate()
+     {
+         if (isDead || rb == null) return;
++
++        // 자가 복구(2026-09-30): 실플레이 중 죽은 채로 있던 개체가 스크립트 재컴파일(도메인 리로드)을
++        // 겪으면, 콜라이더 꺼짐·Rigidbody Static처럼 엔진에 직렬화된 "진짜 죽음" 상태는 남는데
++        // 직렬화 안 되는 private isDead 필드만 기본값(false)으로 리셋되는 디싱크가 관측됨 —
++        // "죽은 것처럼 보이는데 여전히 걷고 공격하는" 유령 몬스터의 원인. 물리 상태를 역으로 검사해
++        // 즉시 자가 재정합.
++        if (rb.bodyType == RigidbodyType2D.Static || (selfCollider != null && !selfCollider.enabled))
++        {
++            isDead = true;
++            return;
++        }
++
+         if (player == null && Time.time >= nextPlayerLookupTime)
+         {
+             player = GameRefs.GetPlayerTransform();
+@@ -221,6 +239,9 @@ public class EnemyDashAI : MonoBehaviour
+ 
+     void TryHitPlayer()
+     {
++        // 방어적 가드(2026-09-30): 호출부는 이미 !isDead를 체크하지만, 죽은 뒤에도 접근하면 맞는다는
++        // 신고가 있어 이 메서드 자체에도 이중으로 걸어둠.
++        if (isDead) return;
+         Collider2D hit = Physics2D.OverlapCircle(StrikeWorldPosition, Mathf.Max(0.05f, strikeRadius), playerLayer);
+         if (hit != null && hit.TryGetComponent<PlayerController>(out var pc))
+             pc.TakeDamage(contactDamage);
+@@ -346,7 +367,7 @@ public class EnemyDashAI : MonoBehaviour
+         StartCoroutine(CoDashDeathFreeze());
+ 
+         var stage = GameRefs.GetStageManager();
+-        if (stage != null) stage.AddKill();
++        if (stage != null) stage.AddKill(xpReward);
+     }
+ 
+     IEnumerator CoDashDeathFreeze()
+diff --git a/Assets/Scripts/EnemyFlyingEyeAI.cs b/Assets/Scripts/EnemyFlyingEyeAI.cs
+index c677c6f..3fac6bd 100644
+--- a/Assets/Scripts/EnemyFlyingEyeAI.cs
++++ b/Assets/Scripts/EnemyFlyingEyeAI.cs
+@@ -14,6 +14,10 @@ public class EnemyFlyingEyeAI : MonoBehaviour
+     public float attackCooldown = 1.4f;
+     public float hurtStunDuration = 0.12f;
+ 
++    [Header("경험치")]
++    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
++    public int xpReward = 9;
++
+     [Header("Flight Motion")]
+     public float floatAmplitude = 0.22f;
+     public float floatFrequency = 2.5f;
+@@ -33,6 +37,7 @@ public class EnemyFlyingEyeAI : MonoBehaviour
+     Animator animator;
+     Transform player;
+     SpriteRenderer spriteRenderer;
++    Collider2D selfCollider;
+ 
+     float spawnY;
+     float lastAttackTime = -999f;
+@@ -50,6 +55,7 @@ public class EnemyFlyingEyeAI : MonoBehaviour
+         animator = GetComponent<Animator>();
+         TrySwapMegaclipAnimator();
+         spriteRenderer = GetComponent<SpriteRenderer>();
++        selfCollider = GetComponent<Collider2D>();
+         player = GameRefs.GetPlayerTransform();
+         playerLayer = LayerMask.GetMask("PlayerLayers");
+         currentHealth = maxHealth;
+@@ -71,6 +77,14 @@ public class EnemyFlyingEyeAI : MonoBehaviour
+     void FixedUpdate()
+     {
+         if (isDead || rb == null) return;
++
++        // 자가 복구(2026-09-30): EnemyAI/EnemyDashAI와 동일한 도메인 리로드 디싱크 방지.
++        if (rb.bodyType == RigidbodyType2D.Static || (selfCollider != null && !selfCollider.enabled))
++        {
++            isDead = true;
++            return;
++        }
++
+         if (player == null && Time.time >= nextPlayerLookupTime)
+         {
+             player = GameRefs.GetPlayerTransform();
+@@ -91,8 +105,12 @@ public class EnemyFlyingEyeAI : MonoBehaviour
+         float absDx = Mathf.Abs(dx);
+         float dirX = Mathf.Sign(dx);
+ 
++        // 2026-09-30 버그수정: absDx <= detectRange 조건 때문에 스폰 위치가 detectRange(10)보다
++        // 멀면 플레이어에게 영원히 접근하지 않고 제자리에 떠있기만 해 웨이브가 막히는 문제가
++        // 실플레이에서 재현됨(플레이어와 38유닛 이상 떨어진 채 방치). 지상 적(EnemyAI)처럼
++        // 거리 제한 없이 항상 접근하도록 수정 — detectRange는 더 이상 이동 게이팅에 쓰지 않음.
+         float xVel = 0f;
+-        if (absDx > preferredRange + 0.6f && absDx <= detectRange)
++        if (absDx > preferredRange + 0.6f)
+             xVel = dirX * moveSpeed;
+         else if (absDx < preferredRange - 0.6f)
+             xVel = -dirX * moveSpeed * 0.8f;
+@@ -250,7 +268,7 @@ public class EnemyFlyingEyeAI : MonoBehaviour
+ 
+         StageManager stageManager = GameRefs.GetStageManager();
+         if (stageManager != null)
+-            stageManager.AddKill();
++            stageManager.AddKill(xpReward);
+     }
+ 
+     IEnumerator CoFlyingDeathVanish()
+diff --git a/Assets/Scripts/EnemyRangedAI.cs b/Assets/Scripts/EnemyRangedAI.cs
+index d096312..ca5886e 100644
+--- a/Assets/Scripts/EnemyRangedAI.cs
++++ b/Assets/Scripts/EnemyRangedAI.cs
+@@ -13,6 +13,10 @@ public class EnemyRangedAI : MonoBehaviour
+     public float shotCooldown = 1.2f;
+     public float hurtStunDuration = 0.14f;
+ 
++    [Header("경험치")]
++    [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
++    public int xpReward = 11;
++
+     [Header("Shot")]
+     public Transform shotPoint;
+     public float shotRadius = 0.4f;
+@@ -22,6 +26,7 @@ public class EnemyRangedAI : MonoBehaviour
+     Rigidbody2D rb;
+     Animator animator;
+     Transform player;
++    Collider2D selfCollider;
+ 
+     int currentHealth;
+     bool isDead;
+@@ -34,6 +39,7 @@ public class EnemyRangedAI : MonoBehaviour
+     {
+         rb = GetComponent<Rigidbody2D>();
+         animator = GetComponent<Animator>();
++        selfCollider = GetComponent<Collider2D>();
+         player = GameRefs.GetPlayerTransform();
+         currentHealth = maxHealth;
+         playerLayer = LayerMask.GetMask("PlayerLayers");
+@@ -42,6 +48,14 @@ public class EnemyRangedAI : MonoBehaviour
+     void FixedUpdate()
+     {
+         if (isDead || rb == null) return;
++
++        // 자가 복구(2026-09-30): EnemyAI/EnemyDashAI와 동일한 도메인 리로드 디싱크 방지.
++        if (rb.bodyType == RigidbodyType2D.Static || (selfCollider != null && !selfCollider.enabled))
++        {
++            isDead = true;
++            return;
++        }
++
+         if (player == null && Time.time >= nextPlayerLookupTime)
+         {
+             player = GameRefs.GetPlayerTransform();
+@@ -210,7 +224,7 @@ public class EnemyRangedAI : MonoBehaviour
+         StartCoroutine(CoRangedDeathFreeze());
+ 
+         var stage = GameRefs.GetStageManager();
+-        if (stage != null) stage.AddKill();
++        if (stage != null) stage.AddKill(xpReward);
+     }
+ 
+     IEnumerator CoRangedDeathFreeze()
+diff --git a/Assets/Scripts/GameHudRoot.cs b/Assets/Scripts/GameHudRoot.cs
+index 4080d5e..f579da5 100644
+--- a/Assets/Scripts/GameHudRoot.cs
++++ b/Assets/Scripts/GameHudRoot.cs
+@@ -16,7 +16,7 @@ public class GameHudRoot : MonoBehaviour
+     const string PrefKeyControls = "BM_UI_GameHudControls";
+     const string PrefKeyStatsSkill = "BM_UI_GameHudStatsSkill";
+     const string PrefKeySkillTestHudPanel = "BM_UI_SkillTestHudPanel";
+-    const float LeftHudTopInset = 136f;
++    const float LeftHudTopInset = 152f;
+ 
+     TMP_Text waveText;
+     TMP_Text killText;
+@@ -27,6 +27,8 @@ public class GameHudRoot : MonoBehaviour
+     Image potionOverlay;
+     TMP_Text potionText;
+     Image dashFill;
++    Image xpFill;
++    TMP_Text levelText;
+ 
+     RectTransform alwaysHudRt;
+     GameObject controlsPanel;
+@@ -148,6 +150,19 @@ public class GameHudRoot : MonoBehaviour
+         {
+             skillSandboxReadoutText.text = "플레이어 연결 중…";
+         }
++
++        // 레벨/경험치는 RunLevelState(정적) 직접 참조 — 플레이어 연결과 무관하게 갱신.
++        if (xpFill != null)
++            xpFill.fillAmount = RunLevelState.Progress01;
++        if (levelText != null)
++            levelText.text = $"Lv.{RunLevelState.Level}";
++
++        // F2 안 눌러도 인벤 슬롯에서 바로 쿨타임이 보이도록(사용자 요청, 2026-09-30).
++        if (runInventoryHud != null)
++        {
++            runInventoryHud.SetPlayer(wiredPlayer);
++            runInventoryHud.UpdateCooldowns();
++        }
+     }
+ 
+     void BuildHud()
+@@ -162,12 +177,15 @@ public class GameHudRoot : MonoBehaviour
+         BuildInventoryBar(font);
+     }
+ 
++    RunInventoryHud runInventoryHud;
++
+     void BuildInventoryBar(TMP_FontAsset font)
+     {
+         var hud = GetComponent<RunInventoryHud>();
+         if (hud == null)
+             hud = gameObject.AddComponent<RunInventoryHud>();
+         hud.Rebuild(transform, font);
++        runInventoryHud = hud;
+     }
+ 
+     void BuildTopBar(TMP_FontAsset font)
+@@ -182,7 +200,7 @@ public class GameHudRoot : MonoBehaviour
+         bgRt.anchorMin = new Vector2(0f, 1f);
+         bgRt.anchorMax = new Vector2(1f, 1f);
+         bgRt.pivot = new Vector2(0.5f, 1f);
+-        bgRt.sizeDelta = new Vector2(0f, 132f);
++        bgRt.sizeDelta = new Vector2(0f, 150f);
+         bgRt.anchoredPosition = Vector2.zero;
+         Image bg = bgGo.GetComponent<Image>();
+         bg.sprite = WhiteSprite();
+@@ -219,8 +237,51 @@ public class GameHudRoot : MonoBehaviour
+         hintRt.anchoredPosition = new Vector2(0f, -86f);
+         hintRt.sizeDelta = new Vector2(0f, 40f);
+         pauseHintText.text = SkillTestSession.FreezeWaveProgression
+-            ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키"
+-            : "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리 · F9 보스(테스트)";
++            ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F9 보스(테스트)"
++            : "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리";
++
++        // ── 레벨 / 경험치 (TopBar 하단, 항상 표시) ──
++        levelText = TmpBlock(bgGo.transform, "LevelText", font, 26, FontStyles.Bold, TextAlignmentOptions.Right,
++            new Color(0.55f, 0.95f, 1f), wrap: false);
++        RectTransform lvRt = levelText.rectTransform;
++        lvRt.anchorMin = new Vector2(1f, 1f);
++        lvRt.anchorMax = new Vector2(1f, 1f);
++        lvRt.pivot = new Vector2(1f, 1f);
++        lvRt.anchoredPosition = new Vector2(-18f, -6f);
++        lvRt.sizeDelta = new Vector2(160f, 32f);
++        levelText.text = "Lv.1";
++
++        var xpTrackGo = new GameObject("XpTrack", typeof(RectTransform), typeof(Image));
++        xpTrackGo.transform.SetParent(bgGo.transform, false);
++        RectTransform xpTrackRt = xpTrackGo.GetComponent<RectTransform>();
++        xpTrackRt.anchorMin = new Vector2(0f, 1f);
++        xpTrackRt.anchorMax = new Vector2(1f, 1f);
++        xpTrackRt.pivot = new Vector2(0.5f, 1f);
++        xpTrackRt.offsetMin = new Vector2(40f, 0f);
++        xpTrackRt.offsetMax = new Vector2(-40f, 0f);
++        xpTrackRt.sizeDelta = new Vector2(xpTrackRt.sizeDelta.x, 10f);
++        xpTrackRt.anchoredPosition = new Vector2(0f, -132f);
++        Image xpTrack = xpTrackGo.GetComponent<Image>();
++        xpTrack.sprite = WhiteSprite();
++        xpTrack.color = new Color(0.10f, 0.12f, 0.16f, 0.9f);
++        xpTrack.raycastTarget = false;
++
++        var xpFillGo = new GameObject("XpFill", typeof(RectTransform), typeof(Image));
++        xpFillGo.transform.SetParent(xpTrackGo.transform, false);
++        RectTransform xpFillRt = xpFillGo.GetComponent<RectTransform>();
++        xpFillRt.anchorMin = Vector2.zero;
++        xpFillRt.anchorMax = Vector2.one;
++        xpFillRt.offsetMin = Vector2.zero;
++        xpFillRt.offsetMax = Vector2.zero;
++        xpFill = xpFillGo.GetComponent<Image>();
++        xpFill.sprite = WhiteSprite();
++        xpFill.color = new Color(0.55f, 0.9f, 1f, 1f);
++        xpFill.raycastTarget = false;
++        xpFill.type = Image.Type.Filled;
++        xpFill.fillMethod = Image.FillMethod.Horizontal;
++        xpFill.fillOrigin = (int)Image.OriginHorizontal.Left;
++        xpFill.fillAmount = 0f;
++
+         topBarRootGo = bgGo;
+     }
+ 
+@@ -497,7 +558,8 @@ public class GameHudRoot : MonoBehaviour
+         return
+             "플레이어 조작키\n" +
+             "이동 ←/→   점프 Space   평타 A\n" +
+-            "대시 Shift   물약 X   일시정지 P";
++            "대시 Shift   물약 X   일시정지 P\n" +
++            "스킬 Q/W/E/R (레벨업으로 하나씩 해금 · F2에서 확인)   인벤토리 I";
+     }
+ 
+     static string BuildStatsText(PlayerController pc)
+diff --git a/Assets/Scripts/GameOverScreen.cs b/Assets/Scripts/GameOverScreen.cs
+index 153306b..5d2337a 100644
+--- a/Assets/Scripts/GameOverScreen.cs
++++ b/Assets/Scripts/GameOverScreen.cs
+@@ -49,7 +49,7 @@ public class GameOverScreen : MonoBehaviour
+         bgImg.color = new Color(0f, 0f, 0f, 0.82f);
+         Stretch(bg);
+ 
+-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
++        Font font = HudFontResolver.GetLegacyFont();
+ 
+         var title = NewChild(canvasGo.transform, "Title");
+         var titleText = title.gameObject.AddComponent<Text>();
+@@ -84,6 +84,8 @@ public class GameOverScreen : MonoBehaviour
+             Time.timeScale = cachedTimeScale <= 0f ? 1f : cachedTimeScale;
+             instance = null;
+             SceneManager.LoadScene(TitleSceneName);
++            // DontDestroyOnLoad 오버레이라 씬 로드만으로는 안 사라짐 — 직접 제거.
++            Destroy(gameObject);
+         }
+     }
+ 
+diff --git a/Assets/Scripts/GameSceneRunBootstrap.cs b/Assets/Scripts/GameSceneRunBootstrap.cs
+index 30c16dd..0f6d950 100644
+--- a/Assets/Scripts/GameSceneRunBootstrap.cs
++++ b/Assets/Scripts/GameSceneRunBootstrap.cs
+@@ -17,9 +17,19 @@ public static class GameSceneRunBootstrap
+         ShutdownExtraSpawners();
+         DeactivateEnemyTemplates();
+         ApplyPlayerInputDefaults();
+-        RunInventoryState.Clear();
++
++        // 사용자 요청(2026-09-30): 죽고 다시 시작하면 레벨·인벤토리 초기화, 클리어하고 계속하면 유지.
++        // RunSessionState.MarkDied()/MarkCleared()가 세팅한 플래그를 여기서 단 한 곳에서 소비한다
++        // (TitleScene 진입 경로들은 더 이상 인벤토리를 직접 비우지 않음 — 중복/조기 초기화 방지).
++        if (RunSessionState.ConsumePendingProgressReset())
++        {
++            RunInventoryState.Clear();
++            RunLevelState.Clear();
++        }
++
+         WaveBonusManager.Ensure();
+         RunInventoryManager.Ensure();
++        RunLevelController.Ensure();
+         CampaignBackgroundSwitcher.Apply(RunSessionState.SelectedCampaignStageIndex);
+     }
+ 
+diff --git a/Assets/Scripts/HqForestParallaxBackground.cs b/Assets/Scripts/HqForestParallaxBackground.cs
+index cd29bd2..e5fcc76 100644
+--- a/Assets/Scripts/HqForestParallaxBackground.cs
++++ b/Assets/Scripts/HqForestParallaxBackground.cs
+@@ -79,25 +79,10 @@ public static class HqForestParallaxBackground
+             sr.sortingOrder = layer.sortingOrder;
+ 
+             var parallax = go.AddComponent<ParallaxLayer>();
+-            SetParallaxFactor(parallax, layer.parallax);
++            parallax.SetParallaxFactor(layer.parallax);
+         }
+     }
+ 
+-    static void SetParallaxFactor(ParallaxLayer layer, float factor)
+-    {
+-        if (layer == null) return;
+-        var so = new SerializedObject(layer);
+-        SerializedProperty prop = so.FindProperty("parallaxFactor");
+-        if (prop != null)
+-        {
+-            prop.floatValue = factor;
+-            so.ApplyModifiedPropertiesWithoutUndo();
+-            return;
+-        }
+-
+-        // Fallback if field rename: use reflection-free default from AddComponent (0.5) — editor only path above
+-    }
+-
+     static Sprite LoadSprite(string spriteName)
+     {
+ #if UNITY_EDITOR
+diff --git a/Assets/Scripts/HudFontResolver.cs b/Assets/Scripts/HudFontResolver.cs
+index 2abdcc0..71eee0a 100644
+--- a/Assets/Scripts/HudFontResolver.cs
++++ b/Assets/Scripts/HudFontResolver.cs
+@@ -11,6 +11,45 @@ using UnityEngine.TextCore.LowLevel;
+ public static class HudFontResolver
+ {
+     static TMP_FontAsset s_cached;
++    static Font s_cachedLegacy;
++
++    static readonly string[] KoreanOsFontNames =
++    {
++        "Malgun Gothic",
++        "NanumGothic",
++        "Nanum Gothic",
++        "Apple SD Gothic Neo",
++        "Gulim",
++        "Malgun Gothic Semilight",
++    };
++
++    /// <summary>레거시 UnityEngine.UI.Text용 한글 폰트(2026-09-30). TMP를 안 쓰는 런타임 UI(게임오버·토스트 등)에서
++    /// "LegacyRuntime.ttf"(한글 글리프 없음)를 쓰면 한글이 □□□로 깨지는 문제 방지.</summary>
++    public static Font GetLegacyFont()
++    {
++        if (s_cachedLegacy != null)
++            return s_cachedLegacy;
++
++        foreach (string n in KoreanOsFontNames)
++        {
++            try
++            {
++                Font os = Font.CreateDynamicFontFromOSFont(n, 42);
++                if (os != null)
++                {
++                    s_cachedLegacy = os;
++                    return s_cachedLegacy;
++                }
++            }
++            catch
++            {
++                // try next
++            }
++        }
++
++        s_cachedLegacy = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
++        return s_cachedLegacy;
++    }
+ 
+     public static TMP_FontAsset GetFont()
+     {
+diff --git a/Assets/Scripts/MonsterSpawner.cs b/Assets/Scripts/MonsterSpawner.cs
+index ab602cd..1811cf5 100644
+--- a/Assets/Scripts/MonsterSpawner.cs
++++ b/Assets/Scripts/MonsterSpawner.cs
+@@ -116,6 +116,19 @@ public class MonsterSpawner : MonoBehaviour
+         GameObject spawned = Instantiate(info.monsterPrefab, spawnPos, Quaternion.identity);
+         if (!spawned.activeSelf)
+             spawned.SetActive(true);
++
++        // 2026-09-30 버그수정: 템플릿(monsterPrefab)이 죽은 상태(콜라이더 꺼짐·Rigidbody Static·
++        // Animator 꺼짐)로 남아있으면 Instantiate가 그 상태를 그대로 복제해, 스크립트상 isDead는
++        // false라 정상적으로 걷고 공격하는데 시각적으로는 사망 포즈에 얼어붙은 채 콜라이더도 꺼진
++        // "유령 몬스터"가 나온다(접촉 판정은 플레이어 쪽 콜라이더만 보므로 공격은 그대로 들어감).
++        // 새로 스폰된 개체는 항상 정상 상태로 시작하도록 강제 리셋.
++        if (spawned.TryGetComponent<Collider2D>(out var spawnedCol))
++            spawnedCol.enabled = true;
++        if (spawned.TryGetComponent<Rigidbody2D>(out var spawnedRb) && spawnedRb.bodyType != RigidbodyType2D.Dynamic)
++            spawnedRb.bodyType = RigidbodyType2D.Dynamic;
++        if (spawned.TryGetComponent<Animator>(out var spawnedAnim))
++            spawnedAnim.enabled = true;
++
+         ApplyRuntimeModifiers(spawned);
+         AttachBossFootAlignIfNeeded(spawned, ResolvePlayfieldGroundY(fixedY));
+         info.spawnedCount++;
+diff --git a/Assets/Scripts/PlayerController.cs b/Assets/Scripts/PlayerController.cs
+index cab83a3..fe1fdf8 100644
+--- a/Assets/Scripts/PlayerController.cs
++++ b/Assets/Scripts/PlayerController.cs
+@@ -750,19 +750,23 @@ public class PlayerController : MonoBehaviour
+         }
+ 
+         if (hitAny)
+-            NotifyCombatHit(hitBoss);
++            // 2026-09-30 사용자 요청: 평타 타격 카메라 셰이크 제거(히트스탑은 유지, 손맛은 남기되 흔들림만 뺌).
++            NotifyCombatHit(hitBoss, shake: false);
+     }
+ 
+     /// <summary>
+-    /// 적을 성공적으로 타격했을 때 공용 히트스탑+카메라 셰이크를 재생합니다.
++    /// 적을 성공적으로 타격했을 때 공용 히트스탑(+선택적 카메라 셰이크)을 재생합니다.
+     /// 평타(PerformAttack)뿐 아니라 Q/E/R/G/H 스킬·투사체(EnemyDamageBridge 경유)에서도 호출해
+     /// 모든 공격 수단의 타격감이 동일한 규칙을 따르도록 함 (2026-08-14 폴리싱).
+     /// </summary>
+-    public void NotifyCombatHit(bool isBoss)
++    public void NotifyCombatHit(bool isBoss) => NotifyCombatHit(isBoss, shake: true);
++
++    /// <param name="shake">false면 히트스탑만 걸고 카메라 셰이크는 생략(평타 전용, 2026-09-30).</param>
++    public void NotifyCombatHit(bool isBoss, bool shake)
+     {
+         float hs = isBoss ? bossHitstopDuration : hitstopDuration;
+         TriggerHitstop(hs);
+-        if (CameraFollow.Instance != null)
++        if (shake && CameraFollow.Instance != null)
+             CameraFollow.Instance.Shake();
+     }
+ 
+@@ -776,7 +780,19 @@ public class PlayerController : MonoBehaviour
+     {
+         Time.timeScale = 0f;
+         yield return new WaitForSecondsRealtime(duration);
+-        Time.timeScale = 1f;
++
++        // 2026-09-30 버그수정: 적을 처치한 타격이 레벨업/웨이브 보상 선택을 동시에 띄우면,
++        // 히트스탑이 끝나는 시점(실시간 기준이라 선택 패널과 무관하게 흐름)에 여기서 무조건
++        // timeScale=1로 되돌려 WaveBonusManager/RunInventoryManager가 걸어둔 일시정지를
++        // 풀어버려서 선택하는 동안 몬스터에게 계속 맞을 수 있었음. 다른 모달이 여전히
++        // 일시정지를 원하면 복원하지 않는다.
++        bool otherModalWantsPause =
++            (WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting) ||
++            (RunInventoryManager.Instance != null && RunInventoryManager.Instance.IsSwapModeActive);
++
++        if (!otherModalWantsPause)
++            Time.timeScale = 1f;
++
+         hitstopRoutine = null;
+     }
+ 
+@@ -839,6 +855,10 @@ public class PlayerController : MonoBehaviour
+     {
+         Debug.Log($"{gameObject.name} died.");
+ 
++        // 사용자 요청(2026-09-30): 죽고 다시 시작하면 레벨·인벤토리 초기화. 실제 초기화는
++        // 다음 GameScene 진입 시 GameSceneRunBootstrap이 이 플래그를 보고 수행.
++        RunSessionState.MarkDied();
++
+         rb.linearVelocity = Vector2.zero;
+         rb.bodyType = RigidbodyType2D.Static;
+         enabled = false;
+diff --git a/Assets/Scripts/PlayerCrossSlashSkill.cs b/Assets/Scripts/PlayerCrossSlashSkill.cs
+index 4d5a8eb..378da0b 100644
+--- a/Assets/Scripts/PlayerCrossSlashSkill.cs
++++ b/Assets/Scripts/PlayerCrossSlashSkill.cs
+@@ -233,7 +233,7 @@ public class PlayerCrossSlashSkill : MonoBehaviour
+             if (h == null) continue;
+             GameObject root = h.transform.root.gameObject;
+             if (!struck.Add(root)) continue;
+-            if (EnemyDamageBridge.ApplyDamage(root, dmg, out bool wasBoss))
++            if (EnemyDamageBridge.ApplyDamage(root, dmg, ComboTag.Rend, out bool wasBoss))
+                 player?.NotifyCombatHit(wasBoss);
+         }
+     }
+diff --git a/Assets/Scripts/PlayerDualSkillsGH.cs b/Assets/Scripts/PlayerDualSkillsGH.cs
+index 433f22f..49b1df6 100644
+--- a/Assets/Scripts/PlayerDualSkillsGH.cs
++++ b/Assets/Scripts/PlayerDualSkillsGH.cs
+@@ -267,65 +267,18 @@ public class PlayerDualSkillsGH : MonoBehaviour
+         EnsureEnemyLayerFromPlayer();
+         float r = Mathf.Max(0.05f, range);
+         int n = OverlapQuery2D.Circle(center, r, enemyLayer, DualOverlapScratch);
+-        var dealt = new HashSet<Object>();
++        var struckRoots = new HashSet<GameObject>();
+ 
+         for (int i = 0; i < n; i++)
+         {
+             Collider2D col = DualOverlapScratch[i];
+             if (col == null) continue;
+ 
+-            EnemyAI enemy = col.GetComponentInParent<EnemyAI>();
+-            if (enemy != null)
+-            {
+-                if (!dealt.Add(enemy)) continue;
+-                enemy.TakeDamage(damage);
+-                PlayerController.Instance?.NotifyCombatHit(false);
+-                continue;
+-            }
+-
+-            EnemyDashAI dashEnemy = col.GetComponentInParent<EnemyDashAI>();
+-            if (dashEnemy != null)
+-            {
+-                if (!dealt.Add(dashEnemy)) continue;
+-                dashEnemy.TakeDamage(damage);
+-                PlayerController.Instance?.NotifyCombatHit(false);
+-                continue;
+-            }
+-
+-            EnemyRangedAI rangedEnemy = col.GetComponentInParent<EnemyRangedAI>();
+-            if (rangedEnemy != null)
+-            {
+-                if (!dealt.Add(rangedEnemy)) continue;
+-                rangedEnemy.TakeDamage(damage);
+-                PlayerController.Instance?.NotifyCombatHit(false);
+-                continue;
+-            }
++            GameObject root = col.transform.root.gameObject;
++            if (!struckRoots.Add(root)) continue;
+ 
+-            EnemyFlyingEyeAI flyingEyeEnemy = col.GetComponentInParent<EnemyFlyingEyeAI>();
+-            if (flyingEyeEnemy != null)
+-            {
+-                if (!dealt.Add(flyingEyeEnemy)) continue;
+-                flyingEyeEnemy.TakeDamage(damage);
+-                PlayerController.Instance?.NotifyCombatHit(false);
+-                continue;
+-            }
+-
+-            BringerOfDeathBossAI bringer = col.GetComponentInParent<BringerOfDeathBossAI>();
+-            if (bringer != null)
+-            {
+-                if (!dealt.Add(bringer)) continue;
+-                bringer.TakeDamage(damage);
+-                PlayerController.Instance?.NotifyCombatHit(true);
+-                continue;
+-            }
+-
+-            BossAI boss = col.GetComponentInParent<BossAI>();
+-            if (boss != null)
+-            {
+-                if (!dealt.Add(boss)) continue;
+-                boss.TakeDamage(damage);
+-                PlayerController.Instance?.NotifyCombatHit(true);
+-            }
++            if (EnemyDamageBridge.ApplyDamage(root, damage, ComboTag.Shatter, out bool wasBoss))
++                PlayerController.Instance?.NotifyCombatHit(wasBoss);
+         }
+     }
+ 
+diff --git a/Assets/Scripts/PlayerSlashDashSkill.cs b/Assets/Scripts/PlayerSlashDashSkill.cs
+index 44a3b82..fff2fb2 100644
+--- a/Assets/Scripts/PlayerSlashDashSkill.cs
++++ b/Assets/Scripts/PlayerSlashDashSkill.cs
+@@ -375,7 +375,7 @@ public class PlayerSlashDashSkill : MonoBehaviour
+         if (legendaryCritAllowed && legendaryCritChance > 0f && Random.value < legendaryCritChance)
+             d = Mathf.Max(1, Mathf.RoundToInt(baseDamageAmount * legendaryCritMultiplier));
+ 
+-        if (EnemyDamageBridge.ApplyDamage(root, d, out bool wasBoss))
++        if (EnemyDamageBridge.ApplyDamage(root, d, ComboTag.Shock, out bool wasBoss))
+             player?.NotifyCombatHit(wasBoss);
+         if (applyBleed && bleedEnabled)
+             EnemyBleedDot.TryApply(root, bleedPerTick, bleedTickCount, bleedIntervalSeconds);
+diff --git a/Assets/Scripts/RunInventoryHud.cs b/Assets/Scripts/RunInventoryHud.cs
+index d62d6fc..b76fd22 100644
+--- a/Assets/Scripts/RunInventoryHud.cs
++++ b/Assets/Scripts/RunInventoryHud.cs
+@@ -16,6 +16,8 @@ public class RunInventoryHud : MonoBehaviour
+         public Image frame;
+         public Image icon;
+         public Image tierAccent;
++        public Image cooldownFill;
++        public TextMeshProUGUI cooldownText;
+     }
+ 
+     GameObject barRoot;
+@@ -23,6 +25,13 @@ public class RunInventoryHud : MonoBehaviour
+     Sprite emptyFrameSprite;
+     static Sprite s_whiteSprite;
+ 
++    // F2 안 눌러도 쿨타임이 보이도록(사용자 요청, 2026-09-30) — 인벤 슬롯 위에 원형 쿨타임 오버레이.
++    PlayerController cooldownPlayer;
++    PlayerCrossSlashSkill cachedCrossSlash;
++    PlayerBladeBoltSkill cachedBladeBolt;
++    PlayerSlashDashSkill cachedSlashDash;
++    PlayerDualSkillsGH cachedBladeStorm;
++
+     public void Rebuild(Transform hudRoot, TMP_FontAsset font)
+     {
+         if (barRoot != null)
+@@ -103,6 +112,39 @@ public class RunInventoryHud : MonoBehaviour
+         iconRt.offsetMax = Vector2.zero;
+         iconImg.enabled = false;
+ 
++        // 원형 쿨타임 오버레이 — 아이콘 위에서 남은 쿨타임 비율만큼 어둡게 덮는다(시계 방향 소진).
++        var cdGo = new GameObject("CooldownFill", typeof(RectTransform), typeof(Image));
++        cdGo.transform.SetParent(root.transform, false);
++        Image cdImg = cdGo.GetComponent<Image>();
++        cdImg.sprite = WhiteSprite();
++        cdImg.type = Image.Type.Filled;
++        cdImg.fillMethod = Image.FillMethod.Radial360;
++        cdImg.fillOrigin = (int)Image.Origin360.Top;
++        cdImg.fillClockwise = true;
++        cdImg.color = new Color(0f, 0f, 0f, 0.78f);
++        cdImg.raycastTarget = false;
++        cdImg.fillAmount = 0f;
++        RectTransform cdRt = cdGo.GetComponent<RectTransform>();
++        cdRt.anchorMin = iconRt.anchorMin;
++        cdRt.anchorMax = iconRt.anchorMax;
++        cdRt.offsetMin = Vector2.zero;
++        cdRt.offsetMax = Vector2.zero;
++
++        // 남은 쿨타임을 숫자로도 보여준다 — 원형 오버레이만으로는 직관성이 부족하다는 피드백(2026-09-30).
++        var cdTextGo = new GameObject("CooldownText", typeof(RectTransform));
++        cdTextGo.transform.SetParent(root.transform, false);
++        var cdText = cdTextGo.AddComponent<TextMeshProUGUI>();
++        cdText.font = font;
++        cdText.fontSize = 20f;
++        cdText.fontStyle = FontStyles.Bold;
++        cdText.alignment = TextAlignmentOptions.Center;
++        cdText.color = Color.white;
++        cdText.outlineWidth = 0.25f;
++        cdText.outlineColor = new Color(0f, 0f, 0f, 0.9f);
++        cdText.raycastTarget = false;
++        cdText.enabled = false;
++        Stretch(cdTextGo.GetComponent<RectTransform>());
++
+         var num = new GameObject("Index", typeof(RectTransform));
+         num.transform.SetParent(root.transform, false);
+         var numText = num.AddComponent<TextMeshProUGUI>();
+@@ -120,7 +162,7 @@ public class RunInventoryHud : MonoBehaviour
+         numRt.anchoredPosition = new Vector2(-4f, 3f);
+         numRt.sizeDelta = new Vector2(18f, 16f);
+ 
+-        return new SlotView { frame = frameImg, icon = iconImg, tierAccent = accentImg };
++        return new SlotView { frame = frameImg, icon = iconImg, tierAccent = accentImg, cooldownFill = cdImg, cooldownText = cdText };
+     }
+ 
+     void OnEnable()
+@@ -162,6 +204,8 @@ public class RunInventoryHud : MonoBehaviour
+             slot.frame.color = Color.white;
+             slot.icon.enabled = false;
+             slot.tierAccent.color = new Color(1f, 1f, 1f, 0f);
++            if (slot.cooldownFill != null) slot.cooldownFill.fillAmount = 0f;
++            if (slot.cooldownText != null) slot.cooldownText.enabled = false;
+             return;
+         }
+ 
+@@ -182,6 +226,77 @@ public class RunInventoryHud : MonoBehaviour
+         }
+     }
+ 
++    /// <summary>플레이어 참조가 바뀌었을 때만 스킬 컴포넌트를 다시 캐시.</summary>
++    public void SetPlayer(PlayerController pc)
++    {
++        if (pc == cooldownPlayer) return;
++        cooldownPlayer = pc;
++        cachedCrossSlash = pc != null ? pc.GetComponent<PlayerCrossSlashSkill>() : null;
++        cachedBladeBolt = pc != null ? pc.GetComponent<PlayerBladeBoltSkill>() : null;
++        cachedSlashDash = pc != null ? pc.GetComponent<PlayerSlashDashSkill>() : null;
++        cachedBladeStorm = pc != null ? pc.GetComponent<PlayerDualSkillsGH>() : null;
++    }
++
++    /// <summary>F2 스킬 패널을 안 열어도 인벤 슬롯 위에서 바로 쿨타임을 확인할 수 있게 매 프레임 갱신.</summary>
++    public void UpdateCooldowns()
++    {
++        if (slots == null || slots.Length == 0 || barRoot == null || !barRoot.activeSelf) return;
++
++        for (int i = 0; i < RunInventoryState.SlotCount; i++)
++        {
++            SlotView slot = slots[i];
++            if (slot.cooldownFill == null) continue;
++
++            RunInventoryState.InventoryEntry entry = RunInventoryState.GetSlot(i);
++            float remaining = 0f;
++            float max = 0f;
++            if (entry.occupied && entry.offer.isSkill)
++                SkillCooldown(entry.offer.skill, out remaining, out max);
++
++            float frac = max > 0f ? Mathf.Clamp01(remaining / max) : 0f;
++            slot.cooldownFill.fillAmount = frac;
++
++            if (slot.cooldownText != null)
++            {
++                // 0.05초 미만은 거의 다 된 것으로 보고 숫자를 감춰 깜빡임 방지.
++                bool showNumber = remaining > 0.05f;
++                slot.cooldownText.enabled = showNumber;
++                if (showNumber)
++                    slot.cooldownText.text = remaining >= 9.95f ? Mathf.CeilToInt(remaining).ToString() : remaining.ToString("0.0");
++            }
++        }
++    }
++
++    /// <summary>스킬 종류별 남은 쿨타임·최대 쿨타임(초). 미해금/미장착이면 둘 다 0.</summary>
++    void SkillCooldown(SkillOfferKind kind, out float remaining, out float max)
++    {
++        remaining = 0f;
++        max = 0f;
++        switch (kind)
++        {
++            case SkillOfferKind.CrossSlash:
++                if (cachedCrossSlash == null) return;
++                remaining = cachedCrossSlash.CooldownRemaining;
++                max = cachedCrossSlash.cooldown;
++                return;
++            case SkillOfferKind.BladeBolt:
++                if (cachedBladeBolt == null) return;
++                remaining = cachedBladeBolt.CooldownRemaining;
++                max = cachedBladeBolt.cooldown;
++                return;
++            case SkillOfferKind.SlashDash:
++                if (cachedSlashDash == null) return;
++                remaining = cachedSlashDash.CooldownRemaining;
++                max = cachedSlashDash.cooldown;
++                return;
++            case SkillOfferKind.BladeStorm:
++                if (cachedBladeStorm == null) return;
++                remaining = cachedBladeStorm.StormCooldownRemaining;
++                max = cachedBladeStorm.stormCooldown;
++                return;
++        }
++    }
++
+     static void Stretch(RectTransform rt)
+     {
+         rt.anchorMin = Vector2.zero;
+diff --git a/Assets/Scripts/RunInventoryManager.cs b/Assets/Scripts/RunInventoryManager.cs
+index 744aa7f..034b3e0 100644
+--- a/Assets/Scripts/RunInventoryManager.cs
++++ b/Assets/Scripts/RunInventoryManager.cs
+@@ -9,6 +9,9 @@ public class RunInventoryManager : MonoBehaviour
+ {
+     public static RunInventoryManager Instance { get; private set; }
+ 
++    /// <summary>웨이브 보상 인벤 교체 패널이 떠서 Time.timeScale을 0으로 잡고 있는 동안 true.</summary>
++    public bool IsSwapModeActive => swapMode;
++
+     bool viewOpen;
+     bool swapMode;
+     WaveBonusOffer pendingSwapOffer;
+@@ -118,7 +121,7 @@ public class RunInventoryManager : MonoBehaviour
+     static string SlotBody(int index)
+     {
+         RunInventoryState.InventoryEntry entry = RunInventoryState.GetSlot(index);
+-        return entry.occupied ? WaveBonusManager.FormatOfferLabel(entry.offer) : "(비어 있음)";
++        return entry.occupied ? WaveBonusManager.FormatInventorySlotLabel(entry.offer) : "(비어 있음)";
+     }
+ 
+     void PopulateView()
+diff --git a/Assets/Scripts/RunInventoryState.cs b/Assets/Scripts/RunInventoryState.cs
+index 89fa315..738b727 100644
+--- a/Assets/Scripts/RunInventoryState.cs
++++ b/Assets/Scripts/RunInventoryState.cs
+@@ -75,6 +75,35 @@ public static class RunInventoryState
+         return slots[index];
+     }
+ 
++    /// <summary>이미 같은 스킬 종류를 담고 있는 칸을 찾는다(같은 스킬 재선택 시 새 칸 대신 이 칸을 갱신하기 위함).</summary>
++    public static bool TryFindSkillSlot(SkillOfferKind kind, out int slotIndex)
++    {
++        for (int i = 0; i < SlotCount; i++)
++        {
++            if (slots[i].occupied && slots[i].offer.isSkill && slots[i].offer.skill == kind)
++            {
++                slotIndex = i;
++                return true;
++            }
++        }
++
++        slotIndex = -1;
++        return false;
++    }
++
++    /// <summary>같은 스킬 재선택(강화) 시 칸에 표시된 등급을 최고 등급으로 갱신.</summary>
++    public static void UpdateSkillTierAt(int index, SkillTier newTier)
++    {
++        index = Math.Clamp(index, 0, SlotCount - 1);
++        if (!slots[index].occupied) return;
++        if (SkillTierUtil.TierRank(newTier) <= SkillTierUtil.TierRank(slots[index].offer.skillTier)) return;
++
++        WaveBonusOffer updated = slots[index].offer;
++        updated.skillTier = newTier;
++        slots[index].offer = updated;
++        Changed?.Invoke();
++    }
++
+     public static void ReplaceAt(int index, WaveBonusOffer newOffer, out WaveBonusOffer previous, out bool hadPrevious)
+     {
+         index = Math.Clamp(index, 0, SlotCount - 1);
+diff --git a/Assets/Scripts/RunLevelController.cs b/Assets/Scripts/RunLevelController.cs
+new file mode 100644
+index 0000000..b217bcc
+--- /dev/null
++++ b/Assets/Scripts/RunLevelController.cs
+@@ -0,0 +1,65 @@
++using UnityEngine;
++
++/// <summary>
++/// RunLevelState.LeveledUp 을 받아 레벨업마다 WaveBonusManager 의 3택1 보상 패널을 띄운다.
++/// 연속 레벨업(보스 처치 등)은 이전 선택 완료 콜백에서 다음 것을 이어 띄워 순차 처리.
++/// GameSceneRunBootstrap 에서 Ensure() 로 생성. WaveBonusManager 와 같은 DontDestroyOnLoad 싱글턴 패턴.
++/// </summary>
++public class RunLevelController : MonoBehaviour
++{
++    public static RunLevelController Instance { get; private set; }
++
++    void Awake()
++    {
++        if (Instance != null && Instance != this)
++        {
++            Destroy(gameObject);
++            return;
++        }
++
++        Instance = this;
++        DontDestroyOnLoad(gameObject);
++    }
++
++    void OnEnable()
++    {
++        RunLevelState.LeveledUp += OnLeveledUp;
++    }
++
++    void OnDisable()
++    {
++        RunLevelState.LeveledUp -= OnLeveledUp;
++    }
++
++    public static RunLevelController Ensure()
++    {
++        if (Instance != null)
++            return Instance;
++
++        var go = new GameObject("[RunLevelController]");
++        return go.AddComponent<RunLevelController>();
++    }
++
++    void OnLeveledUp(int newLevel)
++    {
++        TryShowNext();
++    }
++
++    void TryShowNext()
++    {
++        if (SkillTestSession.FreezeWaveProgression)
++            return;
++
++        // 이미 보상 선택 중이면 그 선택의 완료 콜백(TryShowNext)이 다음 것을 이어 띄운다.
++        if (WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting)
++            return;
++
++        if (!RunLevelState.TryConsumePendingLevelUp())
++            return;
++
++        PlayerController pc = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
++        PlayerDualSkillsGH bladeStorm = pc != null ? pc.GetComponent<PlayerDualSkillsGH>() : null;
++
++        WaveBonusManager.Ensure().BeginLevelUpSelection(pc, bladeStorm, RunLevelState.Level, TryShowNext);
++    }
++}
+diff --git a/Assets/Scripts/RunLevelState.cs b/Assets/Scripts/RunLevelState.cs
+new file mode 100644
+index 0000000..7a7bb93
+--- /dev/null
++++ b/Assets/Scripts/RunLevelState.cs
+@@ -0,0 +1,83 @@
++using System;
++using UnityEngine;
++
++/// <summary>
++/// 한 판 동안의 플레이어 레벨·경험치. 적 처치 XP가 쌓여 레벨업하면 3택1 보상을 준다.
++/// RunSessionState / RunInventoryState 와 같은 정적 런 상태 패턴. 판 시작 시 Clear().
++/// </summary>
++public static class RunLevelState
++{
++    /// <summary>HUD 갱신용(XP 바·레벨 표시).</summary>
++    public static event Action Changed;
++
++    /// <summary>레벨업 1회 이상 발생 시 최종 레벨과 함께 1번 호출. 연속 레벨업은 PendingLevelUps 큐로 소비.</summary>
++    public static event Action<int> LeveledUp;
++
++    // 4주차 밸런스에서 튜닝할 곡선 파라미터. 필요 XP = BaseXp * level^Exponent.
++    const int BaseXp = 20;
++    const float Exponent = 1.35f;
++
++    public static int Level { get; private set; } = 1;
++    public static int XpIntoLevel { get; private set; }
++    public static int XpToNext { get; private set; } = XpForLevel(1);
++    public static int PendingLevelUps { get; private set; }
++
++    public static float Progress01 =>
++        XpToNext <= 0 ? 0f : Mathf.Clamp01((float)XpIntoLevel / XpToNext);
++
++    /// <summary>도메인 리로드(에디터 Play 재진입) 시 초기화. GameRefs 패턴.</summary>
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    static void ResetOnLoad()
++    {
++        Level = 1;
++        XpIntoLevel = 0;
++        XpToNext = XpForLevel(1);
++        PendingLevelUps = 0;
++        Changed = null;
++        LeveledUp = null;
++    }
++
++    static int XpForLevel(int level) =>
++        Mathf.Max(1, Mathf.RoundToInt(BaseXp * Mathf.Pow(Mathf.Max(1, level), Exponent)));
++
++    public static void AddXp(int amount)
++    {
++        if (amount <= 0)
++            return;
++
++        XpIntoLevel += amount;
++
++        bool leveled = false;
++        while (XpIntoLevel >= XpToNext)
++        {
++            XpIntoLevel -= XpToNext;
++            Level++;
++            PendingLevelUps++;
++            XpToNext = XpForLevel(Level);
++            leveled = true;
++        }
++
++        Changed?.Invoke();
++
++        if (leveled)
++            LeveledUp?.Invoke(Level);
++    }
++
++    public static bool TryConsumePendingLevelUp()
++    {
++        if (PendingLevelUps <= 0)
++            return false;
++
++        PendingLevelUps--;
++        return true;
++    }
++
++    public static void Clear()
++    {
++        Level = 1;
++        XpIntoLevel = 0;
++        XpToNext = XpForLevel(1);
++        PendingLevelUps = 0;
++        Changed?.Invoke();
++    }
++}
+diff --git a/Assets/Scripts/RunSessionState.cs b/Assets/Scripts/RunSessionState.cs
+index c094e3b..df77144 100644
+--- a/Assets/Scripts/RunSessionState.cs
++++ b/Assets/Scripts/RunSessionState.cs
+@@ -3,8 +3,29 @@ public static class RunSessionState
+ {
+     public static int SelectedCampaignStageIndex { get; private set; }
+ 
++    /// <summary>
++    /// true면 다음 GameScene 진입 시 레벨·인벤토리를 초기화한다(죽고 다시 시작). false면 유지한다(클리어 후 계속).
++    /// 기본값 true — 명시적으로 <see cref="MarkCleared"/>가 호출되지 않는 한(직접 중도 이탈 등) 항상 초기화.
++    /// <see cref="Clear"/>는 이 플래그를 건드리지 않는다 — 죽음/클리어 판정과 스테이지 인덱스 리셋은 별개 관심사.
++    /// </summary>
++    public static bool PendingProgressReset { get; private set; } = true;
++
+     public static void SelectCampaignStage(int index) =>
+         SelectedCampaignStageIndex = index < 0 ? 0 : index;
+ 
+     public static void Clear() => SelectedCampaignStageIndex = 0;
++
++    /// <summary>플레이어 사망 시 호출 — 다음 런은 레벨·인벤토리 초기화.</summary>
++    public static void MarkDied() => PendingProgressReset = true;
++
++    /// <summary>최종 스테이지 클리어 시 호출 — 다음 런은 레벨·인벤토리 유지.</summary>
++    public static void MarkCleared() => PendingProgressReset = false;
++
++    /// <summary>GameSceneRunBootstrap 전용: 초기화 여부를 소비하고, 다음 런은 기본값(초기화)으로 되돌린다.</summary>
++    public static bool ConsumePendingProgressReset()
++    {
++        bool value = PendingProgressReset;
++        PendingProgressReset = true;
++        return value;
++    }
+ }
+diff --git a/Assets/Scripts/SkillTestSession.cs b/Assets/Scripts/SkillTestSession.cs
+index e4e1eee..d4e2b50 100644
+--- a/Assets/Scripts/SkillTestSession.cs
++++ b/Assets/Scripts/SkillTestSession.cs
+@@ -28,7 +28,7 @@ public static class SkillTestSession
+         {
+             ClearSandbox();
+             RunSessionState.Clear();
+-            RunInventoryState.Clear();
++            // 인벤토리·레벨 초기화는 GameSceneRunBootstrap이 단 한 곳에서 결정(2026-09-30).
+         }
+         // SkillTestEntry → GameScene 시 이전 씬에서 만든 HUD가 파괴된 뒤에도 HUD가 반드시 있도록 보강
+         HudCanvasRuntimeBootstrap.EnsureRuntimeHudCanvas();
+diff --git a/Assets/Scripts/SkillUnlockToast.cs b/Assets/Scripts/SkillUnlockToast.cs
+new file mode 100644
+index 0000000..d0fef04
+--- /dev/null
++++ b/Assets/Scripts/SkillUnlockToast.cs
+@@ -0,0 +1,105 @@
++using System.Collections;
++using UnityEngine;
++using UnityEngine.UI;
++
++/// <summary>
++/// 스킬을 처음 습득했을 때 화면 상단에 짧게 뜨는 확인 토스트. 프리팹 없이 런타임 생성.
++/// 처음 보는 플레이어가 3택 선택 직후 "이제 뭘 할 수 있게 됐는지" 놓치지 않게 하기 위함.
++/// </summary>
++public class SkillUnlockToast : MonoBehaviour
++{
++    const float ShowDuration = 2.2f;
++    const float FadeDuration = 0.35f;
++
++    static SkillUnlockToast instance;
++
++    public static void Show(string message)
++    {
++        if (string.IsNullOrEmpty(message)) return;
++
++        if (instance != null)
++            Destroy(instance.gameObject);
++
++        var root = new GameObject("SkillUnlockToast (Runtime)");
++        instance = root.AddComponent<SkillUnlockToast>();
++        instance.Build(root, message);
++    }
++
++    void Build(GameObject root, string message)
++    {
++        var canvasGo = new GameObject("Canvas");
++        canvasGo.transform.SetParent(root.transform, false);
++        var canvas = canvasGo.AddComponent<Canvas>();
++        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
++        canvas.sortingOrder = 31000;
++        var scaler = canvasGo.AddComponent<CanvasScaler>();
++        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
++        scaler.referenceResolution = new Vector2(1920f, 1080f);
++        scaler.matchWidthOrHeight = 0.5f;
++
++        Font font = HudFontResolver.GetLegacyFont();
++
++        var box = NewChild(canvasGo.transform, "Box");
++        var boxImg = box.gameObject.AddComponent<Image>();
++        boxImg.color = new Color(0.05f, 0.08f, 0.14f, 0.88f);
++        box.anchorMin = new Vector2(0.5f, 1f);
++        box.anchorMax = new Vector2(0.5f, 1f);
++        box.pivot = new Vector2(0.5f, 1f);
++        box.sizeDelta = new Vector2(560f, 64f);
++        box.anchoredPosition = new Vector2(0f, -170f);
++
++        var text = NewChild(box, "Text");
++        var t = text.gameObject.AddComponent<Text>();
++        t.font = font;
++        t.text = message;
++        t.fontSize = 30;
++        t.fontStyle = FontStyle.Bold;
++        t.alignment = TextAnchor.MiddleCenter;
++        t.color = new Color(0.65f, 0.95f, 1f, 1f);
++        Stretch(text);
++
++        var group = box.gameObject.AddComponent<CanvasGroup>();
++        StartCoroutine(FadeRoutine(group));
++    }
++
++    IEnumerator FadeRoutine(CanvasGroup group)
++    {
++        group.alpha = 0f;
++        float t = 0f;
++        while (t < FadeDuration)
++        {
++            t += Time.unscaledDeltaTime;
++            group.alpha = Mathf.Clamp01(t / FadeDuration);
++            yield return null;
++        }
++        group.alpha = 1f;
++
++        yield return new WaitForSecondsRealtime(ShowDuration);
++
++        t = 0f;
++        while (t < FadeDuration)
++        {
++            t += Time.unscaledDeltaTime;
++            group.alpha = 1f - Mathf.Clamp01(t / FadeDuration);
++            yield return null;
++        }
++
++        if (instance == this) instance = null;
++        Destroy(gameObject);
++    }
++
++    static RectTransform NewChild(Transform parent, string name)
++    {
++        var go = new GameObject(name, typeof(RectTransform));
++        go.transform.SetParent(parent, false);
++        return (RectTransform)go.transform;
++    }
++
++    static void Stretch(RectTransform rt)
++    {
++        rt.anchorMin = Vector2.zero;
++        rt.anchorMax = Vector2.one;
++        rt.offsetMin = Vector2.zero;
++        rt.offsetMax = Vector2.zero;
++    }
++}
+diff --git a/Assets/Scripts/StageManager.cs b/Assets/Scripts/StageManager.cs
+index 53b4fda..f2d5527 100644
+--- a/Assets/Scripts/StageManager.cs
++++ b/Assets/Scripts/StageManager.cs
+@@ -29,8 +29,6 @@ public class StageManager : MonoBehaviour
+     public int normalWaveMaxAlive = 4;
+     [Tooltip("8웨이브 고정 몹 테이블(스켈/정예/박쥐/고블린). 스테이지 9개일 때.")]
+     public bool useFixedEightWaveMonsterComposition = true;
+-    [Tooltip("웨이브 클리어 후 3택1 보상 UI.")]
+-    public bool enableWaveBonusSelection = true;
+ 
+     [System.Serializable]
+     public struct WaveTimingPreset
+@@ -118,8 +116,9 @@ public class StageManager : MonoBehaviour
+         if (!autoAdvanceWave && Input.GetKeyDown(KeyCode.Space))
+             AdvanceToNextWaveOrFinish();
+ 
+-        // QA용: F9로 마지막 보스 웨이브로 즉시 점프 (HUD 안내와 동일 키).
+-        if (Input.GetKeyDown(KeyCode.F9) && stages != null && stages.Length > 0)
++        // QA용: F9로 마지막 보스 웨이브로 즉시 점프. 일반 플레이어가 실수로 누르면 런이 망가지므로
++        // 스킬 테스트 샌드박스에서만 동작(2026-09-30: 일반 캠페인 HUD 안내 문구도 함께 제거).
++        if (SkillTestSession.FreezeWaveProgression && Input.GetKeyDown(KeyCode.F9) && stages != null && stages.Length > 0)
+             JumpToBossWave();
+     }
+ 
+@@ -472,8 +471,14 @@ public class StageManager : MonoBehaviour
+         }
+     }
+ 
+-    public void AddKill()
++    public void AddKill() => AddKill(0);
++
++    /// <param name="xpReward">이 처치로 플레이어가 얻는 경험치. 0이면 XP 없이 처치 수만 증가.</param>
++    public void AddKill(int xpReward)
+     {
++        if (xpReward > 0 && !SkillTestSession.FreezeWaveProgression)
++            RunLevelState.AddXp(xpReward);
++
+         if (stageCleared || isTransitioning)
+             return;
+ 
+@@ -521,9 +526,14 @@ public class StageManager : MonoBehaviour
+             if (clearPanel != null)
+                 clearPanel.SetActive(false);
+             if (finalClearText != null)
++            {
+                 finalClearText.gameObject.SetActive(true);
++                finalClearText.text = "Clear!!\n\n아무 키나 누르면 타이틀로 돌아갑니다";
++            }
+ 
+             CampaignProgress.MarkCleared(RunSessionState.SelectedCampaignStageIndex);
++            // 사용자 요청(2026-09-30): 클리어하고 계속하면 레벨·인벤토리 유지(죽고 재시작할 때만 초기화).
++            RunSessionState.MarkCleared();
+         }
+         else if (clearPanel != null)
+         {
+@@ -532,6 +542,8 @@ public class StageManager : MonoBehaviour
+                 finalClearText.gameObject.SetActive(false);
+         }
+ 
++        // 웨이브 클리어 시 풀피 회복은 유지(웨이브 사이 숨돌리기). 레벨업 성장 전환 후
++        // 난이도에 맞는지 4주차 밸런스에서 재검토.
+         if (player != null && player.TryGetComponent(out PlayerController controller))
+             controller.HealToFull();
+ 
+@@ -539,33 +551,28 @@ public class StageManager : MonoBehaviour
+             AudioManager.Instance.PlayWaveClear();
+ 
+         if (isFinalStage)
+-            return;
+-
+-        if (enableWaveBonusSelection && !SkillTestSession.FreezeWaveProgression)
+         {
+-            BeginWaveBonusSelection();
++            // 마지막 스테이지는 다음 웨이브가 없어 CoAutoAdvanceWave를 안 타므로,
++            // 여기서 직접 입력을 기다렸다가 타이틀로 복귀시킨다(안 그러면 Clear 화면에서 멈춤).
++            StartCoroutine(CoFinalClearReturnToTitle());
+             return;
+         }
+ 
++        // 성장 보상은 웨이브 클리어가 아니라 레벨업(RunLevelController)에서 처리한다.
++        // 웨이브 클리어는 곧바로 다음 웨이브로 자동 전환.
+         if (autoAdvanceWave)
+             StartCoroutine(CoAutoAdvanceWave());
+     }
+ 
+-    void BeginWaveBonusSelection()
++    IEnumerator CoFinalClearReturnToTitle()
+     {
+-        isTransitioning = true;
+-        int clearedWave = currentStageIndex + 1;
+-        PlayerController pc = player != null ? player.GetComponent<PlayerController>() : null;
+-        PlayerDualSkillsGH bladeStorm = player != null ? player.GetComponent<PlayerDualSkillsGH>() : null;
++        // 승리 직전 입력(예: 마지막 타격 키)이 그대로 넘어와 바로 넘어가는 것을 막는 짧은 유예.
++        yield return new WaitForSecondsRealtime(0.6f);
+ 
+-        WaveBonusManager.Ensure().BeginSelection(pc, bladeStorm, clearedWave, OnWaveBonusSelectionComplete);
+-    }
++        while (!Input.anyKeyDown && !Input.GetMouseButtonDown(0))
++            yield return null;
+ 
+-    void OnWaveBonusSelectionComplete()
+-    {
+-        isTransitioning = false;
+-        if (autoAdvanceWave)
+-            StartCoroutine(CoAutoAdvanceWave());
++        SceneManager.LoadScene("TitleScene");
+     }
+ 
+     IEnumerator CoAutoAdvanceWave()
+diff --git a/Assets/Scripts/StageSelectController.cs b/Assets/Scripts/StageSelectController.cs
+index 6996d2e..033346c 100644
+--- a/Assets/Scripts/StageSelectController.cs
++++ b/Assets/Scripts/StageSelectController.cs
+@@ -75,7 +75,7 @@ public class StageSelectController : MonoBehaviour
+     void StartRun()
+     {
+         RunSessionState.SelectCampaignStage(selectedIndex);
+-        RunInventoryState.Clear();
++        // 인벤토리·레벨 초기화는 GameSceneRunBootstrap이 단 한 곳에서 결정(죽음=초기화/클리어=유지, 2026-09-30).
+         SceneManager.LoadScene(gameSceneName);
+     }
+ 
+diff --git a/Assets/Scripts/TitleSceneLoader.cs b/Assets/Scripts/TitleSceneLoader.cs
+index 54c1a70..a8582d5 100644
+--- a/Assets/Scripts/TitleSceneLoader.cs
++++ b/Assets/Scripts/TitleSceneLoader.cs
+@@ -1,5 +1,6 @@
+ using UnityEngine;
+ using UnityEngine.SceneManagement;
++using UnityEngine.UI;
+ 
+ public class TitleSceneLoader : MonoBehaviour
+ {
+@@ -9,13 +10,62 @@ public class TitleSceneLoader : MonoBehaviour
+     [Header("스테이지 선택 없이 바로 갈 게임 씬")]
+     public string gameSceneName = "GameScene";
+ 
++    Text hintText;
++    float hintPulseStart;
++
++    void Start()
++    {
++        BuildClickHint();
++    }
++
++    /// <summary>타이틀 화면에 클릭 안내가 전혀 없어 처음 보는 플레이어가 뭘 해야 할지 모르는 문제 보완(2026-09-30).</summary>
++    void BuildClickHint()
++    {
++        var canvasGo = new GameObject("TitleClickHintCanvas");
++        var canvas = canvasGo.AddComponent<Canvas>();
++        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
++        canvas.sortingOrder = 100;
++        var scaler = canvasGo.AddComponent<CanvasScaler>();
++        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
++        scaler.referenceResolution = new Vector2(1920f, 1080f);
++        scaler.matchWidthOrHeight = 0.5f;
++
++        var textGo = new GameObject("ClickHintText", typeof(RectTransform));
++        textGo.transform.SetParent(canvasGo.transform, false);
++        RectTransform rt = (RectTransform)textGo.transform;
++        rt.anchorMin = new Vector2(0.5f, 0f);
++        rt.anchorMax = new Vector2(0.5f, 0f);
++        rt.pivot = new Vector2(0.5f, 0f);
++        rt.sizeDelta = new Vector2(900f, 80f);
++        rt.anchoredPosition = new Vector2(0f, 90f);
++
++        hintText = textGo.AddComponent<Text>();
++        hintText.font = HudFontResolver.GetLegacyFont();
++        hintText.text = "클릭하여 시작";
++        hintText.fontSize = 42;
++        hintText.fontStyle = FontStyle.Bold;
++        hintText.alignment = TextAnchor.MiddleCenter;
++        hintText.color = Color.white;
++
++        hintPulseStart = Time.unscaledTime;
++    }
++
++    void LateUpdate()
++    {
++        if (hintText == null) return;
++        float a = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin((Time.unscaledTime - hintPulseStart) * 1.6f));
++        Color c = hintText.color;
++        hintText.color = new Color(c.r, c.g, c.b, a);
++    }
++
+     void Update()
+     {
+         if (!Input.GetMouseButtonDown(0))
+             return;
+ 
+         RunSessionState.Clear();
+-        RunInventoryState.Clear();
++        // 인벤토리·레벨 초기화 여부는 GameSceneRunBootstrap이 RunSessionState.PendingProgressReset을
++        // 보고 단 한 곳에서 결정한다(죽음=초기화/클리어=유지, 2026-09-30) — 여기서 미리 비우지 않음.
+         if (WaveBonusManager.Instance != null)
+             WaveBonusManager.Instance.ForceAbortSelection();
+ 
+diff --git a/Assets/Scripts/WaveBonusManager.cs b/Assets/Scripts/WaveBonusManager.cs
+index f93ab70..27f5b33 100644
+--- a/Assets/Scripts/WaveBonusManager.cs
++++ b/Assets/Scripts/WaveBonusManager.cs
+@@ -3,6 +3,7 @@ using System.Collections.Generic;
+ using TMPro;
+ using UnityEngine;
+ using UnityEngine.EventSystems;
++using UnityEngine.Serialization;
+ using UnityEngine.UI;
+ 
+ public enum StatOfferKind
+@@ -44,9 +45,10 @@ public class WaveBonusManager : MonoBehaviour
+ {
+     public static WaveBonusManager Instance { get; private set; }
+ 
+-    [Header("웨이브 3+ 스킬 칸")]
+-    [Tooltip("3칸 중 하나가 스킬(또는 강화) 후보가 될 확률. 웨이브 1은 스킬 없음, 웨이브 2는 Q 고정.")]
+-    [Range(0f, 1f)] public float skillSlotChanceWave3Plus = 0.2f;
++    [Header("레벨 4+ 스킬 칸")]
++    [FormerlySerializedAs("skillSlotChanceWave3Plus")]
++    [Tooltip("3칸 중 하나가 스킬(또는 강화) 후보가 될 확률. 레벨 2는 스탯만, 레벨 3은 첫 스킬(Q) 확정.")]
++    [Range(0f, 1f)] public float skillSlotChanceWave4Plus = 0.3f;
+ 
+     [Header("선택 동작")]
+     public bool pauseDuringSelection = true;
+@@ -56,6 +58,7 @@ public class WaveBonusManager : MonoBehaviour
+     public bool IsSelecting => selecting;
+ 
+     bool selecting;
++    bool isLevelUpContext;
+     float selectionStartedAt;
+     WaveBonusOffer[] currentOffers;
+     Action onPicked;
+@@ -103,10 +106,15 @@ public class WaveBonusManager : MonoBehaviour
+ 
+         RefreshSubText();
+ 
+-        if (Time.unscaledTime - selectionStartedAt >= Mathf.Max(1f, autoPickSeconds))
++        if (Time.unscaledTime - selectionStartedAt >= EffectiveAutoPickSeconds)
+             Pick(UnityEngine.Random.Range(0, 3));
+     }
+ 
++    /// <summary>런의 첫 선택(레벨 2, 처음 보는 Q 습득 화면)은 처음 보는 UI를 읽을 시간을 더 준다.
++    /// 이후 선택은 S6에서 정한 6초를 그대로 유지.</summary>
++    float EffectiveAutoPickSeconds =>
++        Mathf.Max(1f, clearedWaveContext <= 2 ? Mathf.Max(autoPickSeconds, 12f) : autoPickSeconds);
++
+     public static WaveBonusManager Ensure()
+     {
+         if (Instance != null) return Instance;
+@@ -114,15 +122,22 @@ public class WaveBonusManager : MonoBehaviour
+         return go.AddComponent<WaveBonusManager>();
+     }
+ 
+-    /// <param name="clearedWaveNumber">방금 클리어한 웨이브 번호 (1부터).</param>
++    /// <param name="clearedWaveNumber">방금 클리어한 웨이브 번호 (1부터). 스킬 테스트 씬 등에서 사용.</param>
+     public void BeginSelection(PlayerController player, PlayerDualSkillsGH bladeStorm, int clearedWaveNumber, Action onCompleted)
++        => BeginInternal(player, bladeStorm, Mathf.Max(1, clearedWaveNumber), false, onCompleted);
++
++    /// <param name="playerLevel">방금 도달한 플레이어 레벨. 레벨은 2부터 보상이 발생(레벨 2 = 첫 스킬 Q).</param>
++    public void BeginLevelUpSelection(PlayerController player, PlayerDualSkillsGH bladeStorm, int playerLevel, Action onCompleted)
++        => BeginInternal(player, bladeStorm, Mathf.Max(2, playerLevel), true, onCompleted);
++
++    void BeginInternal(PlayerController player, PlayerDualSkillsGH bladeStorm, int progressContext, bool levelUp, Action onCompleted)
+     {
+         if (selecting)
+         {
+-            // 재진입: 이미 선택이 진행 중. 새 콜백을 조용히 버리면 이를 기다리는 웨이브 진행
+-            // 로직(예: StageManager.isTransitioning)이 영구히 멈춘다. 경고를 남기고 즉시 콜백을
+-            // 호출해 최소한 진행이 막히지 않게 한다. (현재 호출 경로에선 재진입이 없음 — 방어적 처리)
+-            Debug.LogWarning("[WaveBonusManager] BeginSelection called while a selection is already active — invoking the new callback immediately so wave progression does not stall.");
++            // 재진입: 이미 선택이 진행 중. 새 콜백을 조용히 버리면 이를 기다리는 진행 로직
++            // (예: RunLevelController.TryShowNext, StageManager.isTransitioning)이 영구히 멈춘다.
++            // 경고를 남기고 즉시 콜백을 호출해 최소한 진행이 막히지 않게 한다.
++            Debug.LogWarning("[WaveBonusManager] Begin*Selection called while a selection is already active — invoking the new callback immediately so progression does not stall.");
+             onCompleted?.Invoke();
+             return;
+         }
+@@ -134,7 +149,8 @@ public class WaveBonusManager : MonoBehaviour
+         cachedCrossSlash = player != null ? player.GetComponent<PlayerCrossSlashSkill>() : null;
+ 
+         onPicked = onCompleted;
+-        clearedWaveContext = Mathf.Max(1, clearedWaveNumber);
++        isLevelUpContext = levelUp;
++        clearedWaveContext = progressContext;
+ 
+         currentOffers = BuildOffers(clearedWaveContext);
+         selecting = true;
+@@ -152,20 +168,22 @@ public class WaveBonusManager : MonoBehaviour
+     {
+         RefreshCachedSkillRefs();
+ 
+-        if (clearedWave <= 1)
++        // 2026-09-30 확률 곡선 조정(사용자 요청): 레벨 2는 스탯만, 레벨 3에 첫 스킬(Q) 확정 지급,
++        // 레벨 4부터는 스킬 후보가 낮은 확률(기본 10%)로만 섞인다.
++        if (clearedWave <= 2)
+             return BuildThreeRandomStats();
+ 
+-        if (clearedWave == 2)
+-            return BuildWaveTwoOffers();
++        if (clearedWave == 3)
++            return BuildFirstSkillGuaranteedOffers();
+ 
+-        if (UnityEngine.Random.value < skillSlotChanceWave3Plus)
++        if (UnityEngine.Random.value < skillSlotChanceWave4Plus)
+             return BuildOneSkillPlusTwoStats(SkillTierUtil.RollTier(clearedWave));
+ 
+         return BuildThreeRandomStats();
+     }
+ 
+-    /// <summary>웨이브 2 전용: Q(교차 베기) 스킬 1칸 + 스탯 2칸. 컴포넌트 없을 때만 기존 랜덤 1스킬+2스탯으로 폴백.</summary>
+-    WaveBonusOffer[] BuildWaveTwoOffers()
++    /// <summary>첫 스킬 확정 지급(레벨 3): Q(교차 베기) 스킬 1칸 + 스탯 2칸. 컴포넌트 없을 때만 기존 랜덤 1스킬+2스탯으로 폴백.</summary>
++    WaveBonusOffer[] BuildFirstSkillGuaranteedOffers()
+     {
+         RefreshCachedSkillRefs();
+         if (cachedCrossSlash == null)
+@@ -296,6 +314,11 @@ public class WaveBonusManager : MonoBehaviour
+         selecting = false;
+         ShowUi(false);
+ 
++        // ApplyOffer가 해금 상태를 바꾸기 전에 "새로 습득"인지 먼저 판정해둔다(강화와 구분).
++        bool isNewSkill = picked.isSkill && !SkillAlreadyHeld(picked);
++        if (isNewSkill)
++            SkillUnlockToast.Show($"{FormatOfferLabelFallback(picked)} 사용 가능!");
++
+         if (SkillTestSession.FreezeWaveProgression)
+         {
+             ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+@@ -304,6 +327,17 @@ public class WaveBonusManager : MonoBehaviour
+         }
+ 
+         RunInventoryManager.Ensure();
++
++        // 사용자 요청(2026-09-30): 같은 스킬을 또 고르면 인벤 새 칸을 쓰지 않고 기존 칸의 등급만 갱신
++        // (강화는 레벨 숫자로 별도 표시 — RunInventoryManager.SlotBody 참고).
++        if (picked.isSkill && RunInventoryState.TryFindSkillSlot(picked.skill, out int existingSkillSlot))
++        {
++            RunInventoryState.UpdateSkillTierAt(existingSkillSlot, picked.skillTier);
++            ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
++            CompletePick();
++            return;
++        }
++
+         if (RunInventoryState.TryAddToFirstEmpty(picked, out _))
+         {
+             ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+@@ -340,6 +374,37 @@ public class WaveBonusManager : MonoBehaviour
+         ? Instance.FormatOfferLabelInstance(offer)
+         : FormatOfferLabelFallback(offer);
+ 
++    /// <summary>인벤토리 칸 표시 전용(2026-09-30) — [습득]/[강화] 대신 현재 레벨 숫자를 붙인다.
++    /// 같은 스킬을 여러 번 고르면 칸은 하나로 유지되고 이 레벨 숫자만 올라간다.</summary>
++    public static string FormatInventorySlotLabel(WaveBonusOffer offer) => Instance != null
++        ? Instance.FormatInventorySlotLabelInstance(offer)
++        : FormatOfferLabelFallback(offer);
++
++    string FormatInventorySlotLabelInstance(WaveBonusOffer offer)
++    {
++        string baseLabel = FormatOfferLabelFallback(offer);
++        if (!offer.isSkill) return baseLabel;
++
++        int level = CurrentSkillLevel(offer.skill);
++        return level > 0 ? $"{baseLabel} · Lv.{level}" : baseLabel;
++    }
++
++    int CurrentSkillLevel(SkillOfferKind kind)
++    {
++        PlayerController pc = cachedPlayer != null ? cachedPlayer : FindAnyObjectByType<PlayerController>();
++        PlayerSkillUnlocks gates = pc != null ? pc.GetComponent<PlayerSkillUnlocks>() : null;
++        if (gates == null) return 0;
++
++        return kind switch
++        {
++            SkillOfferKind.SlashDash => gates.slashDashSkillLevel,
++            SkillOfferKind.BladeBolt => gates.bladeBoltSkillLevel,
++            SkillOfferKind.CrossSlash => gates.crossSlashSkillLevel,
++            SkillOfferKind.BladeStorm => gates.bladeStormSkillLevel,
++            _ => 0
++        };
++    }
++
+     string FormatOfferLabelInstance(WaveBonusOffer offer)
+     {
+         if (!offer.isSkill)
+@@ -488,7 +553,9 @@ public class WaveBonusManager : MonoBehaviour
+         if (uiRoot == null) return;
+ 
+         if (uiHeaderText != null)
+-            uiHeaderText.text = $"Wave {clearedWaveContext} 클리어 — 보상 1개 선택";
++            uiHeaderText.text = isLevelUpContext
++                ? $"레벨 {clearedWaveContext} 달성 — 보상 1개 선택"
++                : $"Wave {clearedWaveContext} 클리어 — 보상 1개 선택";
+ 
+         for (int i = 0; i < 3; i++)
+         {
+@@ -511,7 +578,7 @@ public class WaveBonusManager : MonoBehaviour
+     {
+         if (uiSubText == null) return;
+ 
+-        float left = Mathf.Max(0f, autoPickSeconds - (Time.unscaledTime - selectionStartedAt));
++        float left = Mathf.Max(0f, EffectiveAutoPickSeconds - (Time.unscaledTime - selectionStartedAt));
+         string inv = SkillTestSession.FreezeWaveProgression
+             ? ""
+             : $"   ·   인벤 {RunInventoryState.OccupiedCount}/{RunInventoryState.SlotCount}";

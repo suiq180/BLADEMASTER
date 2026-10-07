@@ -11,7 +11,8 @@
       "mcp__ai-game-developer__scene-list-opened",
       "mcp__ai-game-developer__gameobject-find",
       "mcp__ai-game-developer__assets-get-data",
-      "mcp__ai-game-developer__scene-save"
+      "mcp__ai-game-developer__scene-save",
+      "Bash(ls -la \"/d/202400022/build\")"
     ]
   },
   "enableAllProjectMcpServers": true,

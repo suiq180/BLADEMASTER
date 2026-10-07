@@ -6,10 +6,11 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public class RunInventoryHud : MonoBehaviour
 {
-    const float SlotSize = 54f;
-    const float SlotGap = 6f;
-    const float TopInset = 118f;
-    const float RightInset = 14f;
+    // 2026-10-07 버그수정: 쿨타임 숫자가 작아서 안 보인다는 피드백 — 슬롯 전체를 1.5배로 확대.
+    const float SlotSize = 81f;
+    const float SlotGap = 9f;
+    const float TopInset = 177f;
+    const float RightInset = 21f;
 
     struct SlotView
     {
@@ -135,7 +136,7 @@ public class RunInventoryHud : MonoBehaviour
         cdTextGo.transform.SetParent(root.transform, false);
         var cdText = cdTextGo.AddComponent<TextMeshProUGUI>();
         cdText.font = font;
-        cdText.fontSize = 20f;
+        cdText.fontSize = 30f;
         cdText.fontStyle = FontStyles.Bold;
         cdText.alignment = TextAlignmentOptions.Center;
         cdText.color = Color.white;
@@ -149,7 +150,7 @@ public class RunInventoryHud : MonoBehaviour
         num.transform.SetParent(root.transform, false);
         var numText = num.AddComponent<TextMeshProUGUI>();
         numText.font = font;
-        numText.fontSize = 14f;
+        numText.fontSize = 21f;
         numText.fontStyle = FontStyles.Bold;
         numText.alignment = TextAlignmentOptions.BottomRight;
         numText.color = new Color(0.65f, 0.75f, 0.88f, 0.9f);
@@ -159,8 +160,8 @@ public class RunInventoryHud : MonoBehaviour
         numRt.anchorMin = new Vector2(1f, 0f);
         numRt.anchorMax = new Vector2(1f, 0f);
         numRt.pivot = new Vector2(1f, 0f);
-        numRt.anchoredPosition = new Vector2(-4f, 3f);
-        numRt.sizeDelta = new Vector2(18f, 16f);
+        numRt.anchoredPosition = new Vector2(-6f, 4f);
+        numRt.sizeDelta = new Vector2(27f, 24f);
 
         return new SlotView { frame = frameImg, icon = iconImg, tierAccent = accentImg, cooldownFill = cdImg, cooldownText = cdText };
     }

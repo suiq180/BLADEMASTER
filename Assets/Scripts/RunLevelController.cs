@@ -54,12 +54,12 @@ public class RunLevelController : MonoBehaviour
         if (WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting)
             return;
 
-        if (!RunLevelState.TryConsumePendingLevelUp())
+        if (!RunLevelState.TryConsumePendingLevelUp(out int levelForThisPanel))
             return;
 
         PlayerController pc = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
         PlayerDualSkillsGH bladeStorm = pc != null ? pc.GetComponent<PlayerDualSkillsGH>() : null;
 
-        WaveBonusManager.Ensure().BeginLevelUpSelection(pc, bladeStorm, RunLevelState.Level, TryShowNext);
+        WaveBonusManager.Ensure().BeginLevelUpSelection(pc, bladeStorm, levelForThisPanel, TryShowNext);
     }
 }

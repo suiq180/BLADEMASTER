@@ -7,10 +7,23 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class GameSceneRunBootstrap
 {
+    // 2026-10-07 버그수정(코드 리뷰): RuntimeInitializeOnLoadMethod(AfterSceneLoad)는 프로세스당
+    // 딱 한 번만 호출된다 — 실제 플레이 순서(타이틀→스테이지선택→게임씬)에서는 타이틀 씬 로드 때
+    // 한 번 불리고 끝나서(SceneWantsRuntimeHud가 false라 즉시 리턴) GameScene 진입 시엔 두 번 다시
+    // 안 불렸다. HudCanvasRuntimeBootstrap.cs가 이미 같은 한계를 주석으로 남기고 SceneManager.sceneLoaded
+    // 구독으로 우회한 것과 동일한 패턴으로 변경.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void OnSceneLoaded()
+    static void Hook()
     {
-        Scene scene = SceneManager.GetActiveScene();
+        SceneManager.sceneLoaded += OnSceneLoadedEvent;
+        // 에디터에서 GameScene을 직접 열고 Play한 경우처럼 GameScene이 "첫 씬"인 세션도 커버.
+        OnSceneLoaded(SceneManager.GetActiveScene());
+    }
+
+    static void OnSceneLoadedEvent(Scene scene, LoadSceneMode mode) => OnSceneLoaded(scene);
+
+    static void OnSceneLoaded(Scene scene)
+    {
         if (!HudCanvasRuntimeBootstrap.SceneWantsRuntimeHud(scene.name))
             return;
 

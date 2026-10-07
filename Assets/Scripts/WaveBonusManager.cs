@@ -12,9 +12,11 @@ public enum StatOfferKind
     MaxStaminaPlus15,
     MoveSpeedPlus5Pct,
     AttackSpeedPlus5Pct,
-    PotionCooldownDown12Pct,
-    PotionHealPlus10,
-    IncomingDamageDown5Pct
+    HpRegenPlus1PerSec,
+    DamageAbsorbPlus3,
+    IncomingDamageDown5Pct,
+    StaminaCostDown10Pct,
+    AttackDamagePlus4
 }
 
 public enum SkillOfferKind
@@ -110,10 +112,12 @@ public class WaveBonusManager : MonoBehaviour
             Pick(UnityEngine.Random.Range(0, 3));
     }
 
-    /// <summary>런의 첫 선택(레벨 2, 처음 보는 Q 습득 화면)은 처음 보는 UI를 읽을 시간을 더 준다.
-    /// 이후 선택은 S6에서 정한 6초를 그대로 유지.</summary>
+    /// <summary>런의 첫 선택(레벨 3, 처음 보는 Q 습득 화면 — BuildOffers가 첫 스킬을 보장하는 레벨)은
+    /// 처음 보는 UI를 읽을 시간을 더 준다. 이후 선택은 S6에서 정한 6초를 그대로 유지.
+    /// 2026-10-07 버그수정(코드 리뷰): 첫 스킬 보장 레벨이 2→3으로 바뀐 뒤 이 임계값이
+    /// 안 따라와서, 정작 늘어난 시간을 줘야 할 레벨3 화면이 짧은 기본 시간을 쓰고 있었음.</summary>
     float EffectiveAutoPickSeconds =>
-        Mathf.Max(1f, clearedWaveContext <= 2 ? Mathf.Max(autoPickSeconds, 12f) : autoPickSeconds);
+        Mathf.Max(1f, clearedWaveContext <= 3 ? Mathf.Max(autoPickSeconds, 12f) : autoPickSeconds);
 
     public static WaveBonusManager Ensure()
     {
@@ -255,9 +259,11 @@ public class WaveBonusManager : MonoBehaviour
             StatOfferKind.MaxStaminaPlus15,
             StatOfferKind.MoveSpeedPlus5Pct,
             StatOfferKind.AttackSpeedPlus5Pct,
-            StatOfferKind.PotionCooldownDown12Pct,
-            StatOfferKind.PotionHealPlus10,
-            StatOfferKind.IncomingDamageDown5Pct
+            StatOfferKind.HpRegenPlus1PerSec,
+            StatOfferKind.DamageAbsorbPlus3,
+            StatOfferKind.IncomingDamageDown5Pct,
+            StatOfferKind.StaminaCostDown10Pct,
+            StatOfferKind.AttackDamagePlus4
         };
         Shuffle(types);
         return types;
@@ -425,9 +431,11 @@ public class WaveBonusManager : MonoBehaviour
                 StatOfferKind.MaxStaminaPlus15 => "최대 스태미나 +15",
                 StatOfferKind.MoveSpeedPlus5Pct => "이동 속도 +5%",
                 StatOfferKind.AttackSpeedPlus5Pct => "공격 속도 +5%",
-                StatOfferKind.PotionCooldownDown12Pct => "물약 쿨타임 -12%",
-                StatOfferKind.PotionHealPlus10 => "물약 회복량 +10",
+                StatOfferKind.HpRegenPlus1PerSec => "초당 체력 회복 +1",
+                StatOfferKind.DamageAbsorbPlus3 => "피해 흡수 +3",
                 StatOfferKind.IncomingDamageDown5Pct => "받는 피해 -5%",
+                StatOfferKind.StaminaCostDown10Pct => "스태미나 소모 -10%",
+                StatOfferKind.AttackDamagePlus4 => "평타 데미지 +4",
                 _ => offer.stat.ToString()
             };
         }
@@ -474,14 +482,20 @@ public class WaveBonusManager : MonoBehaviour
             case StatOfferKind.AttackSpeedPlus5Pct:
                 cachedPlayer.AddAttackSpeedBonusPercent(5f);
                 break;
-            case StatOfferKind.PotionCooldownDown12Pct:
-                cachedPlayer.AddPotionCooldownReductionPercent(12f);
+            case StatOfferKind.HpRegenPlus1PerSec:
+                cachedPlayer.AddHpRegenPerSecond(1f);
                 break;
-            case StatOfferKind.PotionHealPlus10:
-                cachedPlayer.AddPotionHealBonusFlat(10);
+            case StatOfferKind.DamageAbsorbPlus3:
+                cachedPlayer.AddFlatDamageAbsorb(3);
                 break;
             case StatOfferKind.IncomingDamageDown5Pct:
                 cachedPlayer.AddIncomingDamageReductionPercent(5f);
+                break;
+            case StatOfferKind.StaminaCostDown10Pct:
+                cachedPlayer.AddStaminaCostReductionPercent(10f);
+                break;
+            case StatOfferKind.AttackDamagePlus4:
+                cachedPlayer.attackDamage += 4;
                 break;
         }
     }
@@ -508,14 +522,20 @@ public class WaveBonusManager : MonoBehaviour
             case StatOfferKind.AttackSpeedPlus5Pct:
                 cachedPlayer.AddAttackSpeedBonusPercent(-5f);
                 break;
-            case StatOfferKind.PotionCooldownDown12Pct:
-                cachedPlayer.AddPotionCooldownReductionPercent(-12f);
+            case StatOfferKind.HpRegenPlus1PerSec:
+                cachedPlayer.AddHpRegenPerSecond(-1f);
                 break;
-            case StatOfferKind.PotionHealPlus10:
-                cachedPlayer.AddPotionHealBonusFlat(-10);
+            case StatOfferKind.DamageAbsorbPlus3:
+                cachedPlayer.AddFlatDamageAbsorb(-3);
                 break;
             case StatOfferKind.IncomingDamageDown5Pct:
                 cachedPlayer.AddIncomingDamageReductionPercent(-5f);
+                break;
+            case StatOfferKind.StaminaCostDown10Pct:
+                cachedPlayer.AddStaminaCostReductionPercent(-10f);
+                break;
+            case StatOfferKind.AttackDamagePlus4:
+                cachedPlayer.attackDamage = Mathf.Max(1, cachedPlayer.attackDamage - 4);
                 break;
         }
     }

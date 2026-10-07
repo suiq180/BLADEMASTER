@@ -206,26 +206,9 @@ public class EnemyAI : MonoBehaviour
         Collider2D col = GetComponent<Collider2D>();
         if (col != null) col.enabled = false;
 
-        this.enabled = false;
-        StartCoroutine(FreezeAfterDeath());
-    }
-
-    IEnumerator FreezeAfterDeath()
-    {
-        float len = 0.8f;
-        if (animator != null)
-        {
-            yield return null; // wait one frame for animator to enter death state
-            AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
-            if (info.length > 0.05f) len = info.length;
-        }
-        yield return new WaitForSeconds(len);
-
-        if (animator != null) animator.enabled = false;
-
-        Vector3 pos = transform.position;
-        pos.y = -3.42f;
-        transform.position = pos;
+        // this.enabled는 끄지 않음 — FixedUpdate 상단의 자가복구 가드(도메인 리로드 디싱크 감지)가
+        // 계속 돌아야 함. EnemyDashAI/EnemyRangedAI와 동일하게 사망 애니 재생 후 실제로 제거(시체 안 남김).
+        StartCoroutine(EnemyDeathAnimUtil.RunDeathThenVanish(this, animator, 0.8f));
     }
 
     void OnDrawGizmosSelected()

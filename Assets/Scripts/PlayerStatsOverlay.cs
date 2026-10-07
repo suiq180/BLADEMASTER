@@ -95,12 +95,14 @@ public class PlayerStatsOverlay : MonoBehaviour
         GUILayout.Label($"ATK: {player.attackDamage}", valueStyle);
         GUILayout.Label($"STA: {Mathf.RoundToInt(player.CurrentStamina)} / {Mathf.RoundToInt(player.MaxStamina)}", valueStyle);
 
-        if (player.PotionHealBonusFlat > 0 || player.PotionCooldownReductionBonusPercent > 0.05f ||
+        if (player.HpRegenPerSecond > 0.05f || player.FlatDamageAbsorb > 0 ||
             player.IncomingDamageReductionBonusPercent > 0.05f)
         {
             GUILayout.Space(4f);
-            GUILayout.Label($"Potion: heal {player.EffectivePotionHealAmount} · CD {player.EffectivePotionCooldownSeconds:0.#}s",
-                valueStyle);
+            if (player.HpRegenPerSecond > 0.05f)
+                GUILayout.Label($"HP Regen: +{player.HpRegenPerSecond:0.#}/s", valueStyle);
+            if (player.FlatDamageAbsorb > 0)
+                GUILayout.Label($"Absorb: -{player.FlatDamageAbsorb} flat", valueStyle);
             if (player.IncomingDamageReductionBonusPercent > 0.05f)
                 GUILayout.Label($"Mitigation: −{player.IncomingDamageReductionBonusPercent:0.#}% incoming", valueStyle);
         }
