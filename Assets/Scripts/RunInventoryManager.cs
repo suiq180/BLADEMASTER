@@ -12,6 +12,10 @@ public class RunInventoryManager : MonoBehaviour
     /// <summary>웨이브 보상 인벤 교체 패널이 떠서 Time.timeScale을 0으로 잡고 있는 동안 true.</summary>
     public bool IsSwapModeActive => swapMode;
 
+    /// <summary>인벤토리 보기 패널(I)이 열려있는 동안 true. 2026-10-14: ESC가 일시정지와 겹치면서
+    /// PauseManager가 인벤 열려있을 때는 일시정지를 건너뛰게 하는 데 씀(먼저 인벤부터 닫히도록).</summary>
+    public bool IsViewOpen => viewOpen;
+
     bool viewOpen;
     bool swapMode;
     WaveBonusOffer pendingSwapOffer;

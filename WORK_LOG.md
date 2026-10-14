@@ -10,8 +10,121 @@
 - [x] 전체 버그 목록 정리 — 2026-08-14 3차 세션에서 `BUG_LIST.md` 작성 (프로젝트 루트)
 - [ ] 2주차~6주차 항목(공격/피격 모션 추가, 신규 적 2종, 새 구역 레이아웃 구현, 적 AI 패턴 설계, 서브퀘스트 기획) — 스프라이트·프리팹 등 아트 리소스가 필요한 항목은 에디터 없이는 보류. 순수 기획 문서 성격인 "적 AI 패턴 설계"/"서브퀘스트 기획"은 다음에 이어서 가능
 - [ ] (신규) 유니티 에디터에서 컴파일 확인 필요 — 이번 세션도 Unity 에디터 없이 코드/에셋 편집만 수행함 (`.mcp.json`의 로컬 Unity MCP 서버 `localhost:56031`은 클라우드 세션에서 원천적으로 접근 불가 — PC의 로컬 Claude Code/Cursor 등에서만 연결 가능)
+- [ ] (신규, 2026-10-14) `PlayerStatThresholdEffects`(스탯 임계치 오오라) 비주얼이 직접 플레이해보니 밋밋하다는 피드백 — 색/크기 조정 수준이 아니라 연출 방식 자체를 다시 고민해볼 것(파티클, 테두리 아웃라인, 링 형태 등 다른 접근 포함해서 재검토 예정)
+- [ ] (신규, 2026-10-14) "일시정지→설정→엔드 화면→음악" 완성도 체크리스트 중 마지막 "음악 다양성" — 점검해보니 타이틀/인게임이 다른 게 아니라 **BGM 자체가 어느 씬에도 할당돼 있지 않아 지금은 아예 무음**(`AudioManager.mainBgm` 미할당, `Resources/BM_Audio`엔 발소리·일부 스킬 효과음만 있고 배경음악 파일 자체가 없음). 사용자가 음악 파일을 구해올 때까지 보류(스킵) 합의 — 파일만 받으면 타이틀용 1곡 + 인게임용 1곡 연결, 추후 캠페인별 변주까지는 코드 작업만 하면 됨.
 
 ## 일별 로그
+
+### 2026-10-14 (수) — 타이틀/스테이지 선택 화면 폴리싱
+
+"음악 다양성"은 배경음악 파일 자체가 없어 보류하기로 하고, 대신 "타이틀/스테이지선택 화면 폴리싱" 진행. 사용자가 "음악 다양성은 타이틀/인게임이 이미 다르지 않냐"고 물어봐서 확인해보니 실은 BGM이 아예 무음이었던 것 발견(위 백로그 항목 참고).
+
+**버그 발견(타이틀 화면)**: [TitleScene.unity](Assets/Scenes/TitleScene.unity)의 타이틀 아트("BladeMaster Title.png", 1024×1024 정사각형)가 Orthographic 카메라(size 5, 16:9)에 꽉 차도록 스케일돼 있었는데, 정사각형 이미지라 세로는 꽉 차지만 가로는 화면보다 좁아서(이미지 폭 14.22 유닛 vs 화면 폭 17.78 유닛) 양옆에 ~1.78유닛씩 빈 공간이 생김 — 근데 카메라 `clearFlags`가 `Skybox`(스카이박스 없는 2D 프로젝트의 기본값)라 그 빈 공간에 칙칙한 파란색(RGB 0.19/0.30/0.48)이 타이틀 아트의 어두운 배경색과 전혀 안 맞게 비쳐 보이고 있었음 — "플래시 게임 같다"던 피드백의 실제 원인 중 하나로 보임. `Camera.main.clearFlags`를 `SolidColor`로, `backgroundColor`를 아트의 배경색에 맞춘 어두운 녹색 계열(0.075, 0.09, 0.065)로 바꿔서 양옆 여백이 아트와 자연스럽게 이어지도록 수정. (세로 크롭 자체는 아트에 의도된 여백만큼만 잘리는 비율이라 문제 없음 — 확인 완료.)
+
+**스테이지 선택 화면**: 기존에 이미 좌측 스테이지 목록 + 우측 상세/미리보기 패널로 꽤 잘 짜여 있었지만, **시작하기/타이틀로 돌아가기가 키보드(Enter/Esc)로만 가능하고 마우스로 누를 수 있는 버튼이 하나도 없던 문제** 발견. [StageSelectController.cs](Assets/Scripts/StageSelectController.cs) 하단 푸터 영역을 넓히고(68→110) "타이틀로"/"시작하기" 버튼 2개 추가(`CreateFooterButton` 헬퍼). 기존 키보드 단축키는 그대로 유지, 마우스만으로도 전체 흐름이 가능해짐.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0. `tests-run`(EditMode) 기존 실패 1건(무관)만 유지. `script-execute`로 TitleScene/StageSelectScene을 직접 열어(이번 세션에서 `scene-open` MCP 툴 자체가 원인 불명으로 모든 씬에 대해 실패해서 `EditorSceneManager.OpenScene`으로 우회) (1) 카메라 `clearFlags`/`backgroundColor`가 실제로 바뀐 것 확인 후 TitleScene 저장(`scene-save`, `IsDirty` False 확인), (2) `StageSelectController.Awake()`를 리플렉션으로 직접 호출해 UI를 실제로 빌드시킨 뒤 "타이틀로"/"시작하기" 버튼이 `Button` 컴포넌트와 함께 정상 생성되는 것 확인, 테스트용으로 띄운 캔버스는 정리(씬엔 저장 안 함 — `StageSelectController`는 애초에 `Awake()`에서 매번 새로 UI를 빌드하는 구조라 씬 자체에 저장할 상태가 없음). 마지막에 `GameScene`으로 복귀, `IsDirty: False` 확인.
+
+### 2026-10-14 (수) — 완성도 보완 3단계: 게임오버·클리어 화면 꾸미기
+
+"일시정지→설정→엔드 화면→음악" 순서 중 세 번째. 기존엔 게임오버는 빨간 "GAME OVER" 텍스트 한 줄 + 아무 키나 누르면 타이틀로, 클리어는 어두운 배경에 "Clear!!" 텍스트 한 줄뿐이라 사용자가 지적한 "완성도 낮은 플래시 게임" 느낌의 대표적인 화면이었음.
+
+**버그 발견**: 최종 클리어 화면([GameHudRoot.cs](Assets/Scripts/GameHudRoot.cs) `BuildEndScreens()`)이 부모 루트(`FinalClearScreen`)를 `SetActive(false)`로 생성해둔 뒤, [StageManager.cs](Assets/Scripts/StageManager.cs)의 `StageClear()`는 그 안의 자식 텍스트(`finalClearText.gameObject`)만 `SetActive(true)` 하고 있었음 — 부모가 비활성 상태면 자식을 활성화해도 화면에 안 보이므로, 사실상 마지막 스테이지를 클리어해도 클리어 화면 자체가 한 번도 보이지 않았을 가능성이 높은 잠복 버그. 이번에 패널 전체를 감싸는 `finalClearPanelRoot` 참조를 새로 두고 그걸 직접 켜도록 고쳐서 같이 해결.
+
+- **[GameOverScreen.cs](Assets/Scripts/GameOverScreen.cs)** — 패널형 UI로 전면 재작성. 제목 "GAME OVER" + 전적 요약(캠페인명·처치 수·레벨, `StageManager`/`RunLevelState`에서 조회) + "다시하기"(죽은 스테이지 바로 재시작)/"타이틀로" 버튼 2개. 기존 "아무 키나 누르면" 전역 입력 캐치 방식은 제거(죽는 순간의 입력이 그대로 넘어와 버튼이 바로 눌리는 문제를 막기 위해 `CanvasGroup.interactable`을 0.4초 유예 후에만 켜는 방식으로 대체).
+- **[StageManager.cs](Assets/Scripts/StageManager.cs)** — `CurrentKillCount`/`CampaignDisplayName` 공개 프로퍼티 추가(게임오버 화면에서 조회용), `finalClearPanelRoot` 필드 추가. `StageClear()`의 최종 스테이지 분기가 "Clear!!" 고정 문구 대신 캠페인명·처치 수·레벨 요약을 `finalClearText`에 쓰고 `finalClearPanelRoot`를 활성화하도록 변경. 타이틀 복귀를 입력 대기 코루틴(`CoFinalClearReturnToTitle`)이 아니라 패널의 실제 버튼이 처리하도록 바꾸면서 해당 코루틴은 제거.
+- **[GameHudRoot.cs](Assets/Scripts/GameHudRoot.cs)** `BuildEndScreens()` — 배경 한 장 + 텍스트 한 줄이던 구조를 제목("스테이지 클리어!") + 전적 요약 + "타이틀로" 버튼이 있는 패널로 교체.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건(`PlayerAttackVfxTests`, 무관)만 유지. `script-execute`로 (1) 임시 `GameHudRoot`를 만들어 `BuildHud()`/`WireReferences()`를 직접 호출 → `StageManager.finalClearText`/`finalClearPanelRoot`가 정확히 연결되는 것, 패널·제목·통계 텍스트·버튼이 전부 생성되는 것, 그리고 고쳤던 버그대로 부모를 `SetActive(true)` 하면 자식(제목·버튼)까지 전부 `activeInHierarchy=true`가 되는 것(수정 전이었다면 숨겨진 채로 남았을 상황)까지 확인. (2) `GameOverScreen`도 `Show()`가 아니라 내부 `Build()`을 직접 호출해(Show()의 `DontDestroyOnLoad`는 Edit Mode에서 호출 불가라 테스트 전용으로 우회) 패널·"다시하기"/"타이틀로" 버튼 생성과 `CanvasGroup.interactable`이 처음엔 `false`로 시작하는 안전장치까지 확인. 테스트로 만든 오브젝트 전부 정리, 씬 `IsDirty: False` 유지.
+
+### 2026-10-14 (수) — 완성도 보완 2단계: 설정(볼륨) 메뉴
+
+"일시정지→설정→엔드 화면→음악" 순서 중 두 번째. 지금까지 게임 전체에 볼륨을 조절할 방법이 전혀 없었음.
+
+- **[AudioManager.cs](Assets/Scripts/AudioManager.cs)** — `masterVolume`/`bgmVolume`/`sfxVolume`을 `PlayerPrefs`(`BM_Vol_Master`/`BM_Vol_Bgm`/`BM_Vol_Sfx`)로 영구 저장하도록 확장. `Awake()`에서 `LoadSavedVolumes()` 호출, `SetMasterVolume`/`SetBgmVolume`/`SetSfxVolume` 공개 메서드 추가(마스터/배경음은 즉시 재생 중인 BGM 볼륨에도 반영).
+- **신규 [SettingsPanelFactory.cs](Assets/Scripts/SettingsPanelFactory.cs)** — 타이틀·일시정지 메뉴 공용 볼륨 설정 패널 빌더(`Build(parent, font, onClose)`). 딤 배경 + 패널에 마스터/배경음/효과음 3개 슬라이더(라벨에 %값 표시, 드래그 즉시 `AudioManager`에 반영) + 닫기 버튼.
+- **[GameHudRoot.cs](Assets/Scripts/GameHudRoot.cs)** — 일시정지 메뉴에 "설정" 버튼 추가(재개/설정/재시작/타이틀로 순). 누르면 같은 캔버스 위에 `SettingsPanelFactory.Build()` 호출.
+- **[TitleSceneLoader.cs](Assets/Scripts/TitleSceneLoader.cs)** — 타이틀 화면 우상단에 "설정" 버튼 추가. 기존 클릭 힌트 캔버스에 `GraphicRaycaster`를 달아 재사용. 설정 버튼을 눌러도 "아무 데나 클릭하면 게임 시작"이 같이 발동하지 않도록 `Update()`에 `EventSystem.current.IsPointerOverGameObject()` 가드 추가.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0. `script-execute`로 (Edit Mode라 `Awake()`의 `DontDestroyOnLoad` 호출만 건너뛰고) `AudioManager` 인스턴스를 직접 만들어 패널을 실제로 빌드 → 슬라이더 3개 생성 확인 → 슬라이더 값을 바꿔 `AudioManager.masterVolume`에 실제로 반영되는 것 → `PlayerPrefs`에 저장되는 것 → 닫기 버튼으로 패널이 닫히고 콜백이 불리는 것까지 전부 리플렉션으로 직접 확인. `tests-run`(EditMode) 기존 실패 1건(`PlayerAttackVfxTests`, 이번 변경과 무관)만 유지 — 회귀 없음. 테스트로 만든 임시 오브젝트 전부 정리, 씬 변경사항 없음(IsDirty: False).
+
+### 2026-10-14 (수) — 완성도 보완 1단계: 일시정지 메뉴
+
+출시 완성도 점검 목록("일시정지→설정→엔드 화면→음악" 순서로 진행 합의) 중 첫 항목. 지금까지 P 누르면 그냥 화면이 어두워지고 멈추기만 할 뿐 버튼이 하나도 없었음(재개하려면 P를 다시 누르는 수밖에 없었음).
+
+- **[PauseManager.cs](Assets/Scripts/PauseManager.cs)** — `pauseMenuUI` 필드 추가, `Resume()`/`RestartStage()`(현재 런 처음부터 재시작, GameScene 리로드)/`QuitToTitle()`(런 포기, 죽음과 동일하게 다음 런은 레벨·인벤토리 초기화 — 추후 "진행 유지하고 타이틀로" 요청 오면 분리 가능) 3개 메서드 추가.
+- **[GameHudRoot.cs](Assets/Scripts/GameHudRoot.cs)** `TryEnsurePauseGrayOverlay()` 확장 — 기존 회색 딤 오버레이에 이어 "일시정지" 타이틀 + 재개/재시작/타이틀로 버튼 3개를 화면 중앙에 런타임 생성, HUD보다 나중에 만들어져 항상 맨 위에 그려짐. 버튼은 표준 `UnityEngine.UI.Button`이라 클릭 반응 있음.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0. `tests-run`은 이전 요청이 아직도 멈춰있어서(Unity MCP 쪽 문제로 보임, 재시작 전까진 못 쓸 듯) 이번에도 스킵 — 대신 `script-execute`로 임시 `GameHudRoot` 인스턴스를 만들어 `TryEnsurePauseGrayOverlay()` 호출 → 버튼 3개 전부 생성 확인 → `PauseManager.TogglePause()`/`Resume()` 직접 호출해 timeScale·오버레이·메뉴 활성 상태가 전부 기대대로 토글되는 것까지 실제로 확인.
+
+**후속(같은 날)**: "P 말고 ESC로" 요청 — `PauseManager`/`GameHudRoot` 힌트 텍스트 전부 ESC로 교체하면서 기존에 이미 ESC를 쓰고 있던 `RunInventoryManager`(인벤토리 보기 닫기)와 충돌 가능성 발견: 인벤 열어둔 채 ESC 누르면 인벤 닫힘과 일시정지가 같은 프레임에 같이 터질 뻔했음. `RunInventoryManager.IsViewOpen` 공개 프로퍼티 추가, `PauseManager.Update()`가 인벤이 열려있으면 그 프레임엔 일시정지를 건너뛰도록(인벤 닫기가 먼저) 가드 추가. `StageSelectController.cs`도 ESC를 쓰지만 다른 씬이라 무관 확인. `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지(이전 멈춰있던 테스트 러너도 이번엔 정상 복귀).
+
+### 2026-10-14 (수) — 보스 테스트 중 피드백 3건: W 셰이크, 스탯 패널 잘림, 테스트씬 자동 스폰
+
+사용자가 실제로 보스 테스트하다가 스크린샷과 함께 3건 동시 보고:
+
+1. **"W 쓸 때 여전히 화면이 흔들려"** — 방금 `TakeDamage`(피격) 셰이크만 뺐는데, W(관통) 스킬이 한 번에 여러 적을 뚫고 지나가며 `NotifyCombatHit`을 적마다 따로 호출해 셰이크가 겹쳐 쌓이고 있었음(같은 증상의 다른 원인). [PlayerController.cs](Assets/Scripts/PlayerController.cs) `NotifyCombatHit(bool)` 단축 오버로드의 기본값을 `shake:true`→`shake:false`로 변경 — 9/30에 이미 평타 셰이크는 같은 이유로 꺼져있었는데 이번에 스킬 전체로 확장. 히트스탑(타격감)은 그대로 유지, 화면 흔들림만 전체적으로 제거.
+2. **스킬 테스트 스탯 패널에서 "받는피해 감소" 줄 -/+ 버튼이 안 보임** — [SkillTestDebugTools.cs](Assets/Scripts/SkillTestDebugTools.cs) 패널이 고정 높이(640)였는데 스탯이 늘어나면서(스태미나 소모감소 추가 등) 마지막 줄이 영역 밖으로 밀려 잘리고 있었음. `GUILayout.BeginScrollView`로 교체해 앞으로 스탯이 더 늘어도 다시 안 잘리게 함. 겸사겸사 그동안 패널에 빠져있던 "스태미나 소모 감소" 치트 줄도 추가.
+3. **"테스트 씬에서는 자동 스폰 없이 소환 버튼으로만"** — [MonsterSpawner.cs](Assets/Scripts/MonsterSpawner.cs) `Update()`가 `SkillTestSession.FreezeWaveProgression` 여부를 전혀 안 봐서, 스킬 테스트 샌드박스에서도 일반 게임처럼 웨이브가 자동으로 계속 스폰되고 있었음. `Update()` 맨 앞에 가드 추가해 샌드박스에서는 자동 스폰 완전히 정지 — F6 패널 버튼으로만 한 마리씩 나오게 됨.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0. `tests-run`은 사용자가 마침 Play 모드로 실제 테스트 중이라 두 번 다 타임아웃(에디터가 Play 중이면 EditMode 테스트가 못 돎 — 예상된 동작, 이번 변경과 무관). 코드 변경 자체는 전부 기존에 검증된 패턴(평타 셰이크 끄기와 동일 방식, 스크롤뷰는 표준 GUILayout API, FreezeWaveProgression 가드는 다른 스크립트에서도 이미 쓰는 패턴)이라 컴파일 통과로 충분하다고 판단.
+
+### 2026-10-14 (수) — 피격 카메라 셰이크 제거 (여러 적에게 연속으로 맞을 때 화면 흔들림)
+
+보스 테스트 직전, "틱마다 화면 진동하는 게 여러 틱 들어가니까 어지럽다"는 피드백. [PlayerController.cs](Assets/Scripts/PlayerController.cs) `TakeDamage()`에서 피격 시마다 걸던 카메라 셰이크(`playerHurtShakeIntensity`/`playerHurtShakeDuration`, 8/14에 타격감 목적으로 추가됐던 것) 호출 제거 — 새 보스의 잡몹 소환처럼 여러 적에게 짧은 간격으로 연속으로 맞는 상황에서 화면이 계속 흔들려 어지러움. 히트 플래시(흰색 점멸)는 그대로 남겨둬서 피격 자체의 시각 피드백은 유지.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0. **참고**: `tests-run`이 이전 호출이 안 끝난 채 멈춰있어서(Unity MCP 쪽 문제로 보임, 이번 변경과 무관) EditMode 테스트는 이번엔 못 돌렸음 — 변경 자체가 한 줄 제거라 위험 낮다고 판단해 컴파일 확인만으로 진행. 다음 세션에서 Unity 에디터 Test Runner 창 한번 확인해보면 좋음.
+
+### 2026-10-14 (수) — 보스 차별화 1단계: 스테이지 1 전용 분노·소환 보스
+
+출시 완성도 점검에서 나온 항목 중 "보스 차별화"부터 착수. 확인해보니 스테이지 0("무너진 성벽")·1("어둠의 삼림")이 완전히 같은 `BossAI`를 재사용 중이었음(평타 랜덤 2종만 있는 단순 근접 보스, 이름만 "해골 군주"/"스켈레톤 보스"로 다름). 새 아트 없이 코드만으로 체감 차이를 만드는 방향으로 진행.
+
+**신규 [EnragedSkeletonBossAI.cs](Assets/Scripts/EnragedSkeletonBossAI.cs)** — 스테이지 1 전용. 기존 Boss와 같은 스프라이트·애니메이터(Walk/Attack1/Attack2/TakeHit)를 그대로 쓰되:
+- **분노 페이즈**: 체력 50% 이하에서 발동 — 이동속도 ×1.4, 공격 쿨타임 ×0.7, 스프라이트에 붉은 펄스 틴트(콤보 낙인·스탯 오오라와 동일 기법 재사용, 새 애니메이션 불필요).
+- **잡몹 소환**: 약 13초 간격으로 보라색 플래시 + 코드로 생성한 소환 링(원형 그라디언트, 커지며 페이드아웃) 이펙트 후 스켈레톤/고블린 1~2마리를 좌우에 소환 — `CampaignSpawnTemplates` 그대로 재사용.
+- `OnEnable()`에서 매번 체력·타이머를 리셋해 보스 웨이브 재진입 시에도 깨끗하게 시작.
+
+**연결**: [StageManager.cs](Assets/Scripts/StageManager.cs) `CacheSceneBoss()`가 씬의 "Boss" 오브젝트에서 `BossAI`와 `EnragedSkeletonBossAI` 둘 다 캐싱, `ActivateSceneBoss()`가 `RunSessionState.SelectedCampaignStageIndex`로 분기해 스테이지 1만 새 컴포넌트를 활성화(나머지는 기존 `BossAI`) — 같은 GameObject·스프라이트를 공유하는 "두뇌"만 교체하는 구조라 씬에 오브젝트를 새로 안 만들어도 됨.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지. `script-execute`로 (1) 스테이지 0/1 전환 시 `BossAI`/`EnragedSkeletonBossAI` 활성화가 정확히 반대로 토글되는 것, (2) 체력을 50% 이하로 깎으면 `CheckEnrage()`가 실제로 분노 상태로 전환되는 것, (3) `TickSummon()`이 예외 없이 소환 코루틴을 시작하는 것까지 리플렉션으로 직접 확인. 테스트로 만든 컴포넌트 상태·오브젝트 전부 정리 후 저장.
+
+**참고(사용자에게 안내)**: 지금은 기존 스프라이트·애니메이션만으로 메커니즘을 차별화한 상태 — 분노 발동 임팩트(이펙트/사운드)나 소환 비주얼을 더 다듬고 싶으면 이펙트 에셋을 받아와서 교체 가능. 현재는 전부 코드로 생성한 플레이스홀더(원형 그라디언트 틴트·링)라 에셋 없이도 완전히 동작함.
+
+**후속(같은 날)**: "스킬테스트씬에서의 보스도 똑같이 바뀌었나?" 질문에 확인해보니 — 아니었음. `SkillTestSession`이 `RunSessionState.SelectedCampaignStageIndex`를 따로 안 정해서 샌드박스에선 늘 0(스테이지 0, 평범한 보스)으로 남아있어 F9 보스 점프도, 기존 F6 "보스 소환" 버튼(데스 브링어 전용)도 분노 스켈레톤 보스를 테스트할 경로가 없었음. [SkillTestDebugTools.cs](Assets/Scripts/SkillTestDebugTools.cs) F6 패널에 "스켈레톤 보스 (분노·소환)" 버튼 추가 — `StageManager.ActivateSceneBoss()`의 캠페인 인덱스 판단을 건너뛰고 씬의 "Boss" 오브젝트에서 바로 `EnragedSkeletonBossAI`를 활성화. "필드 몬스터 전부 제거" 버튼도 이 보스를 비활성화(Destroy 아님 — 재사용 가능한 씬 싱글턴이라 보존)하도록 확장. `script-execute`로 버튼 호출→활성화→제거 전체 사이클 리플렉션 검증 완료.
+
+### 2026-10-14 (수) — 레거시 프로토타입 Canvas 완전 삭제 (흰 영문 UI 잔재)
+
+사용자가 실제 플레이 스크린샷을 보내며 "Attack = z / Jump = c / Stage / kill / Clear! / Next Stage = SpaceBar" 같은 흰색 영문 UI가 아직도 보인다고 지적. 10/7에 `HudCanvasRuntimeBootstrap`의 one-shot 버그를 고쳐서 런타임에 이 레거시 Canvas를 지우도록 했는데도 재현됨.
+
+**조사**: 씬의 "Canvas"(최초 프로토타입 UI 전체)를 직접 열어보니, 진짜 몇 가지가 섞여 있었음 —
+- `Canvas/Text (TMP)` 2개가 완전히 죽은 하드코딩 텍스트(스크립트 연결 전혀 없음): "Attack = z\nJump = c  Heal = v\nMove = ←,→"와 "Pause = P" — 스크린샷에 보인 그 글자 그대로, 영원히 고정.
+- `StageText`/`KillText`/`hpSlider`/`PotionUI`/`GrayOverlay`는 전부 이미 `GameHudRoot.WireReferences()`가 새 오브젝트로 덮어쓰거나(stageText/killText) null로 치워버려서(hpSlider 등) 사실상 죽은 참조.
+- 그런데 **`Canvas/Clear!!`(`StageManager.finalClearText`)와 `Canvas/Gameover`(`PlayerController.gameOverManager`)는 진짜 아직 쓰이고 있었음** — 최종 클리어 화면과 게임오버 화면이 이 레거시 오브젝트에 의존 중이라, Canvas를 통째로 지우면 그 두 화면이 사라지는 회귀가 생길 뻔함.
+
+**조치**:
+- `PlayerController.Die()`를 다시 보니 `gameOverManager == null`이면 이미 자체 런타임 폴백(`GameOverScreen.Show()` — DontDestroyOnLoad, 입력 디바운스, 타이틀 복귀 시 자동 정리까지 전부 기존에 구현돼 있던 완성품)을 타는 구조라 **게임오버는 손댈 필요 없음**.
+- 최종 클리어 화면만 [GameHudRoot.cs](Assets/Scripts/GameHudRoot.cs)에 `BuildEndScreens()`로 런타임 생성 이관(전체화면 어두운 패널 + 중앙 텍스트), `WireReferences()`에서 `StageManager.finalClearText`에 연결.
+- 씬의 "Canvas"(StageText·KillText·hpSlider·ClearPanal·PotionUI·GrayOverlay·Gameover·Clear!!·죽은 Text(TMP) 2개 전부 포함) 전체 삭제, 저장.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지. `script-execute`로 임시 `GameHudRoot` 인스턴스 생성 후 `BuildHud()`+`WireReferences()` 직접 호출해 `FinalClearScreen` 생성과 `StageManager.finalClearText` 와이어링 확인, 씬 삭제 후 `PlayerController.gameOverManager`/`StageManager.stageText`·`killText`·`clearPanel`·`finalClearText` 전부 null로 깨끗이 떨어지는 것(런타임에 전부 재와이어링됨)까지 확인.
+
+### 2026-10-14 (수) — 7주차: 재사용 가능한 스탯 임계치 이펙트 시스템
+
+6주차 마무리 때 정한 7주차 목표: "이동속도(잔상)·평타데미지(붉은 빛)처럼 다른 스탯도 일정 수치를 넘으면 시각적으로 티가 나게" — 단, 스탯마다 컴포넌트를 따로 만들면 `sprite.color`를 여러 컴포넌트가 동시에 쓰려다 서로 덮어쓰는 문제가 생겨서, 먼저 재사용 구조부터 설계하고 적용.
+
+**구조**: 신규 [PlayerStatThresholdEffects.cs](Assets/Scripts/PlayerStatThresholdEffects.cs) — "마일스톤 목록"(`StatKind`·임계값·색·블렌드 비율)을 들고, 매 프레임 활성화된 마일스톤들의 색을 **한 곳에서** 순차 블렌드해서 `sprite.color`에 한 번만 적용. 기존 `PlayerDamagePowerGlow.cs`(평타 데미지 전용, 컴포넌트 하나가 혼자 `sprite.color`를 쓰던 구조)는 이 시스템으로 흡수·삭제 — 로직 중복 제거.
+
+**이번 주 대상 스탯 3종 + 기존 평타데미지 이관**:
+- 평타 데미지 ≥40 → 붉은 빛 (기존 이관)
+- 피해흡수 ≥9 → 은청색
+- 받는피해감소 ≥25% → 같은 은청색(방어 계열 톤 공유, 피해흡수와 동시에 활성화되면 자연스럽게 겹침)
+- 초당 체력회복 ≥4 → 연두색
+
+씬의 "Payer"에서 레거시 `PlayerDamagePowerGlow`(스크립트 삭제로 Missing Script가 된 것)를 `GameObjectUtility.RemoveMonoBehavioursWithMissingScript`로 정리하고 새 컴포넌트로 교체.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0, `tests-run`(EditMode) 기존 실패 1건만 유지. `script-execute`로 리플렉션 `Update()` 직접 호출해 (1) 평타데미지 단독 임계치 돌파→복귀 시 정확히 베이스 색으로 돌아오는 것, (2) 피해흡수+초당회복 동시 돌파 시 두 색이 충돌 없이 한 번에 블렌드되는 것(`RGBA(0.741, 0.939, 0.850)` — 은청+연두 혼합 확인)까지 직접 확인.
+
+**같은 날 후속**: "캐릭터 색깔이 변한다기보단 캐릭터 주위에 오오라로 표시되면 좋겠다"는 피드백 — 캐릭터 본체 `sprite.color`를 직접 바꾸던 걸, 뒤에 별도로 깔리는 소프트 글로우 스프라이트("StatAura" 자식 오브젝트, 중심이 밝고 가장자리로 갈수록 투명해지는 원형 텍스처를 코드로 1회 생성해 캐싱)로 교체. 같은 마일스톤 블렌딩 로직을 재사용하되, 알파값은 블렌드 비율과 분리(안 그러면 여러 스탯이 옅게 섞일 때 오오라 자체가 흐릿해짐)해서 펄스에 맞춰 또렷하게 숨쉬도록 조정(`auraMaxAlpha` 기본 0.65). 캐릭터는 항상 원래 색 그대로 유지. `GameObjectUtility.RemoveMonoBehavioursWithMissingScript`로 씬의 레거시 컴포넌트 잔재 정리 후 교체 — `script-execute`로 오오라 생성·펄스·복귀 전부 재검증.
 
 ### 2026-10-07 (화) — ★WebGL 한글 깨짐 위험 실제로 고침 (itch.io 빌드 전)
 

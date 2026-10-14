@@ -97,9 +97,15 @@ public class SkillTestDebugTools : MonoBehaviour
 
     // ───────── 스탯 패널 ─────────
 
+    Vector2 statScrollPos;
+    const float StatPanelH = 620f;
+
+    /// <summary>2026-10-14 버그수정: 스탯이 늘어나면서(스태미나 소모감소 추가 등) 고정 높이 밖으로
+    /// 마지막 줄(-/+ 버튼)이 잘려서 안 보이던 문제 — 스크롤뷰로 바꿔서 앞으로 스탯이 더 늘어도
+    /// 다시 안 잘리게 함.</summary>
     void DrawStatPanel(float x, float y)
     {
-        GUILayout.BeginArea(new Rect(x, y, StatPanelW, 640f), panelStyle);
+        GUILayout.BeginArea(new Rect(x, y, StatPanelW, StatPanelH), panelStyle);
         GUILayout.Space(6f);
         GUILayout.Label("스탯 치트 (F5로 닫기)", titleStyle);
 
@@ -109,6 +115,8 @@ public class SkillTestDebugTools : MonoBehaviour
             GUILayout.EndArea();
             return;
         }
+
+        statScrollPos = GUILayout.BeginScrollView(statScrollPos, GUILayout.Width(StatPanelW - 4f), GUILayout.Height(StatPanelH - 44f));
 
         GUILayout.Label($"체력 {player.CurrentHealth}/{player.maxHealth}", labelStyle);
         StatRow("최대 체력 20", () => player.IncreaseMaxHealth(20), () => player.IncreaseMaxHealth(-20));
@@ -143,6 +151,11 @@ public class SkillTestDebugTools : MonoBehaviour
         GUILayout.Label($"받는피해 감소 {player.IncomingDamageReductionBonusPercent:0.#}%", labelStyle);
         StatRow("피해감소 5%p", () => player.AddIncomingDamageReductionPercent(5f), () => player.AddIncomingDamageReductionPercent(-5f));
 
+        GUILayout.Space(6f);
+        GUILayout.Label($"스태미나 소모 감소 {player.StaminaCostReductionBonusPercent:0.#}%", labelStyle);
+        StatRow("소모감소 10%p", () => player.AddStaminaCostReductionPercent(10f), () => player.AddStaminaCostReductionPercent(-10f));
+
+        GUILayout.EndScrollView();
         GUILayout.EndArea();
     }
 
@@ -173,6 +186,7 @@ public class SkillTestDebugTools : MonoBehaviour
 
         GUILayout.Space(8f);
         if (SpawnButton("보스 (데스 브링어)")) SpawnBoss();
+        if (SpawnButton("스켈레톤 보스 (분노·소환)")) SpawnEnragedSkeletonBoss();
 
         GUILayout.Space(10f);
         if (GUILayout.Button("필드 몬스터 전부 제거", buttonStyle))
@@ -221,6 +235,41 @@ public class SkillTestDebugTools : MonoBehaviour
         MonsterSpawner.AlignBossFeetToGround(instance, groundY);
     }
 
+    /// <summary>스테이지 1 전용 보스(분노 페이즈·잡몹 소환)를 씬의 단일 "Boss" 오브젝트에서 직접 활성화.
+    /// 실제 게임에서는 StageManager.ActivateSceneBoss()가 캠페인 인덱스로 판단하지만, 스킬 테스트
+    /// 샌드박스는 그 인덱스를 설정하지 않아(항상 0) 거기선 분노 보스로 못 갔음 — 이 버튼은 그 판단을
+    /// 건너뛰고 바로 분노 컴포넌트를 켠다.</summary>
+    void SpawnEnragedSkeletonBoss()
+    {
+        EnragedSkeletonBossAI enragedAi = null;
+        foreach (EnragedSkeletonBossAI candidate in Resources.FindObjectsOfTypeAll<EnragedSkeletonBossAI>())
+        {
+            if (candidate != null && candidate.gameObject.scene.IsValid())
+            {
+                enragedAi = candidate;
+                break;
+            }
+        }
+
+        if (enragedAi == null)
+        {
+            Debug.LogWarning("[SkillTestDebugTools] 씬에서 EnragedSkeletonBossAI를 찾을 수 없습니다.");
+            return;
+        }
+
+        GameObject bossGo = enragedAi.gameObject;
+        BossAI baseAi = bossGo.GetComponent<BossAI>();
+
+        Vector3 basePos = player != null ? player.transform.position : Vector3.zero;
+        float groundY = MonsterSpawner.ResolvePlayfieldGroundY(basePos.y);
+        bossGo.transform.position = new Vector3(basePos.x + 4f, groundY, 0f);
+
+        bossGo.SetActive(true);
+        if (baseAi != null) baseAi.enabled = false;
+        enragedAi.enabled = true;
+        MonsterSpawner.AlignBossFeetToGround(bossGo, groundY);
+    }
+
     void ClearFieldMonsters()
     {
         const float TemplateMinY = 18f; // 오프스크린 템플릿은 건드리지 않음(StageManager와 동일 기준).
@@ -230,6 +279,10 @@ public class SkillTestDebugTools : MonoBehaviour
         DestroyAllOnField(FindObjectsByType<EnemyRangedAI>());
         DestroyAllOnField(FindObjectsByType<EnemyFlyingEyeAI>());
         DestroyAllOnField(FindObjectsByType<BringerOfDeathBossAI>());
+
+        // 씬 단일 보스(Boss 오브젝트)는 Destroy 대신 비활성화만 — 다음에 또 소환해야 하므로 보존.
+        foreach (BossAI b in FindObjectsByType<BossAI>())
+            if (b != null) b.gameObject.SetActive(false);
 
         void DestroyAllOnField<T>(T[] items) where T : Component
         {

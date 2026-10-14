@@ -67,6 +67,11 @@ public class MonsterSpawner : MonoBehaviour
 
     void Update()
     {
+        // 2026-10-14 버그수정: 스킬 테스트 샌드박스에서는 웨이브 자동 스폰을 완전히 꺼서
+        // F6 디버그 패널 버튼으로만 몬스터가 하나씩 나오게 함(테스트 중 필드가 저절로 채워지는 것 방지).
+        if (SkillTestSession.FreezeWaveProgression)
+            return;
+
         float currentTime = Time.time;
 
         foreach (var spawnInfo in spawnList)

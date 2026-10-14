@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -5,16 +6,18 @@ using UnityEngine.UI;
 /// <summary>
 /// 씬에 GameOverManager/패널이 없어도 동작하는 런타임 게임오버 오버레이.
 /// PlayerController.Die()에서 참조가 비어 있을 때 폴백으로 호출한다.
-/// 클릭 또는 아무 키 입력 시 타이틀 씬으로 복귀한다.
 /// </summary>
 public class GameOverScreen : MonoBehaviour
 {
     const string TitleSceneName = "TitleScene";
+    const string GameSceneName = "GameScene";
 
     static GameOverScreen instance;
+    static Sprite s_whiteSprite;
 
     float armedAtUnscaled;
     float cachedTimeScale = 1f;
+    CanvasGroup buttonGroup;
 
     public static void Show()
     {
@@ -46,47 +49,59 @@ public class GameOverScreen : MonoBehaviour
 
         var bg = NewChild(canvasGo.transform, "Dim");
         var bgImg = bg.gameObject.AddComponent<Image>();
+        bgImg.sprite = WhiteSprite();
         bgImg.color = new Color(0f, 0f, 0f, 0.82f);
         Stretch(bg);
 
-        Font font = HudFontResolver.GetLegacyFont();
+        TMP_FontAsset font = HudFontResolver.GetFont();
 
-        var title = NewChild(canvasGo.transform, "Title");
-        var titleText = title.gameObject.AddComponent<Text>();
-        titleText.font = font;
-        titleText.text = "GAME OVER";
-        titleText.fontSize = 96;
-        titleText.fontStyle = FontStyle.Bold;
-        titleText.alignment = TextAnchor.MiddleCenter;
-        titleText.color = new Color(0.92f, 0.16f, 0.16f, 1f);
-        Stretch(title);
-        title.anchoredPosition = new Vector2(0f, 60f);
+        var panel = NewChild(canvasGo.transform, "Panel");
+        var panelImg = panel.gameObject.AddComponent<Image>();
+        panelImg.sprite = WhiteSprite();
+        panelImg.color = new Color(0.1f, 0.05f, 0.07f, 0.97f);
+        panel.anchorMin = new Vector2(0.5f, 0.5f);
+        panel.anchorMax = new Vector2(0.5f, 0.5f);
+        panel.pivot = new Vector2(0.5f, 0.5f);
+        panel.sizeDelta = new Vector2(640f, 440f);
 
-        var hint = NewChild(canvasGo.transform, "Hint");
-        var hintText = hint.gameObject.AddComponent<Text>();
-        hintText.font = font;
-        hintText.text = "클릭 또는 아무 키를 누르면 타이틀로 돌아갑니다";
-        hintText.fontSize = 36;
-        hintText.alignment = TextAnchor.MiddleCenter;
-        hintText.color = new Color(0.85f, 0.85f, 0.85f, 1f);
-        Stretch(hint);
-        hint.anchoredPosition = new Vector2(0f, -90f);
-    }
+        TmpLabel(panel, font, "GAME OVER", 60, FontStyles.Bold, TextAlignmentOptions.Center,
+            new Color(0.95f, 0.22f, 0.22f), new Vector2(0f, 130f), new Vector2(560f, 80f));
 
-    void Update()
-    {
-        // 죽는 프레임의 입력이 그대로 넘어와 즉시 넘어가는 것을 막는 짧은 유예.
-        if (Time.unscaledTime - armedAtUnscaled < 0.4f)
-            return;
+        StageManager sm = Object.FindAnyObjectByType<StageManager>();
+        string campaign = sm != null ? sm.CampaignDisplayName : "";
+        int kills = sm != null ? sm.CurrentKillCount : 0;
+        int level = RunLevelState.Level;
+        string label = string.IsNullOrEmpty(campaign) ? "" : campaign + "\n";
+        string statsStr = $"{label}처치 {kills}  ·  레벨 {level}";
 
-        if (Input.anyKeyDown || Input.GetMouseButtonDown(0))
+        TmpLabel(panel, font, statsStr, 26, FontStyles.Normal, TextAlignmentOptions.Center,
+            new Color(0.85f, 0.85f, 0.85f), new Vector2(0f, 20f), new Vector2(560f, 100f));
+
+        buttonGroup = panel.gameObject.AddComponent<CanvasGroup>();
+        buttonGroup.interactable = false;
+
+        MakeButton(panel, font, "다시하기", new Vector2(-150f, -150f), () =>
+        {
+            Time.timeScale = cachedTimeScale <= 0f ? 1f : cachedTimeScale;
+            instance = null;
+            SceneManager.LoadScene(GameSceneName);
+            Destroy(gameObject);
+        });
+
+        MakeButton(panel, font, "타이틀로", new Vector2(150f, -150f), () =>
         {
             Time.timeScale = cachedTimeScale <= 0f ? 1f : cachedTimeScale;
             instance = null;
             SceneManager.LoadScene(TitleSceneName);
-            // DontDestroyOnLoad 오버레이라 씬 로드만으로는 안 사라짐 — 직접 제거.
             Destroy(gameObject);
-        }
+        });
+    }
+
+    void Update()
+    {
+        // 죽는 프레임의 입력이 그대로 넘어와 바로 버튼이 눌리는 것을 막는 짧은 유예.
+        if (buttonGroup != null && !buttonGroup.interactable && Time.unscaledTime - armedAtUnscaled >= 0.4f)
+            buttonGroup.interactable = true;
     }
 
     static RectTransform NewChild(Transform parent, string name)
@@ -96,11 +111,71 @@ public class GameOverScreen : MonoBehaviour
         return (RectTransform)go.transform;
     }
 
+    static TMP_Text TmpLabel(Transform parent, TMP_FontAsset font, string text, float size, FontStyles style,
+        TextAlignmentOptions align, Color color, Vector2 anchoredPos, Vector2 sizeDelta)
+    {
+        var go = new GameObject("Label", typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var t = go.AddComponent<TextMeshProUGUI>();
+        t.font = font;
+        t.fontSize = size;
+        t.fontStyle = style;
+        t.alignment = align;
+        t.color = color;
+        t.text = text;
+        t.raycastTarget = false;
+        RectTransform rt = t.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = sizeDelta;
+        return t;
+    }
+
+    static void MakeButton(Transform parent, TMP_FontAsset font, string label, Vector2 anchoredPos,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        var go = new GameObject($"Btn_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = new Vector2(260f, 64f);
+
+        Image bg = go.GetComponent<Image>();
+        bg.sprite = WhiteSprite();
+        bg.color = new Color(0.22f, 0.1f, 0.12f, 0.95f);
+
+        Button btn = go.GetComponent<Button>();
+        ColorBlock colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1.15f, 1.15f, 1.2f, 1f);
+        colors.pressedColor = new Color(0.8f, 0.8f, 0.85f, 1f);
+        btn.colors = colors;
+        btn.onClick.AddListener(onClick);
+
+        TMP_Text text = TmpLabel(go.transform, font, label, 28, FontStyles.Bold, TextAlignmentOptions.Center,
+            Color.white, Vector2.zero, new Vector2(260f, 64f));
+        text.raycastTarget = false;
+    }
+
     static void Stretch(RectTransform rt)
     {
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
+    }
+
+    static Sprite WhiteSprite()
+    {
+        if (s_whiteSprite != null) return s_whiteSprite;
+        Texture2D tex = Texture2D.whiteTexture;
+        s_whiteSprite = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0,
+            SpriteMeshType.FullRect);
+        return s_whiteSprite;
     }
 }

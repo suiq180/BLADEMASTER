@@ -777,7 +777,9 @@ public class PlayerController : MonoBehaviour
     /// 평타(PerformAttack)뿐 아니라 Q/E/R/G/H 스킬·투사체(EnemyDamageBridge 경유)에서도 호출해
     /// 모든 공격 수단의 타격감이 동일한 규칙을 따르도록 함 (2026-08-14 폴리싱).
     /// </summary>
-    public void NotifyCombatHit(bool isBoss) => NotifyCombatHit(isBoss, shake: true);
+    // 2026-10-14: 평타에 이어 W(관통) 등 한 번에 여러 적을 맞히는 스킬에서 적중마다 셰이크가
+    // 겹쳐 쌓여 화면이 계속 흔들린다는 피드백 — 기본값을 셰이크 없음으로 변경(히트스탑은 유지).
+    public void NotifyCombatHit(bool isBoss) => NotifyCombatHit(isBoss, shake: false);
 
     /// <param name="shake">false면 히트스탑만 걸고 카메라 셰이크는 생략(평타 전용, 2026-09-30).</param>
     public void NotifyCombatHit(bool isBoss, bool shake)
@@ -839,10 +841,8 @@ public class PlayerController : MonoBehaviour
 
         BeginHitFlash();
 
-        // 2026-08-14 폴리싱: 피격 시에도 카메라 셰이크로 타격감을 준다.
-        // 공격 히트스탑과 달리 Time.timeScale은 건드리지 않아 조작 반응성을 해치지 않음.
-        if (CameraFollow.Instance != null)
-            CameraFollow.Instance.Shake(playerHurtShakeIntensity, playerHurtShakeDuration);
+        // 2026-10-14 버그수정: 적이 여러 번 연속으로 때릴 때마다(새 보스의 잡몹 소환 등) 화면이
+        // 계속 흔들려 어지럽다는 피드백으로 피격 카메라 셰이크 제거. 히트 플래시로는 타격감 유지.
 
         if (currentHealth <= 0)
             Die();

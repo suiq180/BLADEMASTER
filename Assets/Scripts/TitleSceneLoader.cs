@@ -1,4 +1,6 @@
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -12,10 +14,12 @@ public class TitleSceneLoader : MonoBehaviour
 
     Text hintText;
     float hintPulseStart;
+    Transform settingsCanvasTf;
 
     void Start()
     {
         BuildClickHint();
+        BuildSettingsButton();
     }
 
     /// <summary>타이틀 화면에 클릭 안내가 전혀 없어 처음 보는 플레이어가 뭘 해야 할지 모르는 문제 보완(2026-09-30).</summary>
@@ -29,6 +33,8 @@ public class TitleSceneLoader : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
+        settingsCanvasTf = canvasGo.transform;
 
         var textGo = new GameObject("ClickHintText", typeof(RectTransform));
         textGo.transform.SetParent(canvasGo.transform, false);
@@ -50,6 +56,41 @@ public class TitleSceneLoader : MonoBehaviour
         hintPulseStart = Time.unscaledTime;
     }
 
+    /// <summary>2026-10-14: 볼륨 조절할 방법이 게임 전체에 전혀 없던 것 보완 — 타이틀 우상단에 설정 버튼.</summary>
+    void BuildSettingsButton()
+    {
+        var go = new GameObject("SettingsBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(settingsCanvasTf, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(1f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-24f, -24f);
+        rt.sizeDelta = new Vector2(160f, 56f);
+
+        Image bg = go.GetComponent<Image>();
+        bg.color = new Color(0.1f, 0.14f, 0.2f, 0.9f);
+
+        Button btn = go.GetComponent<Button>();
+        btn.onClick.AddListener(() => SettingsPanelFactory.Build(settingsCanvasTf, HudFontResolver.GetFont(), null));
+
+        var textGo = new GameObject("Label", typeof(RectTransform));
+        textGo.transform.SetParent(go.transform, false);
+        var label = textGo.AddComponent<TextMeshProUGUI>();
+        label.font = HudFontResolver.GetFont();
+        label.text = "설정";
+        label.fontSize = 24;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = Color.white;
+        label.raycastTarget = false;
+        RectTransform textRt = textGo.GetComponent<RectTransform>();
+        textRt.anchorMin = Vector2.zero;
+        textRt.anchorMax = Vector2.one;
+        textRt.offsetMin = Vector2.zero;
+        textRt.offsetMax = Vector2.zero;
+    }
+
     void LateUpdate()
     {
         if (hintText == null) return;
@@ -61,6 +102,11 @@ public class TitleSceneLoader : MonoBehaviour
     void Update()
     {
         if (!Input.GetMouseButtonDown(0))
+            return;
+
+        // 2026-10-14: 설정 버튼·패널을 추가하면서, 그 위를 클릭해도 "아무 데나 클릭하면 시작"이
+        // 같이 발동해 설정 패널이 못 열리는 문제 방지.
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             return;
 
         RunSessionState.Clear();

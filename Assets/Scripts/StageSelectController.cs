@@ -164,7 +164,9 @@ public class StageSelectController : MonoBehaviour
 
         const float safePad = 28f;
         const float headerH = 96f;
-        const float footerH = 68f;
+        // 2026-10-14: 마우스로는 시작/타이틀 복귀 수단이 전혀 없어(키보드 Enter/Esc만 동작) 버튼 2개를
+        // 넣을 공간 확보 차 기존 68에서 확장.
+        const float footerH = 110f;
 
         var root = CreatePanel(canvasGo.transform, "Root", Vector2.zero, Vector2.one,
             new Vector2(safePad, safePad), new Vector2(-safePad, -safePad),
@@ -207,8 +209,40 @@ public class StageSelectController : MonoBehaviour
         detailText.overflowMode = TextOverflowModes.Overflow;
 
         footerText = CreateTmp(root, "Footer", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 18f), new Vector2(-24f, footerH),
-            28f, "1·2·3 또는 ↑↓ 선택   ·   Enter 시작   ·   Esc 타이틀",
+            24f, "1·2·3 또는 ↑↓ 선택   ·   Enter 시작   ·   Esc 타이틀",
             TextAlignmentOptions.Right);
+
+        CreateFooterButton(root, "타이틀로", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 60f),
+            new Vector2(24f, 18f), () => SceneManager.LoadScene(titleSceneName));
+        CreateFooterButton(root, "시작하기", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(220f, 60f),
+            new Vector2(206f, 18f), StartRun);
+    }
+
+    static void CreateFooterButton(Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax,
+        Vector2 size, Vector2 bottomLeftOffset, UnityEngine.Events.UnityAction onClick)
+    {
+        var go = new GameObject($"FooterBtn_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.pivot = new Vector2(0f, 0f);
+        rt.sizeDelta = size;
+        rt.anchoredPosition = bottomLeftOffset;
+
+        var img = go.GetComponent<Image>();
+        img.color = new Color(0.22f, 0.3f, 0.4f, 0.95f);
+
+        var btn = go.GetComponent<Button>();
+        ColorBlock colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(1.15f, 1.15f, 1.2f, 1f);
+        colors.pressedColor = new Color(0.8f, 0.8f, 0.85f, 1f);
+        btn.colors = colors;
+        btn.onClick.AddListener(onClick);
+
+        CreateTmp(go.transform, "Label", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            28f, label, TextAlignmentOptions.Center, FontStyles.Bold);
     }
 
     Image CreateStageRow(RectTransform listPanel, int index, float rowHeight, float rowGap, float listTop,

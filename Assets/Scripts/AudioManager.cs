@@ -25,6 +25,10 @@ public class AudioManager : MonoBehaviour
     [Range(0f, 1f)] public float bgmVolume = 0.75f;
     [Range(0f, 1f)] public float sfxVolume = 1f;
 
+    const string PrefMasterVolume = "BM_Vol_Master";
+    const string PrefBgmVolume = "BM_Vol_Bgm";
+    const string PrefSfxVolume = "BM_Vol_Sfx";
+
     [Header("BGM")]
     public AudioClip mainBgm;
     public bool playBgmOnStart = true;
@@ -99,7 +103,42 @@ public class AudioManager : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        LoadSavedVolumes();
         BuildSources();
+    }
+
+    /// <summary>2026-10-14: 설정 메뉴에서 조정한 볼륨을 PlayerPrefs로 저장해 다음 실행에도 유지.</summary>
+    void LoadSavedVolumes()
+    {
+        masterVolume = PlayerPrefs.GetFloat(PrefMasterVolume, masterVolume);
+        bgmVolume = PlayerPrefs.GetFloat(PrefBgmVolume, bgmVolume);
+        sfxVolume = PlayerPrefs.GetFloat(PrefSfxVolume, sfxVolume);
+    }
+
+    public void SetMasterVolume(float v)
+    {
+        masterVolume = Mathf.Clamp01(v);
+        PlayerPrefs.SetFloat(PrefMasterVolume, masterVolume);
+        ApplyLiveBgmVolume();
+    }
+
+    public void SetBgmVolume(float v)
+    {
+        bgmVolume = Mathf.Clamp01(v);
+        PlayerPrefs.SetFloat(PrefBgmVolume, bgmVolume);
+        ApplyLiveBgmVolume();
+    }
+
+    public void SetSfxVolume(float v)
+    {
+        sfxVolume = Mathf.Clamp01(v);
+        PlayerPrefs.SetFloat(PrefSfxVolume, sfxVolume);
+    }
+
+    void ApplyLiveBgmVolume()
+    {
+        if (bgmSource != null)
+            bgmSource.volume = masterVolume * bgmVolume;
     }
 
     void Start()

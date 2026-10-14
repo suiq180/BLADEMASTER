@@ -57,6 +57,8 @@ public class StageManager : MonoBehaviour
     public TMP_Text killText;
     public GameObject clearPanel;
     public TMP_Text finalClearText;
+    /// <summary>2026-10-14: 클리어 패널 전체(배경+제목+버튼) 루트. finalClearText는 이 안의 통계 줄만 담당.</summary>
+    public GameObject finalClearPanelRoot;
 
     [Header("플레이어 연결")]
     public GameObject player;
@@ -67,8 +69,12 @@ public class StageManager : MonoBehaviour
     bool isTransitioning;
     string campaignDisplayName = "";
     string campaignBossName = "";
+
+    public int CurrentKillCount => currentKillCount;
+    public string CampaignDisplayName => campaignDisplayName;
     GameObject sceneBossRoot;
     BossAI sceneBossAi;
+    EnragedSkeletonBossAI sceneEnragedBossAi;
     GameObject skeletonTemplate;
     List<List<MonsterSpawner.SpawnInfo>> fixedWaveSpawnLists;
     MonsterSpawner activeWaveSpawner;
@@ -98,8 +104,8 @@ public class StageManager : MonoBehaviour
     {
         if (clearPanel != null)
             clearPanel.SetActive(false);
-        if (finalClearText != null)
-            finalClearText.gameObject.SetActive(false);
+        if (finalClearPanelRoot != null)
+            finalClearPanelRoot.SetActive(false);
 
         ResolveCampaignLabels();
         StartCoroutine(CoBeginFirstWave());
@@ -165,12 +171,16 @@ public class StageManager : MonoBehaviour
 
                 sceneBossRoot = candidate.gameObject;
                 sceneBossAi = candidate;
+                sceneEnragedBossAi = sceneBossRoot.GetComponent<EnragedSkeletonBossAI>();
                 return;
             }
         }
 
         if (sceneBossRoot != null)
+        {
             sceneBossAi = sceneBossRoot.GetComponent<BossAI>();
+            sceneEnragedBossAi = sceneBossRoot.GetComponent<EnragedSkeletonBossAI>();
+        }
     }
 
     void DeactivateSceneBoss()
@@ -434,8 +444,15 @@ public class StageManager : MonoBehaviour
         if (!sceneBossRoot.activeSelf)
             sceneBossRoot.SetActive(true);
 
+        // 2026-10-14: 스테이지 1("어둠의 삼림")만 분노 페이즈·소환이 있는 EnragedSkeletonBossAI를 쓰고
+        // 나머지(스테이지 0 "무너진 성벽")는 기존 단순 BossAI 유지 — 같은 스프라이트를 공유하는 두
+        // "두뇌" 컴포넌트를 전환해서 새 아트 없이 보스를 차별화.
+        bool useEnraged = RunSessionState.SelectedCampaignStageIndex == 1;
+
         if (sceneBossAi != null)
-            sceneBossAi.enabled = true;
+            sceneBossAi.enabled = !useEnraged;
+        if (sceneEnragedBossAi != null)
+            sceneEnragedBossAi.enabled = useEnraged;
     }
 
     public void NotifyMonsterUntracked(GameObject monster)
@@ -512,9 +529,11 @@ public class StageManager : MonoBehaviour
                 clearPanel.SetActive(false);
             if (finalClearText != null)
             {
-                finalClearText.gameObject.SetActive(true);
-                finalClearText.text = "Clear!!\n\n아무 키나 누르면 타이틀로 돌아갑니다";
+                string label = string.IsNullOrEmpty(campaignDisplayName) ? "" : campaignDisplayName + "\n";
+                finalClearText.text = $"{label}처치 {currentKillCount}  ·  레벨 {RunLevelState.Level}";
             }
+            if (finalClearPanelRoot != null)
+                finalClearPanelRoot.SetActive(true);
 
             CampaignProgress.MarkCleared(RunSessionState.SelectedCampaignStageIndex);
             // 사용자 요청(2026-09-30): 클리어하고 계속하면 레벨·인벤토리 유지(죽고 재시작할 때만 초기화).
@@ -523,8 +542,6 @@ public class StageManager : MonoBehaviour
         else if (clearPanel != null)
         {
             clearPanel.SetActive(false);
-            if (finalClearText != null)
-                finalClearText.gameObject.SetActive(false);
         }
 
         // 웨이브 클리어 시 풀피 회복은 유지(웨이브 사이 숨돌리기). 레벨업 성장 전환 후
@@ -537,9 +554,7 @@ public class StageManager : MonoBehaviour
 
         if (isFinalStage)
         {
-            // 마지막 스테이지는 다음 웨이브가 없어 CoAutoAdvanceWave를 안 타므로,
-            // 여기서 직접 입력을 기다렸다가 타이틀로 복귀시킨다(안 그러면 Clear 화면에서 멈춤).
-            StartCoroutine(CoFinalClearReturnToTitle());
+            // 2026-10-14: 타이틀 복귀는 클리어 패널의 "타이틀로" 버튼이 직접 처리(GameHudRoot.BuildEndScreens).
             return;
         }
 
@@ -547,17 +562,6 @@ public class StageManager : MonoBehaviour
         // 웨이브 클리어는 곧바로 다음 웨이브로 자동 전환.
         if (autoAdvanceWave)
             StartCoroutine(CoAutoAdvanceWave());
-    }
-
-    IEnumerator CoFinalClearReturnToTitle()
-    {
-        // 승리 직전 입력(예: 마지막 타격 키)이 그대로 넘어와 바로 넘어가는 것을 막는 짧은 유예.
-        yield return new WaitForSecondsRealtime(0.6f);
-
-        while (!Input.anyKeyDown && !Input.GetMouseButtonDown(0))
-            yield return null;
-
-        SceneManager.LoadScene("TitleScene");
     }
 
     IEnumerator CoAutoAdvanceWave()

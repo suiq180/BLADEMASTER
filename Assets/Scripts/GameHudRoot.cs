@@ -2,6 +2,7 @@ using System.Collections;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -39,6 +40,9 @@ public class GameHudRoot : MonoBehaviour
 
     PlayerController wiredPlayer;
     StageManager wiredStage;
+
+    TMP_Text finalClearText;
+    GameObject finalClearPanelRoot;
 
     GameObject topBarRootGo;
     GameObject staminaRowGameObject;
@@ -175,6 +179,67 @@ public class GameHudRoot : MonoBehaviour
         BuildControlsPanel(font);
         BuildStatsSkillPanel(font);
         BuildInventoryBar(font);
+        BuildEndScreens(font);
+    }
+
+    /// <summary>최종 클리어 화면. 2026-10-14: 기존엔 어두운 배경 위에 "Clear!!" 텍스트 한 줄뿐이라
+    /// (게다가 부모 루트가 비활성 상태로 생성된 뒤 자식 텍스트만 활성화돼 실제로는 전혀 보이지
+    /// 않던 잠복 버그도 있었음) 완성도 보완 차원에서 제목·전적 요약·버튼이 있는 패널로 교체.
+    /// 게임오버 쪽은 이관 불필요 — PlayerController.Die()가 gameOverManager==null이면
+    /// 이미 자체 폴백(GameOverScreen.Show())을 타므로 씬 오브젝트 자체가 필요 없음.
+    /// 맨 마지막에 생성해 다른 HUD 요소보다 위에 그려지게 함(형제 순서 = 렌더 순서).</summary>
+    void BuildEndScreens(TMP_FontAsset font)
+    {
+        var clearGo = new GameObject("FinalClearScreen", typeof(RectTransform), typeof(Image));
+        clearGo.transform.SetParent(transform, false);
+        StretchFull(clearGo.GetComponent<RectTransform>());
+        Image clearBg = clearGo.GetComponent<Image>();
+        clearBg.sprite = WhiteSprite();
+        clearBg.color = new Color(0.02f, 0.03f, 0.06f, 0.88f);
+        clearBg.raycastTarget = true;
+
+        var panelGo = new GameObject("Panel", typeof(RectTransform), typeof(Image));
+        panelGo.transform.SetParent(clearGo.transform, false);
+        RectTransform panelRt = panelGo.GetComponent<RectTransform>();
+        panelRt.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRt.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRt.pivot = new Vector2(0.5f, 0.5f);
+        panelRt.sizeDelta = new Vector2(640f, 420f);
+        Image panelBg = panelGo.GetComponent<Image>();
+        panelBg.sprite = WhiteSprite();
+        panelBg.color = new Color(0.08f, 0.1f, 0.15f, 0.97f);
+
+        TextMeshProUGUI title = TmpBlock(panelGo.transform, "Title", font, 52, FontStyles.Bold,
+            TextAlignmentOptions.Center, new Color(0.65f, 0.95f, 1f), wrap: true);
+        title.text = "스테이지 클리어!";
+        RectTransform titleRt = title.rectTransform;
+        titleRt.anchorMin = new Vector2(0.06f, 0.5f);
+        titleRt.anchorMax = new Vector2(0.94f, 0.5f);
+        titleRt.pivot = new Vector2(0.5f, 0.5f);
+        titleRt.anchoredPosition = new Vector2(0f, 130f);
+        titleRt.sizeDelta = new Vector2(0f, 80f);
+
+        finalClearText = TmpBlock(panelGo.transform, "FinalClearText", font, 26, FontStyles.Normal,
+            TextAlignmentOptions.Center, new Color(0.85f, 0.88f, 0.92f), wrap: true);
+        RectTransform fcRt = finalClearText.rectTransform;
+        fcRt.anchorMin = new Vector2(0.06f, 0.5f);
+        fcRt.anchorMax = new Vector2(0.94f, 0.5f);
+        fcRt.pivot = new Vector2(0.5f, 0.5f);
+        fcRt.anchoredPosition = new Vector2(0f, 20f);
+        fcRt.sizeDelta = new Vector2(0f, 100f);
+
+        MakeMenuButton(panelGo.transform, font, "타이틀로", -140f, () => SceneManager.LoadScene("TitleScene"));
+
+        clearGo.SetActive(false);
+        finalClearPanelRoot = clearGo;
+    }
+
+    static void StretchFull(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
     }
 
     RunInventoryHud runInventoryHud;
@@ -237,8 +302,8 @@ public class GameHudRoot : MonoBehaviour
         hintRt.anchoredPosition = new Vector2(0f, -86f);
         hintRt.sizeDelta = new Vector2(0f, 40f);
         pauseHintText.text = SkillTestSession.FreezeWaveProgression
-            ? "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F5 스탯치트 · F6 몬스터소환 · F9 보스(테스트)"
-            : "P 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리";
+            ? "ESC 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F5 스탯치트 · F6 몬스터소환 · F9 보스(테스트)"
+            : "ESC 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리";
 
         // ── 레벨 / 경험치 (TopBar 하단, 항상 표시) ──
         levelText = TmpBlock(bgGo.transform, "LevelText", font, 26, FontStyles.Bold, TextAlignmentOptions.Right,
@@ -558,7 +623,7 @@ public class GameHudRoot : MonoBehaviour
         return
             "플레이어 조작키\n" +
             "이동 ←/→   점프 Space   평타 A\n" +
-            "대시 Shift   물약 X   일시정지 P\n" +
+            "대시 Shift   물약 X   일시정지 ESC\n" +
             "스킬 Q/W/E/R (레벨업으로 하나씩 해금 · F2에서 확인)   인벤토리 I";
     }
 
@@ -846,25 +911,94 @@ public class GameHudRoot : MonoBehaviour
         if (pm == null)
             return;
 
-        if (pm.grayOverlayUI != null)
-            return;
+        if (pm.grayOverlayUI == null)
+        {
+            var go = new GameObject("GrayOverlay_Runtime", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(transform, false);
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            go.transform.SetAsFirstSibling();
 
-        var go = new GameObject("GrayOverlay_Runtime", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        go.transform.SetParent(transform, false);
+            Image img = go.GetComponent<Image>();
+            img.sprite = WhiteSprite();
+            img.color = new Color(0.2f, 0.2f, 0.22f, 0.55f);
+            img.raycastTarget = true;
+            go.SetActive(false);
+
+            pm.grayOverlayUI = go;
+        }
+
+        if (pm.pauseMenuUI == null)
+            pm.pauseMenuUI = BuildPauseMenu(pm, HudFontResolver.GetFont());
+    }
+
+    /// <summary>2026-10-14: 일시정지 때 재개/재시작/타이틀로 버튼이 아예 없던 것(그냥 멈추고 어두워지기만
+    /// 함) — 화면 맨 위(다른 HUD보다 나중에 생성돼 가장 위에 그려짐)에 중앙 정렬 버튼 3개 추가.</summary>
+    GameObject BuildPauseMenu(PauseManager pm, TMP_FontAsset font)
+    {
+        var root = new GameObject("PauseMenu_Runtime", typeof(RectTransform));
+        root.transform.SetParent(transform, false);
+        RectTransform rootRt = root.GetComponent<RectTransform>();
+        rootRt.anchorMin = Vector2.zero;
+        rootRt.anchorMax = Vector2.one;
+        rootRt.offsetMin = Vector2.zero;
+        rootRt.offsetMax = Vector2.zero;
+
+        var title = TmpBlock(root.transform, "PauseTitle", font, 44, FontStyles.Bold,
+            TextAlignmentOptions.Center, new Color(0.9f, 0.95f, 1f), wrap: false);
+        title.text = "일시정지";
+        RectTransform titleRt = title.rectTransform;
+        titleRt.anchorMin = new Vector2(0.5f, 0.5f);
+        titleRt.anchorMax = new Vector2(0.5f, 0.5f);
+        titleRt.pivot = new Vector2(0.5f, 0.5f);
+        titleRt.anchoredPosition = new Vector2(0f, 140f);
+        titleRt.sizeDelta = new Vector2(500f, 60f);
+
+        Transform canvasTf = transform;
+        MakeMenuButton(root.transform, font, "재개", 60f, pm.Resume);
+        MakeMenuButton(root.transform, font, "설정", -10f, () => SettingsPanelFactory.Build(canvasTf, font, null));
+        MakeMenuButton(root.transform, font, "재시작", -80f, pm.RestartStage);
+        MakeMenuButton(root.transform, font, "타이틀로", -150f, pm.QuitToTitle);
+
+        root.SetActive(false);
+        return root;
+    }
+
+    static void MakeMenuButton(Transform parent, TMP_FontAsset font, string label, float yOffset, UnityEngine.Events.UnityAction onClick)
+    {
+        var go = new GameObject($"PauseBtn_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(parent, false);
         RectTransform rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-        go.transform.SetAsFirstSibling();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, yOffset);
+        rt.sizeDelta = new Vector2(280f, 64f);
 
-        Image img = go.GetComponent<Image>();
-        img.sprite = WhiteSprite();
-        img.color = new Color(0.2f, 0.2f, 0.22f, 0.55f);
-        img.raycastTarget = true;
-        go.SetActive(false);
+        Image bg = go.GetComponent<Image>();
+        bg.sprite = WhiteSprite();
+        bg.color = new Color(0.1f, 0.14f, 0.2f, 0.95f);
 
-        pm.grayOverlayUI = go;
+        Button btn = go.GetComponent<Button>();
+        ColorBlock colors = btn.colors;
+        colors.normalColor = new Color(1f, 1f, 1f, 1f);
+        colors.highlightedColor = new Color(1.15f, 1.15f, 1.2f, 1f);
+        colors.pressedColor = new Color(0.8f, 0.8f, 0.85f, 1f);
+        btn.colors = colors;
+        btn.onClick.AddListener(onClick);
+
+        var text = TmpBlock(go.transform, "Label", font, 28, FontStyles.Bold,
+            TextAlignmentOptions.Center, Color.white, wrap: false);
+        text.text = label;
+        text.raycastTarget = false;
+        RectTransform textRt = text.rectTransform;
+        textRt.anchorMin = Vector2.zero;
+        textRt.anchorMax = Vector2.one;
+        textRt.offsetMin = Vector2.zero;
+        textRt.offsetMax = Vector2.zero;
     }
 
     /// <summary>씬에 남은 루트 StageText/KillText(레거시 Canvas 잔여)를 끕니다.</summary>
@@ -899,6 +1033,11 @@ public class GameHudRoot : MonoBehaviour
             wiredStage.killText = killText;
             wiredStage.RefreshWaveHudTexts();
         }
+
+        if (wiredStage != null && finalClearText != null)
+            wiredStage.finalClearText = finalClearText;
+        if (wiredStage != null && finalClearPanelRoot != null)
+            wiredStage.finalClearPanelRoot = finalClearPanelRoot;
 
         HideLegacySceneWaveKillTexts();
 
