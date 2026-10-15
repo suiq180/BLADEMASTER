@@ -77,6 +77,9 @@ public class PlayerController : MonoBehaviour
     public Transform attackPoint;
     [InspectorName("적 레이어")]
     public LayerMask enemyLayer;
+    [Tooltip("2026-10-15: 평타 중에도 좌우 이동이 가능하도록(완전 고정 대신 감속 이동). 1=평소 속도, 0=기존처럼 완전 고정.")]
+    [InspectorName("평타 중 이동 속도 배율"), Range(0f, 1f)]
+    public float attackMoveSpeedMultiplier = 0.55f;
 
     [Header("평타 이펙트")]
     [Tooltip("공격 시 Attack Point 위치에 생성할 프리팹 (Particle System 등). 비우면 재생하지 않음.")]
@@ -184,6 +187,12 @@ public class PlayerController : MonoBehaviour
     bool bladeStormPresentationLock;
     private float nextDamageAllowedTime = -999f;
     private Coroutine attackRoutine;
+
+    /// <summary>2026-10-15: 평타 모션 중에 다시 누른 평타 입력을 버리지 않고 짧게 기억해뒀다가
+    /// 모션이 끝나는 즉시 이어서 발동시킨다(그냥 버리면 타이밍을 맞춰 다시 눌러야 해서 둔하게 느껴짐).</summary>
+    bool attackBuffered;
+    float attackBufferExpireTime;
+    const float AttackBufferWindow = 0.15f;
 
     SpriteRenderer[] hitFlashRenderers;
     Color[] hitFlashBaseColors;
@@ -470,7 +479,8 @@ public class PlayerController : MonoBehaviour
 
         if (isAttacking)
         {
-            rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
+            // 2026-10-15: 완전 고정 대신 감속 이동 허용(attackMoveSpeedMultiplier) — 전신 락 제거.
+            rb.linearVelocity = new Vector2(horizontalInput * moveSpeed * attackMoveSpeedMultiplier, rb.linearVelocity.y);
             return;
         }
 
@@ -504,10 +514,13 @@ public class PlayerController : MonoBehaviour
             if (Input.GetKeyDown(attackKey)) Debug.Log($"[Input] Attack key down. isAttacking={isAttacking} isDashing={isDashing}");
         }
 
-        if (isAttacking || bladeStormPresentationLock) return;
+        if (bladeStormPresentationLock) return;
 
         if (SkillDrivesRigidbodyMovement) return;
 
+        // 2026-10-15 조작감 개선: 평타 중이라도 좌우 이동 입력은 계속 읽는다(완전 고정 금지).
+        // 적에게 둘러싸인 상태에서 평타를 누를 때마다 그 자리에 얼어붙는 게 "조작감이 둔하다"는
+        // 피드백의 핵심 원인이었음 — 대시/점프/재공격만 평타가 끝날 때까지 막는다.
         horizontalInput = 0f;
         if (Input.GetKey(KeyCode.LeftArrow))
             horizontalInput = -1f;
@@ -516,6 +529,17 @@ public class PlayerController : MonoBehaviour
 
         if (horizontalInput != 0)
             sprite.flipX = horizontalInput < 0;
+
+        if (isAttacking)
+        {
+            // 평타 모션 중 재입력은 버리지 않고 버퍼링했다가 모션이 끝나자마자 바로 이어서 발동.
+            if (Input.GetKeyDown(attackKey))
+            {
+                attackBuffered = true;
+                attackBufferExpireTime = Time.time + AttackBufferWindow;
+            }
+            return;
+        }
 
         if (Input.GetKeyDown(dashKey))
         {
@@ -527,12 +551,11 @@ public class PlayerController : MonoBehaviour
             Jump();
         }
 
-
-        if (Input.GetKeyDown(attackKey))
+        if (Input.GetKeyDown(attackKey) || (attackBuffered && Time.time <= attackBufferExpireTime))
         {
+            attackBuffered = false;
             Attack();
         }
-
     }
 
     void RegenStamina()

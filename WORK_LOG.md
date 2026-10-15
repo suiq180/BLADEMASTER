@@ -15,6 +15,19 @@
 
 ## 일별 로그
 
+### 2026-10-15 (목) — 조작감 개선: 평타 중 전신 고정 제거 + 입력 버퍼링
+
+사용자 피드백 "조작감이 별로다"를 코드로 추적한 결과, [PlayerController.cs](Assets/Scripts/PlayerController.cs) `HandleInput()`이 `isAttacking`(평타 모션 중, 기본 0.38초)일 때 이동·대시·점프·재공격 입력을 통째로 안 읽고 있었고, `FixedUpdate()`도 이동 속도를 강제로 0으로 박아버리고 있었음 — 평타를 누를 때마다 적에게 둘러싸인 채로 완전히 멈춰버리는 게 "둔하다"는 체감의 핵심 원인으로 진단.
+
+- **평타 중 이동 허용** — `FixedUpdate()`가 `isAttacking` 중에도 `horizontalInput * moveSpeed * attackMoveSpeedMultiplier`(신규 필드, 기본 0.55)로 감속 이동을 적용하도록 변경. 완전 고정 대신 "느리게나마 피할 수 있게".
+- **입력 버퍼링** — 평타 모션 중 눌린 재공격 입력을 그냥 버리지 않고 0.15초(`AttackBufferWindow`) 동안 기억해뒀다가, 모션이 끝나는 즉시 이어서 발동(`attackBuffered`/`attackBufferExpireTime`). 대시·점프는 기존처럼 평타 중엔 계속 막음(애니메이션/히트박스 타이밍 보호).
+- E(슬래시 대시)의 `SkillDrivesRigidbodyMovement` 전신 락, R(검기난무)의 `bladeStormPresentationLock`은 스킬 자체가 궤적을 직접 제어하는 연출이라 의도적으로 그대로 둠 — 이번 변경은 평타(`isAttacking`)에만 적용.
+
+**검증**: `assets-refresh`+`console-get-logs` 에러 0. `script-execute`로 씬의 실제 Player 오브젝트에 리플렉션으로 `isAttacking`/`horizontalInput`을 직접 세팅하고 `FixedUpdate()`를 호출해 확인 — 평타 중 우측 이동 시 `velocity.x=2.75`(moveSpeed 5 × 배율 0.55, 기대값과 정확히 일치), 좌측도 대칭 확인, 평타 아닐 때는 기존처럼 전속력(-5) 그대로. 검증 도중 `PlayerController`의 캐시된 `rb` 참조가 이 세션 동안 누적된 낡은(파괴된) 참조를 가리키고 있던 것도 발견해서 `Awake()` 재호출로 재확인(이번 변경과는 무관한, 테스트 환경 쪽 잔여 문제). `tests-run`(EditMode) 기존 무관한 실패 1건만 유지.
+
+**참고**: 대시/점프까지 평타 중 캔슬 가능하게 할지는 이번 범위 밖으로 남겨둠 — 일단 "이동 가능"만으로 체감이 얼마나 나아지는지 실제 플레이로 확인해보고 필요하면 다음 단계로.
+
+
 ### 2026-10-14 (수) — 타이틀/스테이지 선택 화면 폴리싱
 
 "음악 다양성"은 배경음악 파일 자체가 없어 보류하기로 하고, 대신 "타이틀/스테이지선택 화면 폴리싱" 진행. 사용자가 "음악 다양성은 타이틀/인게임이 이미 다르지 않냐"고 물어봐서 확인해보니 실은 BGM이 아예 무음이었던 것 발견(위 백로그 항목 참고).
