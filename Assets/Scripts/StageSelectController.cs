@@ -192,7 +192,7 @@ public class StageSelectController : MonoBehaviour
 
         const float previewH = 300f;
         var previewFrame = CreatePanel(detailPanel, "PreviewFrame", new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(24f, -24f), new Vector2(-24f, -(24f + previewH)), new Color(0.04f, 0.05f, 0.08f, 1f));
+            new Vector2(24f, -(24f + previewH)), new Vector2(-24f, -24f), new Color(0.04f, 0.05f, 0.08f, 1f));
         previewFrame.gameObject.AddComponent<RectMask2D>();
         largePreviewImage = CreatePreviewImage(previewFrame, "LargePreview", new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -200,7 +200,7 @@ public class StageSelectController : MonoBehaviour
 
         const float detailTitleH = 64f;
         detailTitleText = CreateTmp(detailPanel, "DetailTitle", new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(24f, -(24f + previewH + 8f)), new Vector2(-24f, -(24f + previewH + 8f + detailTitleH)),
+            new Vector2(24f, -(24f + previewH + 8f + detailTitleH)), new Vector2(-24f, -(24f + previewH + 8f)),
             44f, "", TextAlignmentOptions.Left, FontStyles.Bold);
 
         detailText = CreateTmp(detailPanel, "DetailBody", new Vector2(0f, 0f), new Vector2(1f, 1f),
@@ -258,8 +258,10 @@ public class StageSelectController : MonoBehaviour
     {
         float yTop = -listTop - index * (rowHeight + rowGap);
         float yBottom = yTop - rowHeight;
+        // 2026-10-28 버그수정: offsetMin은 아래(y 작은 쪽), offsetMax는 위. 예전엔 반대로 넣어 높이가 음수가 되어
+        // 행 배경·이름·선택 강조, 큰 미리보기, 상세 제목이 전부 안 그려지고 있었다(썸네일만 고정 크기라 보임).
         var row = CreatePanel(listPanel, $"StageRow_{index + 1}", new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(12, yTop), new Vector2(-12, yBottom), new Color(0.14f, 0.16f, 0.2f, 0.82f));
+            new Vector2(12, yBottom), new Vector2(-12, yTop), new Color(0.14f, 0.16f, 0.2f, 0.82f));
 
         var thumbFrame = CreatePanel(row, "ThumbFrame", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
             new Vector2(12, -46), new Vector2(200, 46), new Color(0.06f, 0.07f, 0.1f, 1f));
