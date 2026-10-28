@@ -784,6 +784,12 @@ public class PlayerController : MonoBehaviour
                 bringerBoss.TakeDamage(attackDamage);
                 hitAny = true; hitBoss = true;
             }
+            else if (enemy.TryGetComponent<EnragedSkeletonBossAI>(out var enragedBoss) && enragedBoss.enabled)
+            {
+                // 2026-10-28 버그수정: 같은 오브젝트의 꺼진 BossAI 대신 실제로 동작 중인 분노 보스에 데미지(EnemyDamageBridge와 동일).
+                enragedBoss.TakeDamage(attackDamage);
+                hitAny = true; hitBoss = true;
+            }
             else if (enemy.TryGetComponent<BossAI>(out var bossAI))
             {
                 bossAI.TakeDamage(attackDamage);

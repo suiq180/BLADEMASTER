@@ -58,6 +58,8 @@ public class EnragedSkeletonBossAI : MonoBehaviour
     float lastStunTime = -999f;
 
     bool isEnraged;
+
+    public bool IsDead => isDead;
     Color baseColor;
     float nextSummonTime;
 

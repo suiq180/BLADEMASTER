@@ -15,6 +15,16 @@
 
 ## 일별 로그
 
+### 2026-10-28 (수) — 버그수정 2건: 어둠의 삼림 보스가 분노하지 않고, 졸개 하나 잡으면 스테이지가 클리어되던 문제
+
+보스 분노 영상을 녹화하다 발견했다. 10/14에 만든 분노·소환 보스가 실제 전투에서는 제대로 동작하지 않고 있었다(당시 검증은 리플렉션으로 메서드만 직접 호출해서 놓침).
+
+1. **데미지가 꺼진 BossAI로 들어감** — 보스 오브젝트에는 `BossAI`(꺼짐)와 `EnragedSkeletonBossAI`(켜짐)가 함께 붙어 있다. [PlayerController.cs](Assets/Scripts/PlayerController.cs) 평타 판정과 [EnemyDamageBridge.cs](Assets/Scripts/EnemyDamageBridge.cs)(스킬·도트 공용)는 `BossAI`만 찾아서, 꺼진 `BossAI`가 데미지를 받아 대신 죽었다. 그래서 분노 보스의 체력은 그대로였고 분노 페이즈가 한 번도 발동하지 않았다. 두 곳 모두 켜져 있는 `EnragedSkeletonBossAI`를 먼저 찾도록 고쳤다.
+2. **졸개 처치로 보스 웨이브 클리어** — 보스 웨이브의 목표 처치가 1이라, 보스가 소환한 해골·고블린을 하나만 잡아도 보스가 살아 있는 채로 "스테이지 클리어"가 떴다. [StageManager.cs](Assets/Scripts/StageManager.cs) `CanClearCurrentWave()`에 보스 웨이브면 `IsAnyBossAlive()`(씬 보스 두 종류와 Bringer)가 false일 때만 클리어하는 조건을 추가했다. [EnragedSkeletonBossAI.cs](Assets/Scripts/EnragedSkeletonBossAI.cs)에는 `IsDead`를 추가했다.
+
+**검증**: 컴파일 에러 0. `EnemyDamageBridge.ApplyDamage(보스, 22)` → 분노 보스 체력 500→478, `BossAI`는 그대로임을 확인했다. Play 모드 녹화(평타 0.6초 간격 자동, 플레이어 체력 증가, 히트스탑 끔)에서 체력 236(50% 미만)일 때 분노가 발동하고, 졸개를 잡아도 스테이지가 끝나지 않고, 보스 처치(약 20초) 후에 클리어되는 것까지 확인했다. 영상: `docs/videos/boss_enrage_dark_forest.mp4`.
+**참고**: 녹화 중 졸개 처치 XP로 레벨업 3택 창이 보스전 도중에 뜬다(기존 동작). 스테이지 1 보스 체력은 씬 값 기준 500이다.
+
 ### 2026-10-28 (수) — 버그수정: 스테이지 선택 화면의 이름·선택 강조·큰 미리보기·상세 제목이 안 보이던 문제
 
 튜토리얼 검증 중 스크린샷에서 발견했다. [StageSelectController.cs](Assets/Scripts/StageSelectController.cs)에서 스테이지 행(`CreateStageRow`), 큰 미리보기 틀(`PreviewFrame`), 상세 제목(`DetailTitle`)을 만들 때 `offsetMin`/`offsetMax`의 y값(위·아래)이 서로 바뀌어 있었다. 그래서 RectTransform 높이가 음수(-118, -300, -64)가 되어 행 배경, 스테이지 이름, 선택 강조, 큰 미리보기(크기 0), 상세 제목이 전부 그려지지 않았다. 고정 크기인 썸네일과 상세 본문만 보이고 있었다. 이 세 곳의 y값을 바로잡았다. 행에 크기가 생기면서 행 클릭 선택도 이제 실제로 동작한다(전에는 클릭할 영역이 없었다).

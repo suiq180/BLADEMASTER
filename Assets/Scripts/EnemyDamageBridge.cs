@@ -50,6 +50,15 @@ public static class EnemyDamageBridge
             return true;
         }
 
+        // 2026-10-28 버그수정: 어둠의 삼림 보스는 같은 오브젝트에 BossAI(꺼짐)와 EnragedSkeletonBossAI(켜짐)가 함께 붙어 있다.
+        // 예전엔 꺼진 BossAI가 데미지를 받아 대신 죽어서 분노·소환이 실제 전투에서 한 번도 발동하지 않았다.
+        if (root.TryGetComponent<EnragedSkeletonBossAI>(out EnragedSkeletonBossAI enragedBoss) && enragedBoss.enabled)
+        {
+            enragedBoss.TakeDamage(amount);
+            wasBoss = true;
+            return true;
+        }
+
         if (root.TryGetComponent<BossAI>(out BossAI boss))
         {
             boss.TakeDamage(amount);

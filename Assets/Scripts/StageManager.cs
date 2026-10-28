@@ -567,6 +567,11 @@ public class StageManager : MonoBehaviour
         if (currentKillCount < req)
             return false;
 
+        // 2026-10-28 버그수정: 보스 웨이브는 목표 처치가 1이라, 분노 보스가 소환한 졸개 하나만 잡아도 보스가 살아 있는 채로
+        // 클리어됐다. 보스 웨이브는 보스가 실제로 죽어야 클리어.
+        if (IsBossWaveIndex(currentStageIndex) && IsAnyBossAlive())
+            return false;
+
         if (activeWaveSpawner == null)
             return true;
 
@@ -574,6 +579,25 @@ public class StageManager : MonoBehaviour
             return false;
 
         return activeWaveSpawner.IsSpawnBudgetExhausted();
+    }
+
+    bool IsAnyBossAlive()
+    {
+        if (sceneBossRoot != null && sceneBossRoot.activeInHierarchy)
+        {
+            if (sceneEnragedBossAi != null && sceneEnragedBossAi.enabled && !sceneEnragedBossAi.IsDead)
+                return true;
+            if (sceneBossAi != null && sceneBossAi.enabled && !sceneBossAi.IsDead)
+                return true;
+        }
+
+        foreach (BringerOfDeathBossAI bringer in FindObjectsByType<BringerOfDeathBossAI>())
+        {
+            if (bringer != null && bringer.IsAliveForSpawner)
+                return true;
+        }
+
+        return false;
     }
 
     void StageClear()
