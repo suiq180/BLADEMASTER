@@ -1,20 +1,26 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 첫 실행 1웨이브 튜토리얼(GATE S-3, 2026-10-28). 공격하지 않는 더미 적 + 단계 안내:
-/// 이동 → 평타(더미 1 처치) → 대시 → 레벨업 3택 → 남은 더미 처치. 각 단계를 해내야 다음 안내로 넘어간다.
-/// StageManager가 1웨이브 시작 시 ShouldRun이면 생성하고, 웨이브 클리어 시 MarkDone으로 완료를 저장.
-/// 씬 오브젝트라 재시작(씬 리로드) 시 같이 사라지고, 완료 전에 죽거나 나가면 다음 판에 다시 나온다.
+/// 튜토리얼 런(GATE S-3, 2026-10-28). 타이틀 → (첫 실행이면) 튜토리얼 → 스테이지 선택 순서.
+/// 이동 → 점프 → 평타(더미 처치) → 대시 → 레벨업 3택(2회, 두 번째에 스킬 Q) → Q 스킬 → 물약 → 진짜 적 1마리 → 보스 열화판.
+/// 각 단계를 해내야 다음 안내로 넘어간다. StageManager가 튜토리얼 런(RunSessionState.TutorialRun)의 1웨이브에서 생성.
+/// 끝나면 완료를 저장하고 스테이지 선택으로 이동. 도중에 죽거나 재시작하면 튜토리얼을 처음부터 다시 한다.
 /// </summary>
 public class TutorialWaveController : MonoBehaviour
 {
     public const string PrefKeyDone = "BM_TutorialDone";
-    public const int DummyCount = 3;
+    public const string StageSelectSceneName = "StageSelectScene";
+    const int StepCount = 9;
 
     const float MoveDistanceGoal = 3f;
+    const float JumpHeightGoal = 0.6f;
     const float StepCompleteHold = 0.9f;
+    const float BossMultiplier = 1f / 3f;
+    const float FinishHoldSeconds = 2.5f;
 
     StageManager stageManager;
     PlayerController player;
@@ -22,9 +28,11 @@ public class TutorialWaveController : MonoBehaviour
     GameObject guideBox;
     Text stepText;
     Text bodyText;
+    readonly List<GameObject> spawned = new List<GameObject>();
 
-    public static bool ShouldRun =>
-        !SkillTestSession.FreezeWaveProgression && PlayerPrefs.GetInt(PrefKeyDone, 0) == 0;
+    public static bool IsDone => PlayerPrefs.GetInt(PrefKeyDone, 0) == 1;
+
+    public static bool ShouldRun => RunSessionState.TutorialRun && !SkillTestSession.FreezeWaveProgression;
 
     public static void MarkDone()
     {
@@ -55,56 +63,127 @@ public class TutorialWaveController : MonoBehaviour
         return FindAnyObjectByType<PlayerController>();
     }
 
+    const string Sub = "<size=24><color=#9FB3C8>";
+    const string SubEnd = "</color></size>";
+
     IEnumerator CoRun()
     {
         // 1. 이동
         Show(1, "← → 방향키로 이동해 보세요");
-        float lastX = player != null ? player.transform.position.x : 0f;
+        float lastX = player.transform.position.x;
         float moved = 0f;
         while (moved < MoveDistanceGoal)
         {
-            if (player != null)
-            {
-                float x = player.transform.position.x;
-                moved += Mathf.Abs(x - lastX);
-                lastX = x;
-            }
+            float x = player.transform.position.x;
+            moved += Mathf.Abs(x - lastX);
+            lastX = x;
             yield return null;
         }
         yield return CoStepDone();
 
-        // 2. 평타
-        Show(2, "<b>A</b> 키로 평타! 연습용 더미를 쓰러뜨리세요\n<size=24><color=#9FB3C8>더미는 공격하지 않아요</color></size>");
-        stageManager.SpawnTutorialDummy();
-        while (stageManager.CurrentKillCount < 1)
+        // 2. 점프
+        Show(2, $"<b>Space</b> 키로 점프해 보세요\n{Sub}두 번 누르면 공중에서 한 번 더 뛰어요{SubEnd}");
+        float groundY = player.transform.position.y;
+        while (player.transform.position.y < groundY + JumpHeightGoal)
             yield return null;
         yield return CoStepDone();
 
-        // 3. 대시
-        Show(3, "<b>Shift</b> 키로 대시해 보세요\n<size=24><color=#9FB3C8>대시로 적의 공격을 피할 수 있어요</color></size>");
-        while (player == null || !player.IsDashing)
+        // 3. 평타
+        Show(3, $"<b>A</b> 키로 평타! 연습용 더미를 쓰러뜨리세요\n{Sub}더미는 공격하지 않아요{SubEnd}");
+        yield return CoWaitDead(Spawn(true));
+        yield return CoStepDone();
+
+        // 4. 대시
+        Show(4, $"<b>Shift</b> 키로 대시해 보세요\n{Sub}대시로 적의 공격을 피할 수 있어요{SubEnd}");
+        while (!player.IsDashing)
             yield return null;
         yield return CoStepDone();
 
-        // 4. 레벨업 3택 — 경험치를 채워 실제 레벨업 보상 패널을 띄운다(더미는 XP 0).
-        Show(4, "레벨업! 보상 3개 중 하나를 고르세요\n<size=24><color=#9FB3C8>1·2·3 키 또는 클릭</color></size>");
+        // 5. 레벨업 3택 2회 — 실제 게임처럼 레벨 2는 스탯, 레벨 3은 첫 스킬(교차 베기 Q)이 확정으로 나온다.
+        Show(5, $"레벨업! 보상 3개 중 하나를 고르세요\n{Sub}두 번째 선택에서는 스킬 '교차 베기'를 골라 보세요{SubEnd}");
+        RunLevelState.AddXp(Mathf.Max(1, RunLevelState.XpToNext - RunLevelState.XpIntoLevel));
         RunLevelState.AddXp(Mathf.Max(1, RunLevelState.XpToNext - RunLevelState.XpIntoLevel));
         float waitStart = Time.unscaledTime;
         while (!IsSelecting() && Time.unscaledTime - waitStart < 1f)
             yield return null;
-        while (IsSelecting())
+        while (IsSelecting() || RunLevelState.PendingLevelUps > 0)
+            yield return null;
+        EnsureCrossSlashUnlocked();
+        yield return CoStepDone();
+
+        // 6. 스킬 Q
+        Show(6, $"<b>Q</b> 키로 스킬 '교차 베기'를 써 보세요\n{Sub}스킬은 스태미나를 쓰고, 쓰고 나면 잠시 쿨타임이 돌아요{SubEnd}");
+        Spawn(true);
+        PlayerCrossSlashSkill crossSlash = player.GetComponent<PlayerCrossSlashSkill>();
+        while (crossSlash != null && crossSlash.CooldownRemaining <= 0f)
+            yield return null;
+        yield return CoStepDone();
+        ClearSpawned();
+
+        // 7. 물약 — 체력을 절반 깎아 두고 X로 회복.
+        player.TakeDamage(Mathf.Max(1, player.maxHealth / 2));
+        float potionBefore = player.LastPotionTime;
+        Show(7, $"체력이 깎였어요! <b>X</b> 키로 물약을 마셔 회복하세요\n{Sub}물약은 쓰고 나면 쿨타임이 있어요{SubEnd}");
+        while (Mathf.Approximately(player.LastPotionTime, potionBefore))
             yield return null;
         yield return CoStepDone();
 
-        // 마무리 — 남은 더미 처치로 웨이브 클리어(클리어 시 StageManager가 MarkDone).
-        int remaining = DummyCount - 1;
-        Show(0, $"좋아요! 남은 더미 {remaining}마리를 쓰러뜨리세요");
-        for (int i = 0; i < remaining; i++)
-            stageManager.SpawnTutorialDummy(i * 1.6f);
-        while (stageManager.CurrentKillCount < DummyCount)
+        // 8. 진짜 적
+        Show(8, $"이번엔 진짜 적이에요! 쓰러뜨리세요\n{Sub}공격 모션이 보이면 대시로 피하세요{SubEnd}");
+        yield return CoWaitDead(Spawn(false));
+        yield return CoStepDone();
+
+        // 9. 보스 열화판
+        player.HealToFull();
+        Show(9, $"마지막! 약해진 보스를 쓰러뜨리세요\n{Sub}실제 보스는 이보다 3배 강해요{SubEnd}");
+        BossAI boss = stageManager.SpawnTutorialBoss(BossMultiplier);
+        while (boss != null && boss.isActiveAndEnabled && !boss.IsDead)
             yield return null;
 
-        Destroy(gameObject);
+        // 완료 → 스테이지 선택
+        Show(0, $"<color=#8DFFB0>튜토리얼 완료!</color>\n{Sub}이제 스테이지를 골라 모험을 시작하세요{SubEnd}");
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayWaveClear();
+        MarkDone();
+        RunSessionState.EndTutorialRun();
+        yield return new WaitForSecondsRealtime(FinishHoldSeconds);
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(StageSelectSceneName);
+    }
+
+    GameObject Spawn(bool trainingDummy)
+    {
+        GameObject go = stageManager.SpawnTutorialEnemy(trainingDummy);
+        if (go != null)
+            spawned.Add(go);
+        return go;
+    }
+
+    void ClearSpawned()
+    {
+        foreach (GameObject go in spawned)
+            if (go != null)
+                Destroy(go);
+        spawned.Clear();
+    }
+
+    static IEnumerator CoWaitDead(GameObject enemy)
+    {
+        Collider2D col = enemy != null ? enemy.GetComponent<Collider2D>() : null;
+        while (enemy != null && enemy.activeInHierarchy && (col == null || col.enabled))
+            yield return null;
+    }
+
+    /// <summary>레벨 3 선택에서 스탯을 골랐거나 자동 선택으로 스킬을 놓쳤어도 6단계를 진행할 수 있게 Q를 지급.</summary>
+    void EnsureCrossSlashUnlocked()
+    {
+        PlayerSkillUnlocks gates = player.GetComponent<PlayerSkillUnlocks>();
+        if (gates == null || gates.crossSlashUnlocked)
+            return;
+
+        WaveBonusManager.Ensure().ApplyOffer(WaveBonusOffer.Skill(SkillOfferKind.CrossSlash, SkillTier.Common),
+            player, player.GetComponent<PlayerDualSkillsGH>());
+        SkillUnlockToast.Show("교차 베기(Q) 사용 가능!");
     }
 
     static bool IsSelecting() => WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting;
@@ -121,7 +200,7 @@ public class TutorialWaveController : MonoBehaviour
     void Show(int step, string body)
     {
         if (stepText != null)
-            stepText.text = step > 0 ? $"튜토리얼  {step} / 4" : "튜토리얼";
+            stepText.text = step > 0 ? $"튜토리얼  {step} / {StepCount}" : "튜토리얼";
         if (bodyText != null)
             bodyText.text = body;
     }

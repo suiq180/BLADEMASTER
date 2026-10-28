@@ -962,6 +962,8 @@ public class GameHudRoot : MonoBehaviour
         MakeMenuButton(root.transform, font, "설정", -10f, () => SettingsPanelFactory.Build(canvasTf, font, null));
         MakeMenuButton(root.transform, font, "재시작", -80f, pm.RestartStage);
         MakeMenuButton(root.transform, font, "타이틀로", -150f, pm.QuitToTitle);
+        if (RunSessionState.TutorialRun)
+            MakeMenuButton(root.transform, font, "튜토리얼 건너뛰기", -220f, pm.SkipTutorial);
 
         root.SetActive(false);
         return root;

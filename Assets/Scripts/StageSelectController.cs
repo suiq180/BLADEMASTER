@@ -216,6 +216,14 @@ public class StageSelectController : MonoBehaviour
             new Vector2(24f, 18f), () => SceneManager.LoadScene(titleSceneName));
         CreateFooterButton(root, "시작하기", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(220f, 60f),
             new Vector2(206f, 18f), StartRun);
+        CreateFooterButton(root, "튜토리얼", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(190f, 60f),
+            new Vector2(444f, 18f), StartTutorial);
+    }
+
+    void StartTutorial()
+    {
+        RunSessionState.BeginTutorialRun();
+        SceneManager.LoadScene(gameSceneName);
     }
 
     static void CreateFooterButton(Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax,

@@ -38,6 +38,18 @@ public class BossAI : MonoBehaviour
     private float hurtStunUntil = -999f;
     private float lastStunTime = -999f;
 
+    public bool IsDead => isDead;
+
+    /// <summary>튜토리얼 보스 열화판(2026-10-28): 체력·공격력에 배율을 곱하고 풀피로 시작.</summary>
+    public void ApplyTutorialScale(float multiplier)
+    {
+        maxHealth = Mathf.Max(1, Mathf.RoundToInt(maxHealth * multiplier));
+        attack1Damage = Mathf.Max(1, Mathf.RoundToInt(attack1Damage * multiplier));
+        attack2Damage = Mathf.Max(1, Mathf.RoundToInt(attack2Damage * multiplier));
+        xpReward = 0;
+        currentHealth = maxHealth;
+    }
+
     void Awake()
     {
         player = GameRefs.GetPlayerTransform();

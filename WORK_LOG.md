@@ -15,6 +15,19 @@
 
 ## 일별 로그
 
+### 2026-10-28 (수) — 튜토리얼 개편: 타이틀 → 튜토리얼 → 스테이지 선택, 9단계 + 보스 열화판
+
+사용자 요청: 튜토리얼을 1웨이브에 끼워 넣지 말고 "타이틀 바로 다음 → 끝나면 맵 선택" 흐름으로 바꾸고, 더 길게 해서 마지막에 보스 열화판을 넣기. 단계 추가(점프·Q 스킬·물약·공격하는 적), 보스는 체력·공격력 1/3, 건너뛰기와 다시 하기 둘 다 넣기로 정함.
+
+- **흐름** — [TitleSceneLoader.cs](Assets/Scripts/TitleSceneLoader.cs): 튜토리얼을 아직 안 끝냈으면(`BM_TutorialDone` 없음) 스테이지 선택 대신 튜토리얼 런으로 GameScene에 들어감. 끝내면 스테이지 선택으로 자동 이동. 다음 실행부터는 타이틀 → 스테이지 선택. [RunSessionState.cs](Assets/Scripts/RunSessionState.cs)에 `TutorialRun` 플래그와 `BeginTutorialRun()`/`EndTutorialRun()`을 추가함. 튜토리얼에서 얻은 레벨·보상은 본 게임으로 넘기지 않음(진행 초기화 플래그 사용).
+- **단계(9)** — [TutorialWaveController.cs](Assets/Scripts/TutorialWaveController.cs): 이동 → 점프 → 평타(더미 처치) → 대시 → 레벨업 3택 2번(레벨 2는 스탯, 레벨 3은 실제 게임처럼 교차 베기 Q 확정. 스탯을 골라도 Q는 지급) → Q 스킬 사용 → 물약(체력 절반을 깎아 둠) → 진짜 해골 1마리(공격함) → 보스 열화판 → "튜토리얼 완료!" 2.5초 후 스테이지 선택.
+- **보스 열화판** — [BossAI.cs](Assets/Scripts/BossAI.cs) `ApplyTutorialScale(1/3)`: 무너진 성벽 해골 보스의 체력·공격력을 1/3로 줄이고 XP는 0(씬 값 기준 체력 167, 공격 5/10). [StageManager.cs](Assets/Scripts/StageManager.cs) `SpawnTutorialBoss()`가 플레이어에서 6유닛 떨어진 곳에 세움. 튜토리얼 런 동안 StageManager는 웨이브 클리어 판정과 처치 XP를 끄고, 상단 HUD에 "튜토리얼 / ESC → 튜토리얼 건너뛰기"를 표시함.
+- **건너뛰기/다시 하기** — 일시정지 메뉴에 "튜토리얼 건너뛰기" 추가(튜토리얼 런에서만 보임, 완료 처리 후 스테이지 선택으로 이동, [PauseManager.cs](Assets/Scripts/PauseManager.cs) `SkipTutorial`). 스테이지 선택 하단에 "튜토리얼" 버튼 추가([StageSelectController.cs](Assets/Scripts/StageSelectController.cs)).
+- 튜토리얼 중 죽거나 재시작하면 튜토리얼을 처음부터 다시 함(`TutorialRun`이 켜진 채 유지). 같은 날 앞서 만든 "첫 실행 1웨이브 튜토리얼"은 이 구조로 대체됨.
+
+**검증**: 컴파일 에러 0. Play 모드에서 튜토리얼 런을 9단계 끝까지 스크립트로 진행함(위치 이동/점프 속도/더미 `TakeDamage`/`isDashing`/3택 `Pick`/`TryCast`/`TryUsePotion`/적·보스 처치). 단계 전환, 3택 2번째 패널에 교차 베기 노출, 진짜 해골이 실제로 공격함(HP 80→70), 보스 1/3 적용, 완료 후 StageSelectScene 이동과 `BM_TutorialDone=1`을 확인함. 이어서 "시작하기"로 들어간 본 게임은 레벨 1·인벤토리 0·일반 웨이브 1로 초기화됨. 일시정지 → "튜토리얼 건너뛰기"는 버튼 노출과 스테이지 선택 이동을 확인함. 타이틀 클릭 분기는 마우스 입력을 흉내 낼 수 없어 코드 확인만 함. 검증 후 `BM_TutorialDone`은 지워 둠.
+**발견(이번 변경과 무관해 보임)**: 스테이지 선택 화면 스크린샷에서 왼쪽 목록의 스테이지 이름과 오른쪽 미리보기 이미지·제목이 보이지 않음(썸네일과 상세 문구만 보임). 캡처 시점 문제인지 실제 표시 문제인지 확인 필요.
+
 ### 2026-10-28 (수) — 튜토리얼 첫 웨이브 (GATE S-3, 9주차)
 
 처음 실행하면 1웨이브가 튜토리얼로 바뀐다. 공격하지 않는 더미가 나오고, 안내가 단계별로 진행된다. 각 단계를 해내야 다음으로 넘어간다.

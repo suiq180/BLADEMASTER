@@ -267,11 +267,11 @@ public class StageManager : MonoBehaviour
 
         if (tutorialWaveActive)
         {
-            // GATE S-3(2026-10-28): 첫 실행 1웨이브는 스포너 대신 튜토리얼이 더미를 직접 소환한다.
-            // activeWaveSpawner가 null이라 클리어 판정은 처치 수만 본다.
+            // GATE S-3(2026-10-28): 튜토리얼 런은 1웨이브 하나로 끝까지 진행 — 스포너 없이 TutorialWaveController가
+            // 적·보스를 직접 내보내고, 끝나면 스테이지 선택으로 넘긴다(웨이브 클리어 판정은 꺼 둠).
             DeactivateSceneBoss();
+            campaignDisplayName = "";
             stages[index].stageName = "튜토리얼";
-            stages[index].requiredKills = TutorialWaveController.DummyCount;
             TutorialWaveController.Begin(this);
         }
         else if (bossWave)
@@ -466,8 +466,9 @@ public class StageManager : MonoBehaviour
             sceneEnragedBossAi.enabled = useEnraged;
     }
 
-    /// <summary>튜토리얼용 더미 1마리를 플레이어 앞(경기장 안쪽 방향)에 소환. 이동·공격 없음, XP 0.</summary>
-    public GameObject SpawnTutorialDummy(float extraOffset = 0f)
+    /// <summary>튜토리얼용 해골 1마리를 플레이어 앞(경기장 안쪽 방향)에 소환. XP 0.
+    /// <paramref name="trainingDummy"/>가 true면 이동·공격하지 않는 더미.</summary>
+    public GameObject SpawnTutorialEnemy(bool trainingDummy, float extraOffset = 0f)
     {
         if (skeletonTemplate == null)
             CacheSkeletonTemplate();
@@ -490,11 +491,32 @@ public class StageManager : MonoBehaviour
             dummy.SetActive(true);
         if (dummy.TryGetComponent(out EnemyAI ai))
         {
-            ai.isTrainingDummy = true;
+            ai.isTrainingDummy = trainingDummy;
             ai.xpReward = 0;
         }
 
         return dummy;
+    }
+
+    /// <summary>튜토리얼 마지막 단계: 씬 보스(무너진 성벽의 단순 BossAI)를 배율만큼 약화해 활성화.</summary>
+    public BossAI SpawnTutorialBoss(float multiplier)
+    {
+        if (sceneBossRoot == null || sceneBossAi == null)
+            return null;
+
+        // 씬 배치 위치는 플레이어 바로 옆일 수 있어서, 경기장 안쪽으로 6유닛 떨어진 곳에 세운다.
+        float px = player != null ? player.transform.position.x : 0f;
+        float x = Mathf.Clamp(px + (px > 0f ? -6f : 6f), -28f, 28f);
+        Vector3 pos = sceneBossRoot.transform.position;
+        sceneBossRoot.transform.position = new Vector3(x, pos.y, pos.z);
+
+        sceneBossRoot.SetActive(true);
+        MonsterSpawner.AlignBossFeetToGround(sceneBossRoot, MonsterSpawner.ResolvePlayfieldGroundY(pos.y));
+        sceneBossAi.enabled = true;
+        if (sceneEnragedBossAi != null)
+            sceneEnragedBossAi.enabled = false;
+        sceneBossAi.ApplyTutorialScale(multiplier);
+        return sceneBossAi;
     }
 
     public void NotifyMonsterUntracked(GameObject monster)
@@ -523,7 +545,7 @@ public class StageManager : MonoBehaviour
         if (stageCleared || isTransitioning)
             return;
 
-        if (xpReward > 0 && !SkillTestSession.FreezeWaveProgression)
+        if (xpReward > 0 && !SkillTestSession.FreezeWaveProgression && !tutorialWaveActive)
             RunLevelState.AddXp(xpReward);
 
         currentKillCount++;
@@ -535,6 +557,9 @@ public class StageManager : MonoBehaviour
 
     bool CanClearCurrentWave()
     {
+        if (tutorialWaveActive)
+            return false;
+
         if (stages == null || currentStageIndex < 0 || currentStageIndex >= stages.Length)
             return false;
 
@@ -562,12 +587,6 @@ public class StageManager : MonoBehaviour
         }
 
         DeactivateSceneBoss();
-
-        if (tutorialWaveActive)
-        {
-            tutorialWaveActive = false;
-            TutorialWaveController.MarkDone();
-        }
 
         bool isFinalStage = currentStageIndex >= stages.Length - 1;
 
@@ -653,6 +672,12 @@ public class StageManager : MonoBehaviour
 
         if (stageText != null)
             stageText.text = waveLabel;
+
+        if (killText != null && tutorialWaveActive)
+        {
+            killText.text = "ESC → 튜토리얼 건너뛰기";
+            return;
+        }
 
         if (killText != null)
         {

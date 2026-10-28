@@ -604,6 +604,7 @@ public class PlayerController : MonoBehaviour
     public bool IsAttacking => isAttacking;
     public bool IsDashing => isDashing;
     public int CurrentHealth => currentHealth;
+    public float LastPotionTime => lastPotionTime;
     public float CurrentStamina => currentStamina;
     public float MaxStamina => maxStamina;
 

@@ -53,6 +53,14 @@ public class PauseManager : MonoBehaviour
 
     /// <summary>일시정지 메뉴의 "타이틀로" 버튼 — 런을 포기하고 타이틀로. 죽음과 동일하게
     /// 다음 런은 레벨·인벤토리가 초기화됨(클리어 없이 중도 이탈이므로).</summary>
+    public void SkipTutorial()
+    {
+        Time.timeScale = 1f;
+        TutorialWaveController.MarkDone();
+        RunSessionState.EndTutorialRun();
+        SceneManager.LoadScene(TutorialWaveController.StageSelectSceneName);
+    }
+
     public void QuitToTitle()
     {
         Time.timeScale = 1f;

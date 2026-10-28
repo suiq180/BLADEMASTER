@@ -15,6 +15,25 @@ public static class RunSessionState
 
     public static void Clear() => SelectedCampaignStageIndex = 0;
 
+    /// <summary>이번 GameScene 진입이 튜토리얼 런인지(2026-10-28). 타이틀(첫 실행)·스테이지 선택의 "튜토리얼" 버튼이 켜고,
+    /// 튜토리얼 완료·건너뛰기가 끈다. 튜토리얼 중 죽거나 재시작해도 켜진 채라 다시 튜토리얼로 들어간다.</summary>
+    public static bool TutorialRun { get; private set; }
+
+    /// <summary>튜토리얼 런 시작 준비 — 스테이지 0 배경, 레벨·인벤토리 초기화.</summary>
+    public static void BeginTutorialRun()
+    {
+        TutorialRun = true;
+        SelectedCampaignStageIndex = 0;
+        PendingProgressReset = true;
+    }
+
+    /// <summary>튜토리얼 종료(완료·건너뛰기). 튜토리얼에서 얻은 레벨·보상은 본 게임으로 넘기지 않는다.</summary>
+    public static void EndTutorialRun()
+    {
+        TutorialRun = false;
+        PendingProgressReset = true;
+    }
+
     /// <summary>플레이어 사망 시 호출 — 다음 런은 레벨·인벤토리 초기화.</summary>
     public static void MarkDied() => PendingProgressReset = true;
 

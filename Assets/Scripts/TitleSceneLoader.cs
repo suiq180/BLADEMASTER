@@ -115,7 +115,13 @@ public class TitleSceneLoader : MonoBehaviour
         if (WaveBonusManager.Instance != null)
             WaveBonusManager.Instance.ForceAbortSelection();
 
-        if (!string.IsNullOrWhiteSpace(stageSelectSceneName))
+        // 2026-10-28: 튜토리얼을 아직 안 끝냈으면 스테이지 선택 전에 튜토리얼부터(끝나면 스테이지 선택으로 이동).
+        if (!TutorialWaveController.IsDone)
+        {
+            RunSessionState.BeginTutorialRun();
+            SceneManager.LoadScene(gameSceneName);
+        }
+        else if (!string.IsNullOrWhiteSpace(stageSelectSceneName))
             SceneManager.LoadScene(stageSelectSceneName);
         else
             SceneManager.LoadScene(gameSceneName);
