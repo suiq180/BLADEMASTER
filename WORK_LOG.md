@@ -15,6 +15,18 @@
 
 ## 일별 로그
 
+### 2026-10-28 (수) — 튜토리얼 첫 웨이브 (GATE S-3, 9주차)
+
+처음 실행하면 1웨이브가 튜토리얼로 바뀐다. 공격하지 않는 더미가 나오고, 안내가 단계별로 진행된다. 각 단계를 해내야 다음으로 넘어간다.
+
+- **신규 [TutorialWaveController.cs](Assets/Scripts/TutorialWaveController.cs)** — 단계 1 이동(←→ 누적 3유닛) → 2 평타(더미 1마리 처치) → 3 대시(`IsDashing`) → 4 레벨업 3택(남은 XP를 채워 실제 `RunLevelController` 3택 패널을 띄우고 선택이 끝날 때까지 대기) → 마무리(남은 더미 2마리 처치 → 웨이브 클리어). 화면 상단 중앙에 안내 박스(`튜토리얼 N / 4` + 문구, 완료 시 "완료!" + 웨이브 클리어 효과음)를 띄우고, 3택 패널이 열려 있는 동안에는 박스를 숨긴다(패널 제목과 겹쳐서). 완료 여부는 `PlayerPrefs` `BM_TutorialDone`에 저장한다. 스킬 테스트 샌드박스에서는 실행하지 않는다.
+- **[StageManager.cs](Assets/Scripts/StageManager.cs)** — `StartStage(0)`에서 `TutorialWaveController.ShouldRun`이면 스포너 대신 튜토리얼을 시작한다(웨이브명 "튜토리얼", 목표 처치 3). `StageClear()`에서 `MarkDone()`을 호출하고, 더미 소환 함수 `SpawnTutorialDummy()`를 추가했다(플레이어 앞 3.5유닛, 경기장 안쪽 방향).
+- **[EnemyAI.cs](Assets/Scripts/EnemyAI.cs)** — `isTrainingDummy` 플래그를 추가했다. 켜져 있으면 이동·공격을 하지 않고 플레이어 쪽만 바라본다(피격·처치는 그대로). 더미는 XP 0이라 4단계 레벨업 시점이 처치 수에 흔들리지 않는다.
+
+**검증**: 컴파일 에러 0. GameScene Play 모드에서 `script-execute`로 단계를 하나씩 진행시켰다(플레이어 위치 이동 → 더미 `TakeDamage` → `isDashing` 토글 → 3택). 단계 전환, 더미 소환(1마리 → 2마리), 3택 중 안내 박스 숨김, 웨이브 클리어 후 2웨이브 진입, `BM_TutorialDone=1` 저장, 안내 UI 정리까지 전부 확인했다. 게임 화면 스크린샷으로 안내 박스가 상단 HUD·조작키 패널·체력바와 겹치지 않는 것도 확인했다. 검증 후 `BM_TutorialDone` 키는 지워 두었다(다음 실행에 튜토리얼이 나옴). **남은 것**: GATE 완료 기준인 "신규 플레이어 2명이 설명 없이 안내만 보고 1웨이브 통과"는 사람이 직접 해 봐야 한다. 튜토리얼 건너뛰기나 다시 보기 옵션은 아직 없다.
+
+**참고(MCP)**: 이 세션은 `.mcp.json`의 Unity MCP를 도구로 로드하지 못해 `localhost:8080`에 HTTP JSON-RPC를 직접 호출했다. 에디터가 포커스를 잃으면 Play 모드가 멈춘다(frame 2에서 정지). Play 직후 `Application.runInBackground = true`를 런타임에만 켜서 해결했다(프로젝트 설정은 변경 없음).
+
 ### 2026-10-28 (수) — 스탯 스택 증폭 (MoSCoW M-3c, 원래 4주차 계획)
 
 GATE 계획서의 "같은 스탯 중복 선택 = 증폭 / 버리면 스택 초기화" 규칙 구현. 이전엔 같은 스탯을 또 고르면 **새 칸을 하나 더 차지**해서 5칸이 금방 같은 스탯으로 채워졌음.

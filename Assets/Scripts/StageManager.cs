@@ -78,6 +78,7 @@ public class StageManager : MonoBehaviour
     GameObject skeletonTemplate;
     List<List<MonsterSpawner.SpawnInfo>> fixedWaveSpawnLists;
     MonsterSpawner activeWaveSpawner;
+    bool tutorialWaveActive;
 
     const float SpawnTemplatePreserveMinY = 18f;
 
@@ -262,8 +263,18 @@ public class StageManager : MonoBehaviour
 
         bool bossWave = IsBossWaveIndex(index);
         activeWaveSpawner = null;
+        tutorialWaveActive = index == 0 && !bossWave && TutorialWaveController.ShouldRun;
 
-        if (bossWave)
+        if (tutorialWaveActive)
+        {
+            // GATE S-3(2026-10-28): 첫 실행 1웨이브는 스포너 대신 튜토리얼이 더미를 직접 소환한다.
+            // activeWaveSpawner가 null이라 클리어 판정은 처치 수만 본다.
+            DeactivateSceneBoss();
+            stages[index].stageName = "튜토리얼";
+            stages[index].requiredKills = TutorialWaveController.DummyCount;
+            TutorialWaveController.Begin(this);
+        }
+        else if (bossWave)
         {
             PrepareBossWave();
         }
@@ -455,6 +466,37 @@ public class StageManager : MonoBehaviour
             sceneEnragedBossAi.enabled = useEnraged;
     }
 
+    /// <summary>튜토리얼용 더미 1마리를 플레이어 앞(경기장 안쪽 방향)에 소환. 이동·공격 없음, XP 0.</summary>
+    public GameObject SpawnTutorialDummy(float extraOffset = 0f)
+    {
+        if (skeletonTemplate == null)
+            CacheSkeletonTemplate();
+        if (skeletonTemplate == null)
+            return null;
+
+        MonsterSpawner bounds = stages != null && stages.Length > 0 && stages[0].spawner != null
+            ? stages[0].spawner.GetComponent<MonsterSpawner>()
+            : null;
+        float minX = bounds != null ? bounds.minX : -30f;
+        float maxX = bounds != null ? bounds.maxX : 30f;
+        float fallbackY = bounds != null ? bounds.fixedY : -2.92f;
+
+        float px = player != null ? player.transform.position.x : 0f;
+        float dir = px > (minX + maxX) * 0.5f ? -1f : 1f;
+        float x = Mathf.Clamp(px + dir * (3.5f + extraOffset), minX + 1f, maxX - 1f);
+
+        GameObject dummy = Instantiate(skeletonTemplate, new Vector3(x, fallbackY, 0f), Quaternion.identity);
+        if (!dummy.activeSelf)
+            dummy.SetActive(true);
+        if (dummy.TryGetComponent(out EnemyAI ai))
+        {
+            ai.isTrainingDummy = true;
+            ai.xpReward = 0;
+        }
+
+        return dummy;
+    }
+
     public void NotifyMonsterUntracked(GameObject monster)
     {
         if (monster == null || stages == null)
@@ -520,6 +562,12 @@ public class StageManager : MonoBehaviour
         }
 
         DeactivateSceneBoss();
+
+        if (tutorialWaveActive)
+        {
+            tutorialWaveActive = false;
+            TutorialWaveController.MarkDone();
+        }
 
         bool isFinalStage = currentStageIndex >= stages.Length - 1;
 

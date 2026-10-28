@@ -14,6 +14,10 @@ public class EnemyAI : MonoBehaviour
     [Tooltip("이 적을 처치할 때 플레이어가 얻는 XP. 정예 프리팹은 인스펙터에서 상향.")]
     public int xpReward = 8;
 
+    [Header("튜토리얼")]
+    [Tooltip("켜면 이동·공격하지 않는 연습용 더미(TutorialWaveController가 런타임에 세팅). 피격·처치는 그대로.")]
+    public bool isTrainingDummy;
+
     [Header("Attack Point")]
     public Transform attackPoint;
     public float attackRadius = 0.8f;
@@ -75,6 +79,14 @@ public class EnemyAI : MonoBehaviour
         if (Time.time < hurtStunUntil)
         {
             rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        if (isTrainingDummy)
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            SetAnim("isWalking", false);
+            FlipSprite();
             return;
         }
 
