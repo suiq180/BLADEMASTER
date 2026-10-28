@@ -675,7 +675,8 @@ public class StageManager : MonoBehaviour
 
         if (killText != null && tutorialWaveActive)
         {
-            killText.text = "ESC → 튜토리얼 건너뛰기";
+            // 완료 직후(스테이지 선택으로 넘어가기 전 2.5초)엔 TutorialRun이 이미 꺼져 있어 안내를 지운다.
+            killText.text = RunSessionState.TutorialRun ? "ESC → 튜토리얼 건너뛰기" : "";
             return;
         }
 
