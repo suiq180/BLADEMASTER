@@ -344,6 +344,16 @@ public class WaveBonusManager : MonoBehaviour
             return;
         }
 
+        // M-3c 스탯 스택 증폭(2026-10-28): 이미 보유한 스탯을 또 고르면 새 칸 대신 그 칸의 스택 +1,
+        // 효과는 한 번 더 적용(= 기본효과 x 스택). 인벤이 가득 차 있어도 교체 화면 없이 바로 반영.
+        if (!picked.isSkill && RunInventoryState.TryFindStatSlot(picked.stat, out int existingStatSlot))
+        {
+            RunInventoryState.AddStackAt(existingStatSlot);
+            ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
+            CompletePick();
+            return;
+        }
+
         if (RunInventoryState.TryAddToFirstEmpty(picked, out _))
         {
             ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
@@ -414,7 +424,16 @@ public class WaveBonusManager : MonoBehaviour
     string FormatOfferLabelInstance(WaveBonusOffer offer)
     {
         if (!offer.isSkill)
+        {
+            // 보유 중인 스탯이면 고를 때 스택이 오른다는 걸 미리 보여준다.
+            if (!SkillTestSession.FreezeWaveProgression && RunInventoryState.TryFindStatSlot(offer.stat, out int slot))
+            {
+                int stacks = RunInventoryState.GetSlot(slot).EffectiveStacks;
+                return $"{FormatOfferLabelFallback(offer)}  <color=#FFD27A>[중첩 x{stacks} → x{stacks + 1}]</color>";
+            }
+
             return FormatOfferLabelFallback(offer);
+        }
 
         bool up = SkillAlreadyHeld(offer);
         string upTag = up ? "강화" : "습득";

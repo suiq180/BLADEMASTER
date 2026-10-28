@@ -15,6 +15,21 @@
 
 ## 일별 로그
 
+### 2026-10-28 (수) — 스탯 스택 증폭 (MoSCoW M-3c, 원래 4주차 계획)
+
+GATE 계획서의 "같은 스탯 중복 선택 = 증폭 / 버리면 스택 초기화" 규칙 구현. 이전엔 같은 스탯을 또 고르면 **새 칸을 하나 더 차지**해서 5칸이 금방 같은 스탯으로 채워졌음.
+
+- **[RunInventoryState.cs](Assets/Scripts/RunInventoryState.cs)** — `InventoryEntry.stacks` + `EffectiveStacks`(점유 칸은 최소 1) 추가. `TryFindStatSlot(StatOfferKind)`, `AddStackAt(index)` 신규. `TryAddToFirstEmpty`·`ReplaceAt`이 새 칸을 stacks=1로 세팅, `ReplaceAt`은 `out int previousStacks`로 버린 칸의 스택 수를 돌려줌.
+- **[WaveBonusManager.cs](Assets/Scripts/WaveBonusManager.cs)** `Pick()` — 스탯이고 이미 보유 중이면 새 칸 대신 `AddStackAt` + `ApplyOffer` 한 번 더(효과 = 기본효과 × 스택, 기존 Apply가 전부 누적형이라 그대로 맞음). 인벤이 가득 차 있어도 교체 화면 없이 바로 반영. 3택 버튼 라벨에 보유 스탯이면 `[중첩 x2 → x3]` 표시.
+- **[RunInventoryManager.cs](Assets/Scripts/RunInventoryManager.cs)** `ConfirmSwap()` — 버린 칸은 `previousStacks`번 `RevokeOffer`(스택 통째로 초기화). 인벤 보기(I)·교체 화면 라벨에 `x{N}`, 교체 화면에서 스택 2 이상 칸은 `← 교체 시 xN 초기화` 경고색.
+- **[RunInventoryHud.cs](Assets/Scripts/RunInventoryHud.cs)** — 우상단 슬롯 좌상단에 스택 2 이상일 때만 `xN` 뱃지.
+- 상한(소프트캡) 없음 — 계획서대로 실제 플레이를 보고 결정. `×` 대신 `x`를 쓴 건 HUD 폰트(특히 WebGL)에 글리프가 없을 수 있어서.
+- 스킬 칸·스킬 테스트 씬(`FreezeWaveProgression`) 동작은 변경 없음.
+
+**검증**: 열려 있는 Unity 에디터의 자동 재컴파일로 `Assembly-CSharp.dll`이 마지막 편집 이후 빌드됨, `Editor.log` 기준 그 이후 `error CS` 0. 중간에 `ReplaceAt` 시그니처만 바뀐 상태로 한 번 컴파일돼 CS7036이 찍혔지만 호출부 수정 후 해소. **이번 세션엔 Unity MCP 도구가 연결되지 않아 Play 검증은 못 함** — 다음 플레이에서 확인할 것: (1) 같은 스탯 2회 선택 시 칸 1개 + 슬롯 `x2` 뱃지, (2) 5칸 가득 + 보유 스탯 선택 시 교체 화면 없이 스택만 증가, (3) 스택 쌓인 칸을 교체로 버렸을 때 스탯이 원래 값으로 정확히 복구(예: 이동속도 x3 → 버림 → moveSpeed 원복), (4) 레벨업 3택 라벨 `[중첩 xN → xN+1]` 표시.
+
+**Play 검증(같은 날, 후속 세션)**: Unity MCP(`localhost:8080`, 플러그인 1.5.0)를 HTTP로 직접 호출해 GameScene Play 모드에서 `script-execute`로 `WaveBonusManager.Pick()`을 리플렉션 호출. 4개 전부 통과 — (1) 이동속도 2회 선택 → 칸 1개 `x2`, HUD 뱃지 `x2`, moveSpeed ×1.05² 정확히 일치. (2) 5칸 가득 + 이동속도 재선택 → `swapMode=False`, x3, moveSpeed ×1.05³. (3) 새 스탯(공격력) 선택 → 교체 화면 진입 → x3 칸 버림 → moveSpeed 원래 값으로 정확히 복구, timeScale 1 복귀. (4) 라벨 `[중첩 x1 → x2]`/`[중첩 x3 → x4]` 정상. 화면(뱃지 위치·색) 육안 확인은 아직 안 함.
+
 ### 2026-10-15 (목) — 조작감 개선: 평타 중 전신 고정 제거 + 입력 버퍼링
 
 사용자 피드백 "조작감이 별로다"를 코드로 추적한 결과, [PlayerController.cs](Assets/Scripts/PlayerController.cs) `HandleInput()`이 `isAttacking`(평타 모션 중, 기본 0.38초)일 때 이동·대시·점프·재공격 입력을 통째로 안 읽고 있었고, `FixedUpdate()`도 이동 속도를 강제로 0으로 박아버리고 있었음 — 평타를 누를 때마다 적에게 둘러싸인 채로 완전히 멈춰버리는 게 "둔하다"는 체감의 핵심 원인으로 진단.

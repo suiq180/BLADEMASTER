@@ -104,9 +104,12 @@ public class RunInventoryManager : MonoBehaviour
         if (!swapMode) return;
 
         WaveBonusManager bonus = WaveBonusManager.Ensure();
-        RunInventoryState.ReplaceAt(slotIndex, pendingSwapOffer, out WaveBonusOffer previous, out bool hadPrevious);
+        RunInventoryState.ReplaceAt(slotIndex, pendingSwapOffer, out WaveBonusOffer previous, out bool hadPrevious,
+            out int previousStacks);
+        // 버린 칸은 스택까지 통째로 초기화 — 쌓인 횟수만큼 효과를 되돌린다.
         if (hadPrevious)
-            bonus.RevokeOffer(previous, cachedPlayer);
+            for (int i = 0; i < previousStacks; i++)
+                bonus.RevokeOffer(previous, cachedPlayer);
 
         bonus.ApplyOffer(pendingSwapOffer, cachedPlayer, cachedBladeStorm);
 
@@ -125,7 +128,10 @@ public class RunInventoryManager : MonoBehaviour
     static string SlotBody(int index)
     {
         RunInventoryState.InventoryEntry entry = RunInventoryState.GetSlot(index);
-        return entry.occupied ? WaveBonusManager.FormatInventorySlotLabel(entry.offer) : "(비어 있음)";
+        if (!entry.occupied) return "(비어 있음)";
+
+        string label = WaveBonusManager.FormatInventorySlotLabel(entry.offer);
+        return entry.EffectiveStacks > 1 ? $"{label}  <color=#FFD27A>x{entry.EffectiveStacks}</color>" : label;
     }
 
     void PopulateView()
@@ -144,8 +150,15 @@ public class RunInventoryManager : MonoBehaviour
             swapNewOfferText.text = "새 보상:  " + WaveBonusManager.FormatOfferLabel(pendingSwapOffer);
 
         for (int i = 0; i < RunInventoryState.SlotCount; i++)
-            if (swapSlotLabels[i] != null)
-                swapSlotLabels[i].text = $"<b>{i + 1}</b>   {SlotBody(i)}   <color=#8FB7FF>← 이 칸으로 교체</color>";
+        {
+            if (swapSlotLabels[i] == null) continue;
+
+            int stacks = RunInventoryState.GetSlot(i).EffectiveStacks;
+            string hint = stacks > 1
+                ? $"<color=#FF9A7A>← 교체 시 x{stacks} 초기화</color>"
+                : "<color=#8FB7FF>← 이 칸으로 교체</color>";
+            swapSlotLabels[i].text = $"<b>{i + 1}</b>   {SlotBody(i)}   {hint}";
+        }
     }
 
     // ── UI 구축 ──────────────────────────────────────────────────────────

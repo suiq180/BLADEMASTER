@@ -19,6 +19,7 @@ public class RunInventoryHud : MonoBehaviour
         public Image tierAccent;
         public Image cooldownFill;
         public TextMeshProUGUI cooldownText;
+        public TextMeshProUGUI stackText;
     }
 
     GameObject barRoot;
@@ -163,7 +164,27 @@ public class RunInventoryHud : MonoBehaviour
         numRt.anchoredPosition = new Vector2(-6f, 4f);
         numRt.sizeDelta = new Vector2(27f, 24f);
 
-        return new SlotView { frame = frameImg, icon = iconImg, tierAccent = accentImg, cooldownFill = cdImg, cooldownText = cdText };
+        // 스탯 스택 수(M-3c, 2026-10-28) — 같은 스탯을 2번 이상 골랐을 때만 좌상단에 xN.
+        var stackGo = new GameObject("Stacks", typeof(RectTransform));
+        stackGo.transform.SetParent(root.transform, false);
+        var stackText = stackGo.AddComponent<TextMeshProUGUI>();
+        stackText.font = font;
+        stackText.fontSize = 22f;
+        stackText.fontStyle = FontStyles.Bold;
+        stackText.alignment = TextAlignmentOptions.TopLeft;
+        stackText.color = new Color(1f, 0.82f, 0.48f, 1f);
+        stackText.outlineWidth = 0.25f;
+        stackText.outlineColor = new Color(0f, 0f, 0f, 0.9f);
+        stackText.raycastTarget = false;
+        stackText.enabled = false;
+        RectTransform stackRt = stackGo.GetComponent<RectTransform>();
+        stackRt.anchorMin = new Vector2(0f, 1f);
+        stackRt.anchorMax = new Vector2(0f, 1f);
+        stackRt.pivot = new Vector2(0f, 1f);
+        stackRt.anchoredPosition = new Vector2(5f, -3f);
+        stackRt.sizeDelta = new Vector2(48f, 26f);
+
+        return new SlotView { frame = frameImg, icon = iconImg, tierAccent = accentImg, cooldownFill = cdImg, cooldownText = cdText, stackText = stackText };
     }
 
     void OnEnable()
@@ -207,7 +228,15 @@ public class RunInventoryHud : MonoBehaviour
             slot.tierAccent.color = new Color(1f, 1f, 1f, 0f);
             if (slot.cooldownFill != null) slot.cooldownFill.fillAmount = 0f;
             if (slot.cooldownText != null) slot.cooldownText.enabled = false;
+            if (slot.stackText != null) slot.stackText.enabled = false;
             return;
+        }
+
+        if (slot.stackText != null)
+        {
+            int stacks = entry.EffectiveStacks;
+            slot.stackText.enabled = stacks > 1;
+            slot.stackText.text = $"x{stacks}";
         }
 
         WaveBonusOffer offer = entry.offer;
