@@ -1,1 +1,0 @@
-{"gameObjectRef":{"name":"Payer"},"componentRef":{"typeName":"PlayerSkillX"},"componentDiff":{"typeName":"PlayerSkillX","fields":[{"name":"skillEffectPrefab","typeName":"UnityEngine.GameObject","value":{"instanceID":66364}}]}}
