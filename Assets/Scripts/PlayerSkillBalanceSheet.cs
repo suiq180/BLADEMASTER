@@ -58,9 +58,9 @@ public class PlayerSkillBalanceSheet
         [InspectorName("전방 중심 오프셋")]
         public float sweepForwardOffset = 0.48f;
         [InspectorName("슬라이드 지속(초)")]
-        public float slideDuration = 0.38f;
+        public float slideDuration = 0.155f;
         [InspectorName("슬라이드 속도")]
-        public float slideSpeed = 12f;
+        public float slideSpeed = 30f;
         [Min(1)]
         [InspectorName("피해 판정 주기(N프레임)")]
         public int sweepDamageEveryNFixedFrames = 1;

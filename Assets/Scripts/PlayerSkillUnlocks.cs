@@ -20,7 +20,7 @@ public class PlayerSkillUnlocks : MonoBehaviour
     [InspectorName("W 레벨")]
     public int bladeBoltSkillLevel;
     [InspectorName("W 등급")]
-    public SkillTier bladeBoltTier = SkillTier.Rare;
+    public SkillTier bladeBoltTier = SkillTier.Common;
 
     [Header("E 슬래시 대시")]
     [InspectorName("E 해금")]
@@ -29,7 +29,7 @@ public class PlayerSkillUnlocks : MonoBehaviour
     [InspectorName("E 레벨")]
     public int slashDashSkillLevel;
     [InspectorName("E 등급")]
-    public SkillTier slashDashTier = SkillTier.Rare;
+    public SkillTier slashDashTier = SkillTier.Common;
 
     [Header("R 검기난무")]
     [FormerlySerializedAs("dualGHUnlocked")]
@@ -40,6 +40,7 @@ public class PlayerSkillUnlocks : MonoBehaviour
     [InspectorName("R 레벨")]
     public int bladeStormSkillLevel;
     [FormerlySerializedAs("dualTierG")]
+    [Tooltip("R은 전설 등급 고정 — 해금·강화 시 항상 전설로 맞춰짐.")]
     [InspectorName("R 등급")]
     public SkillTier bladeStormTier = SkillTier.Legendary;
 
@@ -61,7 +62,7 @@ public class PlayerSkillUnlocks : MonoBehaviour
             slashCache.ApplyProgressionFromUnlocks();
     }
 
-    public void UnlockOrUpgradeBladeBolt() => UnlockOrUpgradeBladeBolt(SkillTier.Rare);
+    public void UnlockOrUpgradeBladeBolt() => UnlockOrUpgradeBladeBolt(SkillTier.Common);
 
     public void UnlockOrUpgradeBladeBolt(SkillTier offeredTier)
     {
@@ -69,7 +70,7 @@ public class PlayerSkillUnlocks : MonoBehaviour
         {
             bladeBoltUnlocked = true;
             bladeBoltSkillLevel = Mathf.Max(1, bladeBoltSkillLevel);
-            bladeBoltTier = SkillTierUtil.MaxTier(SkillTier.Rare, offeredTier);
+            bladeBoltTier = offeredTier;
         }
         else
         {
@@ -79,7 +80,7 @@ public class PlayerSkillUnlocks : MonoBehaviour
         }
     }
 
-    public void UnlockSlashDash() => UnlockOrUpgradeSlashDash(SkillTier.Rare);
+    public void UnlockSlashDash() => UnlockOrUpgradeSlashDash(SkillTier.Common);
 
     public void UnlockOrUpgradeSlashDash(SkillTier offeredTier)
     {
@@ -101,20 +102,19 @@ public class PlayerSkillUnlocks : MonoBehaviour
             slashCache.ApplyProgressionFromUnlocks();
     }
 
+    /// <summary>R은 전설 등급만 존재 — 제시 등급과 무관하게 전설로 고정, 강화는 레벨만 올림.</summary>
     public void UnlockOrUpgradeBladeStorm(SkillTier offeredTier)
     {
         if (!bladeStormUnlocked)
         {
             bladeStormUnlocked = true;
             bladeStormSkillLevel = Mathf.Max(1, bladeStormSkillLevel);
-            bladeStormTier = SkillTierUtil.MaxTier(SkillTier.Legendary, offeredTier);
         }
         else
         {
             bladeStormSkillLevel = Mathf.Max(1, bladeStormSkillLevel + 1);
-            if (SkillTierUtil.TierRank(offeredTier) > SkillTierUtil.TierRank(bladeStormTier))
-                bladeStormTier = offeredTier;
         }
+        bladeStormTier = SkillTier.Legendary;
     }
 
     /// <summary>웨이브 보너스 호환: 예전 DualGH 이름.</summary>

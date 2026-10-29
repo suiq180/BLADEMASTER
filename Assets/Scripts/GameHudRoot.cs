@@ -302,7 +302,7 @@ public class GameHudRoot : MonoBehaviour
         hintRt.anchoredPosition = new Vector2(0f, -86f);
         hintRt.sizeDelta = new Vector2(0f, 40f);
         pauseHintText.text = SkillTestSession.FreezeWaveProgression
-            ? "ESC 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F5 스탯치트 · F6 몬스터소환 · F9 보스(테스트)"
+            ? "ESC 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · F5 스탯치트 · F6 몬스터소환 · F7 스킬등급 · F9 보스(테스트)"
             : "ESC 일시정지 · F1 게이지 · F2 스탯/스킬 · F3 조작키 · I 인벤토리";
 
         // ── 레벨 / 경험치 (TopBar 하단, 항상 표시) ──
@@ -664,9 +664,9 @@ public class GameHudRoot : MonoBehaviour
 
         AppendSkillLine(sb, "Q", "교차 베기", gates != null && gates.crossSlashUnlocked, gates?.crossSlashTier ?? SkillTier.Common,
             gates?.crossSlashSkillLevel ?? 0, pc.GetComponent<PlayerCrossSlashSkill>()?.CooldownRemaining);
-        AppendSkillLine(sb, "W", "검기", gates != null && gates.bladeBoltUnlocked, gates?.bladeBoltTier ?? SkillTier.Rare,
+        AppendSkillLine(sb, "W", "검기", gates != null && gates.bladeBoltUnlocked, gates?.bladeBoltTier ?? SkillTier.Common,
             gates?.bladeBoltSkillLevel ?? 0, pc.GetComponent<PlayerBladeBoltSkill>()?.CooldownRemaining);
-        AppendSkillLine(sb, "E", "슬래시 대시", gates != null && gates.slashDashUnlocked, gates?.slashDashTier ?? SkillTier.Rare,
+        AppendSkillLine(sb, "E", "슬래시 대시", gates != null && gates.slashDashUnlocked, gates?.slashDashTier ?? SkillTier.Common,
             gates?.slashDashSkillLevel ?? 0, pc.GetComponent<PlayerSlashDashSkill>()?.CooldownRemaining);
 
         var dual = pc.GetComponent<PlayerDualSkillsGH>();

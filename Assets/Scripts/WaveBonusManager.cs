@@ -281,7 +281,8 @@ public class WaveBonusManager : MonoBehaviour
         if (pool.Count == 0) return false;
 
         SkillOfferKind kind = pool[UnityEngine.Random.Range(0, pool.Count)];
-        offer = WaveBonusOffer.Skill(kind, tier);
+        // R(검기난무)은 전설 등급만 존재
+        offer = WaveBonusOffer.Skill(kind, kind == SkillOfferKind.BladeStorm ? SkillTier.Legendary : tier);
         return true;
     }
 

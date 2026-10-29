@@ -26,9 +26,13 @@ public class PlayerSlashDashSkill : MonoBehaviour
     [InspectorName("스태미나 소모")]
     public float staminaCost = 42f;
     [InspectorName("슬라이드 지속(초)")]
-    public float slideDuration = 0.38f;
+    public float slideDuration = 0.155f;
     [InspectorName("슬라이드 속도")]
-    public float slideSpeed = 12f;
+    public float slideSpeed = 30f;
+    [Tooltip("대시 동안 캐릭터 애니메이션 재생 배속. 끝나면 원래대로.")]
+    [Min(0.1f)]
+    [InspectorName("대시 애니메이션 배속")]
+    public float dashAnimSpeedMultiplier = 1.5f;
     [Tooltip("전방 스윕 중심의 반경 — 넓은 베기")]
     [InspectorName("스윕 반경")]
     public float sweepRadius = 1.32f;
@@ -51,6 +55,31 @@ public class PlayerSlashDashSkill : MonoBehaviour
     [Min(0.1f)]
     [InspectorName("궤적 스케일")]
     public float movingSlashTrailScale = 1.15f;
+    [Tooltip("대시가 끝난 뒤 지나온 경로에 긋는 일자 검선(일섬). 프리팹의 로컬 X 0~1 구간이 선이고, 실제 이동 거리만큼 늘려서 그림. 비우면 Resources/BM_Vfx/SlashDash_Line_Common")]
+    [InspectorName("일반 일섬 프리팹")]
+    public GameObject lineSlashCommonPrefab;
+    [Tooltip("비우면 일반 일섬 사용")]
+    [InspectorName("고급 일섬 프리팹")]
+    public GameObject lineSlashRarePrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/SlashDash_Line_Cross (보라+청록 X자 이중 일섬)")]
+    [InspectorName("에픽 일섬 프리팹")]
+    public GameObject lineSlashEpicPrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/SlashDash_Line_Cross (보라+청록 X자 이중 일섬)")]
+    [InspectorName("전설 일섬 프리팹")]
+    public GameObject lineSlashLegendaryPrefab;
+    [InspectorName("일섬 유지(초)")]
+    public float lineSlashReleaseAfter = 1.3f;
+    [Tooltip("대시 끝 지점 앞에 터지는 마무리 이펙트. 비우면 Resources/BM_Vfx/SlashDash_Finish_Rare (청록 이중 초승달)")]
+    [InspectorName("고급 마무리 이펙트")]
+    public GameObject finishRarePrefab;
+    [Tooltip("비우면 마무리 없음")]
+    [InspectorName("에픽 마무리 이펙트")]
+    public GameObject finishEpicPrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/SlashDash_Finish_Legendary (불꽃 십자 + 주황 이중 초승달)")]
+    [InspectorName("전설 마무리 이펙트")]
+    public GameObject finishLegendaryPrefab;
+    [InspectorName("마무리 유지(초)")]
+    public float finishReleaseAfter = 1.6f;
     [InspectorName("VFX 풀 유지(초)")]
     public float vfxReleaseAfter = 2.4f;
     [InspectorName("VFX 정렬 순서")]
@@ -90,6 +119,8 @@ public class PlayerSlashDashSkill : MonoBehaviour
 
     float lastCastTime = -999f;
     int fixedFrameCounter;
+    float savedAnimSpeed = 1f;
+    bool animSpeedBoosted;
     PlayerSkillUnlocks gates;
 
     int effDamage;
@@ -124,6 +155,16 @@ public class PlayerSlashDashSkill : MonoBehaviour
             enemyLayer = player.enemyLayer;
         gates = GetComponent<PlayerSkillUnlocks>();
         ApplyProgressionFromUnlocks();
+        if (lineSlashCommonPrefab == null)
+            lineSlashCommonPrefab = Resources.Load<GameObject>("BM_Vfx/SlashDash_Line_Common");
+        if (lineSlashEpicPrefab == null)
+            lineSlashEpicPrefab = Resources.Load<GameObject>("BM_Vfx/SlashDash_Line_Cross");
+        if (lineSlashLegendaryPrefab == null)
+            lineSlashLegendaryPrefab = Resources.Load<GameObject>("BM_Vfx/SlashDash_Line_Cross");
+        if (finishRarePrefab == null)
+            finishRarePrefab = Resources.Load<GameObject>("BM_Vfx/SlashDash_Finish_Rare");
+        if (finishLegendaryPrefab == null)
+            finishLegendaryPrefab = Resources.Load<GameObject>("BM_Vfx/SlashDash_Finish_Legendary");
     }
 
     /// 해금·강화 수치 반영 (웨이브 보상 직후에도 호출).
@@ -149,7 +190,6 @@ public class PlayerSlashDashSkill : MonoBehaviour
         float dmgTier = t switch
         {
             SkillTier.Rare => 1.12f,
-            SkillTier.Narrative => 1.2f,
             SkillTier.Epic => 1.28f,
             SkillTier.Legendary => 1.45f,
             _ => 1f
@@ -157,7 +197,6 @@ public class PlayerSlashDashSkill : MonoBehaviour
         float radTier = t switch
         {
             SkillTier.Rare => 1.12f,
-            SkillTier.Narrative => 1.17f,
             SkillTier.Epic => 1.22f,
             SkillTier.Legendary => 1.35f,
             _ => 1f
@@ -275,7 +314,7 @@ public class PlayerSlashDashSkill : MonoBehaviour
     IEnumerator SlashDashRoutine(float dir)
     {
         EnsureGates();
-        SkillTier tier = gates != null && gates.slashDashUnlocked ? gates.slashDashTier : SkillTier.Rare;
+        SkillTier tier = gates != null && gates.slashDashUnlocked ? gates.slashDashTier : SkillTier.Common;
         float windup = SkillTierUtil.CastWindupSeconds(tier);
         if (windup > 0.001f)
             yield return new WaitForSeconds(windup);
@@ -283,6 +322,9 @@ public class PlayerSlashDashSkill : MonoBehaviour
         player.SetSkillDrivesRigidbodyMovement(true);
         fixedFrameCounter = 0;
         PlaySkillAnim();
+        savedAnimSpeed = animator != null ? animator.speed : 1f;
+        animSpeedBoosted = animator != null;
+        if (animSpeedBoosted) animator.speed = savedAnimSpeed * dashAnimSpeedMultiplier;
         if (AudioManager.Instance != null) AudioManager.Instance.PlaySkillSlashDash();
 
         Vector3 burstPos = effectOrigin != null ? effectOrigin.position : transform.position + Vector3.up * sweepHeightOffset;
@@ -303,6 +345,7 @@ public class PlayerSlashDashSkill : MonoBehaviour
                 vfxSortingOrder + 4, movingSlashTrailScale * 1.12f);
         }
 
+        Vector3 dashStartPos = transform.position + Vector3.up * sweepHeightOffset;
         var struckRoots = new HashSet<GameObject>();
         float elapsed = 0f;
         float dur = Mathf.Max(0.08f, slideDuration);
@@ -334,6 +377,10 @@ public class PlayerSlashDashSkill : MonoBehaviour
 
         rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
         player.SetSkillDrivesRigidbodyMovement(false);
+        // 애니메이션 배속은 대시 직후 원래대로(스킬 모션 끝부분은 정상 속도로 마무리)
+        RestoreAnimSpeed();
+
+        SpawnLineSlash(tier, dashStartPos, transform.position + Vector3.up * sweepHeightOffset, dir);
 
         if (legendaryEndShock)
             ApplyShockwaveRing(dir, struckRoots);
@@ -382,6 +429,55 @@ public class PlayerSlashDashSkill : MonoBehaviour
         if (applyBleed && bleedEnabled)
             EnemyBleedDot.TryApply(root, bleedPerTick, bleedTickCount, bleedIntervalSeconds);
     }
+
+    GameObject LineSlashPrefab(SkillTier t)
+    {
+        GameObject p = t switch
+        {
+            SkillTier.Rare => lineSlashRarePrefab,
+            SkillTier.Epic => lineSlashEpicPrefab,
+            SkillTier.Legendary => lineSlashLegendaryPrefab,
+            _ => null
+        };
+        return p != null ? p : lineSlashCommonPrefab;
+    }
+
+    /// <summary>실제로 이동한 시작점~끝점 사이에 일섬을 그음 — 벽에 막혀 덜 갔으면 선도 그만큼만.</summary>
+    void SpawnLineSlash(SkillTier tier, Vector3 from, Vector3 to, float dir)
+    {
+        if (SkillFxTuning.SuppressAllSkillVfx) return;
+        GameObject prefab = LineSlashPrefab(tier);
+        float dist = Mathf.Abs(to.x - from.x);
+        if (prefab == null || dist < 0.2f) return;
+        Quaternion rot = dir < 0f ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
+        GameObject fx = VfxPool.Spawn(prefab, new Vector3(from.x, from.y, 0f), rot, lineSlashReleaseAfter);
+        if (fx != null)
+        {
+            fx.transform.localScale = Vector3.one * dist;
+            SkillImportedVfxUtil.ApplySortingOrder(fx, vfxSortingOrder + 6);
+        }
+
+        GameObject finish = tier switch
+        {
+            SkillTier.Rare => finishRarePrefab,
+            SkillTier.Epic => finishEpicPrefab,
+            SkillTier.Legendary => finishLegendaryPrefab,
+            _ => null
+        };
+        if (finish == null) return;
+        GameObject f = VfxPool.Spawn(finish, new Vector3(to.x, to.y, 0f), rot, finishReleaseAfter);
+        if (f != null) SkillImportedVfxUtil.ApplySortingOrder(f, vfxSortingOrder + 8);
+    }
+
+    void RestoreAnimSpeed()
+    {
+        if (!animSpeedBoosted) return;
+        animSpeedBoosted = false;
+        if (animator != null) animator.speed = savedAnimSpeed;
+    }
+
+    // 대시 도중 비활성화되면 코루틴이 끊겨 배속이 남으므로 여기서도 복구
+    void OnDisable() => RestoreAnimSpeed();
 
     void PlaySkillAnim()
     {

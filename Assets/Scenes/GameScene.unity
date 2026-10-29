@@ -3461,8 +3461,8 @@ MonoBehaviour:
       damage: 26
       sweepRadius: 1.32
       sweepForwardOffset: 0.48
-      slideDuration: 0.38
-      slideSpeed: 12
+      slideDuration: 0.155
+      slideSpeed: 30
       sweepDamageEveryNFixedFrames: 1
       cooldown: 6.5
       staminaCost: 42

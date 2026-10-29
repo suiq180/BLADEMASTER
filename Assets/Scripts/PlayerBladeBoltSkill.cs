@@ -79,6 +79,21 @@ public class PlayerBladeBoltSkill : MonoBehaviour
     [InspectorName("궤적 스탬프 프리팹")]
     public GameObject boltTrailStampPrefab;
 
+    [Tooltip("비우면 Resources/BM_Vfx/BladeBolt_Common (NamuFX Slash_Ink, 청록)")]
+    [InspectorName("일반 검기 이펙트")]
+    public GameObject boltCommonVfxPrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/BladeBolt_Rare (NamuFX Slash_B, 주황)")]
+    [InspectorName("고급 검기 이펙트")]
+    public GameObject boltRareVfxPrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/BladeBolt_Epic (NamuFX Slash_A, 빨강)")]
+    [InspectorName("에픽 검기 이펙트")]
+    public GameObject boltEpicVfxPrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/BladeBolt_Legendary (NamuFX Slash_Water, 물보라)")]
+    [InspectorName("전설 검기 이펙트")]
+    public GameObject boltLegendaryVfxPrefab;
+    [InspectorName("등급 검기 이펙트 스케일")]
+    public float boltTierVfxScale = 0.7f;
+
     [Tooltip("투사체 궤적 — 초당 파티클 수. 클수록 두꺼운 꼬리.")]
     [InspectorName("에너지 꼬리 초당 방출")]
     public float boltEnergyEmission = 44f;
@@ -126,7 +141,28 @@ public class PlayerBladeBoltSkill : MonoBehaviour
         int k = (int)skillKey;
         if (k >= 'A' && k <= 'Z')
             skillKey = (KeyCode)(k + ('a' - 'A'));
+
+        if (boltCommonVfxPrefab == null) boltCommonVfxPrefab = Resources.Load<GameObject>("BM_Vfx/BladeBolt_Common");
+        if (boltRareVfxPrefab == null) boltRareVfxPrefab = Resources.Load<GameObject>("BM_Vfx/BladeBolt_Rare");
+        if (boltEpicVfxPrefab == null) boltEpicVfxPrefab = Resources.Load<GameObject>("BM_Vfx/BladeBolt_Epic");
+        if (boltLegendaryVfxPrefab == null) boltLegendaryVfxPrefab = Resources.Load<GameObject>("BM_Vfx/BladeBolt_Legendary");
     }
+
+    GameObject TierVfxPrefab(SkillTier t) => t switch
+    {
+        SkillTier.Rare => boltRareVfxPrefab,
+        SkillTier.Epic => boltEpicVfxPrefab,
+        SkillTier.Legendary => boltLegendaryVfxPrefab,
+        _ => boltCommonVfxPrefab
+    };
+
+    /// <summary>등급별 검기 개수: 일반·고급 1, 에픽 2, 전설 3.</summary>
+    static int BoltCount(SkillTier t) => t switch
+    {
+        SkillTier.Epic => 2,
+        SkillTier.Legendary => 3,
+        _ => 1
+    };
 
     void EnsureGates()
     {
@@ -185,7 +221,7 @@ public class PlayerBladeBoltSkill : MonoBehaviour
     IEnumerator CoBoltCast(float dirX)
     {
         EnsureGates();
-        SkillTier tier = gates != null ? gates.bladeBoltTier : SkillTier.Rare;
+        SkillTier tier = gates != null ? gates.bladeBoltTier : SkillTier.Common;
         float windup = SkillTierUtil.CastWindupSeconds(tier);
         if (AudioManager.Instance != null)
             AudioManager.Instance.PlaySkillBladeBoltLaunch();
@@ -195,13 +231,14 @@ public class PlayerBladeBoltSkill : MonoBehaviour
 
         TriggerCastAnim();
 
-        int bolts = 1 + SkillTierUtil.BonusVfxSpawns(tier);
+        int bolts = BoltCount(tier);
+        GameObject tierVfx = TierVfxPrefab(tier);
         int full = EffectiveBoltDamage();
         for (int i = 0; i < bolts; i++)
         {
             float yOff = (i - bolts * 0.5f) * 0.11f;
             int boltDamage = bolts <= 1 ? full : Mathf.Max(1, Mathf.RoundToInt(full * 0.72f / Mathf.Sqrt(bolts)));
-            SpawnBolt(dirX, boltDamage, yOff);
+            SpawnBolt(dirX, boltDamage, yOff, tierVfx);
             if (i < bolts - 1)
                 yield return new WaitForSeconds(0.06f);
         }
@@ -232,7 +269,7 @@ public class PlayerBladeBoltSkill : MonoBehaviour
         return Mathf.Max(0.06f, Mathf.Min(boltLifetime, byRange));
     }
 
-    void SpawnBolt(float dirX, int dmg, float yOffsetWorld = 0f)
+    void SpawnBolt(float dirX, int dmg, float yOffsetWorld = 0f, GameObject travelVfxPrefab = null)
     {
         Vector2 dir = new Vector2(dirX, 0f);
         Vector3 pos = transform.position + new Vector3(dirX * spawnForward, spawnHeight + yOffsetWorld, 0f);
@@ -259,6 +296,8 @@ public class PlayerBladeBoltSkill : MonoBehaviour
         bolt.EmitArcStampTrail = boltEmitArcStampTrail;
         bolt.TravelingSpriteScale = boltTravelingSlashScale;
         bolt.TravelingSpriteTint = boltTravelingSlashTint;
+        bolt.TravelVfxPrefab = travelVfxPrefab;
+        bolt.TravelVfxScale = boltTierVfxScale;
         bolt.Launch(dir, enemyLayer, boltSpeed, EffectiveBoltFlightSeconds(), boltHitRadius, dmg, visualSortingOrder, crescentSlashSprite);
     }
 
