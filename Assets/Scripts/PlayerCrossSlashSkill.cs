@@ -39,9 +39,24 @@ public class PlayerCrossSlashSkill : MonoBehaviour
     [Tooltip("비우면 Resources/BM_Vfx/CrossSlashSimple 등을 시도합니다.")]
     [InspectorName("교차 베기 프리팹")]
     public GameObject crossSlashImportedPrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/CrossSlash_Rare (Shiny Slash)")]
+    [InspectorName("고급 교차 베기 프리팹")]
+    public GameObject crossSlashRarePrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/CrossSlash_Epic (Double Slash)")]
+    [InspectorName("에픽 교차 베기 프리팹")]
+    public GameObject crossSlashEpicPrefab;
+    [Tooltip("비우면 Resources/BM_Vfx/CrossSlash_Legendary (Multiple Slash 2)")]
+    [InspectorName("전설 교차 베기 프리팹")]
+    public GameObject crossSlashLegendaryPrefab;
     [Tooltip("풀에 반납까지 대기 시간(초). 프리팹 파티클 길이보다 약간 길게.")]
     [InspectorName("VFX 풀 유지(초)")]
     public float crossSlashVfxReleaseAfter = 0.55f;
+    [InspectorName("고급 VFX 풀 유지(초)")]
+    public float crossSlashRareVfxReleaseAfter = 1.35f;
+    [InspectorName("에픽 VFX 풀 유지(초)")]
+    public float crossSlashEpicVfxReleaseAfter = 0.7f;
+    [InspectorName("전설 VFX 풀 유지(초)")]
+    public float crossSlashLegendaryVfxReleaseAfter = 1.25f;
     [InspectorName("VFX 위치 오프셋")]
     public Vector3 crossSlashVfxOffset = new Vector3(0f, 0.13f, 0f);
     [Tooltip("전방 범위에 따라 스케일을 살짝 키웁니다.")]
@@ -67,6 +82,32 @@ public class PlayerCrossSlashSkill : MonoBehaviour
 
         if (crossSlashImportedPrefab == null)
             crossSlashImportedPrefab = Resources.Load<GameObject>("BM_Vfx/CrossSlashSimple");
+        if (crossSlashRarePrefab == null)
+            crossSlashRarePrefab = Resources.Load<GameObject>("BM_Vfx/CrossSlash_Rare");
+        if (crossSlashEpicPrefab == null)
+            crossSlashEpicPrefab = Resources.Load<GameObject>("BM_Vfx/CrossSlash_Epic");
+        if (crossSlashLegendaryPrefab == null)
+            crossSlashLegendaryPrefab = Resources.Load<GameObject>("BM_Vfx/CrossSlash_Legendary");
+    }
+
+    /// 등급별 전용 이펙트. 없으면 일반 프리팹(CrossSlashSimple)으로 대체.
+    GameObject TierVfxPrefab(SkillTier t, out float releaseAfter, out bool isTierSpecific)
+    {
+        GameObject prefab = null;
+        releaseAfter = crossSlashVfxReleaseAfter;
+        switch (t)
+        {
+            case SkillTier.Rare: prefab = crossSlashRarePrefab; releaseAfter = crossSlashRareVfxReleaseAfter; break;
+            case SkillTier.Epic: prefab = crossSlashEpicPrefab; releaseAfter = crossSlashEpicVfxReleaseAfter; break;
+            case SkillTier.Legendary: prefab = crossSlashLegendaryPrefab; releaseAfter = crossSlashLegendaryVfxReleaseAfter; break;
+        }
+        isTierSpecific = prefab != null;
+        if (prefab == null)
+        {
+            prefab = crossSlashImportedPrefab;
+            releaseAfter = crossSlashVfxReleaseAfter;
+        }
+        return prefab;
     }
 
     void EnsureGates() => gates ??= GetComponent<PlayerSkillUnlocks>();
@@ -84,7 +125,6 @@ public class PlayerCrossSlashSkill : MonoBehaviour
     {
         SkillTier.Common => 1f,
         SkillTier.Rare => 1.08f,
-        SkillTier.Narrative => 1.12f,
         SkillTier.Epic => 1.15f,
         SkillTier.Legendary => 1.28f,
         _ => 1f
@@ -94,7 +134,6 @@ public class PlayerCrossSlashSkill : MonoBehaviour
     {
         SkillTier.Common => 1f,
         SkillTier.Rare => 1.08f,
-        SkillTier.Narrative => 1.12f,
         SkillTier.Epic => 1.18f,
         SkillTier.Legendary => 1.3f,
         _ => 1f
@@ -152,17 +191,17 @@ public class PlayerCrossSlashSkill : MonoBehaviour
                 0f, dmg);
         }
 
-        SpawnImportedCrossSlashVfx(dirX, reach);
-
         EnsureGates();
-        if (gates != null)
+        SkillTier tier = gates != null ? gates.crossSlashTier : SkillTier.Common;
+        GameObject vfxPrefab = TierVfxPrefab(tier, out float releaseAfter, out bool tierSpecific);
+        SpawnImportedCrossSlashVfx(vfxPrefab, releaseAfter, dirX, reach);
+
+        // 등급 전용 이펙트가 있으면 이펙트 자체로 등급을 표현하므로 겹쳐 띄우지 않음
+        int extra = tierSpecific ? 0 : SkillTierUtil.BonusVfxSpawns(tier);
+        for (int i = 0; i < extra; i++)
         {
-            int extra = SkillTierUtil.BonusVfxSpawns(gates.crossSlashTier);
-            for (int i = 0; i < extra; i++)
-            {
-                float jitter = (i - extra * 0.5f) * 0.14f;
-                SpawnImportedCrossSlashVfx(dirX, reach * (0.92f + 0.04f * i), jitter);
-            }
+            float jitter = (i - extra * 0.5f) * 0.14f;
+            SpawnImportedCrossSlashVfx(vfxPrefab, releaseAfter, dirX, reach * (0.92f + 0.04f * i), jitter);
         }
 
         if (AudioManager.Instance != null) AudioManager.Instance.PlaySkillCrossSlash();
@@ -170,16 +209,16 @@ public class PlayerCrossSlashSkill : MonoBehaviour
         return true;
     }
 
-    void SpawnImportedCrossSlashVfx(float dirX, float reach, float lateralJitter = 0f)
+    void SpawnImportedCrossSlashVfx(GameObject prefab, float releaseAfter, float dirX, float reach, float lateralJitter = 0f)
     {
-        if (crossSlashImportedPrefab == null) return;
+        if (prefab == null) return;
 
         Vector3 pos = transform.position + crossSlashVfxOffset +
                       new Vector3(Mathf.Sign(dirX) * (0.22f + lateralJitter), 0f, 0f);
         pos.z = 0f;
         Quaternion rot = dirX < 0f ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
 
-        GameObject fx = VfxPool.Spawn(crossSlashImportedPrefab, pos, rot, crossSlashVfxReleaseAfter);
+        GameObject fx = VfxPool.Spawn(prefab, pos, rot, releaseAfter);
         if (fx == null) return;
 
         float mul = Mathf.Clamp(crossSlashVfxScaleMin + reach * crossSlashVfxScalePerReach, crossSlashVfxScaleMin, crossSlashVfxScaleMax);

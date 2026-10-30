@@ -2,13 +2,16 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 스킬 테스트(SkillTestEntry) 샌드박스 전용 디버그 도구. F5=스탯 조절, F6=몬스터 소환.
+/// 스킬 테스트(SkillTestEntry) 샌드박스 전용 디버그 도구. F5=스탯 조절, F6=몬스터 소환, F7=스킬 등급·레벨.
 /// 실제 게임 플레이(SkillTestSession.FreezeWaveProgression == false)에서는 절대 생성되지 않음.
 /// </summary>
 public class SkillTestDebugTools : MonoBehaviour
 {
     const float StatPanelW = 360f;
     const float MonsterPanelW = 320f;
+    const float SkillPanelW = 470f;
+    static readonly SkillTier[] TierOrder = { SkillTier.Common, SkillTier.Rare, SkillTier.Epic, SkillTier.Legendary };
+    static readonly SkillTier[] LegendaryOnly = { SkillTier.Legendary };
 
     [Tooltip("2026-10-07: 4K 등 고해상도에서 OnGUI가 너무 작게 보인다는 피드백 — PlayerStatsOverlay와 동일한 GUI.matrix 확대 적용.")]
     [Range(1f, 4f)] public float uiScale = 2.4f;
@@ -16,6 +19,7 @@ public class SkillTestDebugTools : MonoBehaviour
     PlayerController player;
     bool showStatPanel;
     bool showMonsterPanel;
+    bool showSkillPanel;
     GUIStyle panelStyle;
     GUIStyle titleStyle;
     GUIStyle labelStyle;
@@ -52,6 +56,7 @@ public class SkillTestDebugTools : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.F5)) showStatPanel = !showStatPanel;
         if (Input.GetKeyDown(KeyCode.F6)) showMonsterPanel = !showMonsterPanel;
+        if (Input.GetKeyDown(KeyCode.F7)) showSkillPanel = !showSkillPanel;
     }
 
     void EnsureStyles()
@@ -71,7 +76,7 @@ public class SkillTestDebugTools : MonoBehaviour
 
     void OnGUI()
     {
-        if (!showStatPanel && !showMonsterPanel) return;
+        if (!showStatPanel && !showMonsterPanel && !showSkillPanel) return;
         EnsureStyles();
 
         Matrix4x4 oldMatrix = GUI.matrix;
@@ -92,7 +97,115 @@ public class SkillTestDebugTools : MonoBehaviour
             x += StatPanelW + 12f;
         }
         if (showMonsterPanel)
+        {
             DrawMonsterPanel(x, 16f);
+            x += MonsterPanelW + 12f;
+        }
+        if (showSkillPanel)
+            DrawSkillPanel(x, 16f);
+    }
+
+    // ───────── 스킬 등급·레벨 패널 ─────────
+
+    /// <summary>등급을 바꾸면 다음 시전부터 바로 반영. 슬래시 대시는 등급으로 정해지는 수치를 캐시하므로 재계산 호출.</summary>
+    void DrawSkillPanel(float x, float y)
+    {
+        GUILayout.BeginArea(new Rect(x, y, SkillPanelW, 440f), panelStyle);
+        GUILayout.Space(6f);
+        GUILayout.Label("스킬 등급 (F7로 닫기)", titleStyle);
+
+        PlayerSkillUnlocks g = player != null ? player.GetComponent<PlayerSkillUnlocks>() : null;
+        if (g == null)
+        {
+            GUILayout.Label("플레이어 연결 중…", labelStyle);
+            GUILayout.EndArea();
+            return;
+        }
+
+        SkillTierRow("Q 교차 베기", g.crossSlashTier, t => g.crossSlashTier = t,
+            g.crossSlashSkillLevel, d => g.crossSlashSkillLevel = Mathf.Max(1, g.crossSlashSkillLevel + d));
+        SkillTierRow("W 검기", g.bladeBoltTier, t => g.bladeBoltTier = t,
+            g.bladeBoltSkillLevel, d => g.bladeBoltSkillLevel = Mathf.Max(1, g.bladeBoltSkillLevel + d));
+        SkillTierRow("E 슬래시 대시", g.slashDashTier, t => { g.slashDashTier = t; RefreshSlashDash(); },
+            g.slashDashSkillLevel, d => { g.slashDashSkillLevel = Mathf.Max(1, g.slashDashSkillLevel + d); RefreshSlashDash(); });
+        // R은 전설 등급만 존재 → 등급 버튼은 전설 하나만
+        SkillTierRow("R 검기난무", g.bladeStormTier, t => g.bladeStormTier = t,
+            g.bladeStormSkillLevel, d => g.bladeStormSkillLevel = Mathf.Max(1, g.bladeStormSkillLevel + d),
+            LegendaryOnly);
+
+        GUILayout.Space(10f);
+        GUILayout.Label("Q·W·E 등급 한 번에", labelStyle);
+        GUILayout.BeginHorizontal();
+        foreach (SkillTier t in TierOrder)
+        {
+            if (TierButton(t, false))
+            {
+                g.crossSlashTier = g.bladeBoltTier = g.slashDashTier = t;
+                RefreshSlashDash();
+            }
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.EndArea();
+    }
+
+    void SkillTierRow(string name, SkillTier current, System.Action<SkillTier> setTier, int level, System.Action<int> addLevel,
+        SkillTier[] tiers = null)
+    {
+        tiers ??= TierOrder;
+        GUILayout.Space(8f);
+        GUILayout.BeginHorizontal();
+        Color old = GUI.contentColor;
+        GUILayout.Label(name, labelStyle, GUILayout.Width(170f));
+        GUI.contentColor = SkillTierUtil.GetColor(current);
+        GUILayout.Label($"{SkillTierUtil.ShortKo(current)} · Lv{level}", labelStyle, GUILayout.Width(130f));
+        GUI.contentColor = old;
+        if (GUILayout.Button("-", buttonStyle, GUILayout.Width(46f))) addLevel(-1);
+        if (GUILayout.Button("+", buttonStyle, GUILayout.Width(46f))) addLevel(1);
+        GUILayout.EndHorizontal();
+
+        GUILayout.BeginHorizontal();
+        foreach (SkillTier t in tiers)
+            if (TierButton(t, t == current)) setTier(t);
+        GUILayout.EndHorizontal();
+    }
+
+    readonly System.Collections.Generic.Dictionary<(SkillTier, bool), GUIStyle> tierButtonStyles = new();
+
+    /// <summary>등급 색 단색 버튼. 선택된 등급은 밝은 등급색 + 검은 글씨, 나머지는 어둡게.
+    /// (기본 버튼 스킨에 backgroundColor를 곱하면 너무 어두워져 글씨가 안 보였음)</summary>
+    bool TierButton(SkillTier t, bool selected)
+    {
+        if (!tierButtonStyles.TryGetValue((t, selected), out GUIStyle style))
+        {
+            Color c = SkillTierUtil.GetColor(t);
+            Color normal = selected ? c : Color.Lerp(c, Color.black, 0.62f);
+            Color hover = selected ? Color.Lerp(c, Color.white, 0.25f) : Color.Lerp(c, Color.black, 0.4f);
+            Color text = selected ? new Color(0.05f, 0.05f, 0.07f) : Color.Lerp(c, Color.white, 0.55f);
+            style = new GUIStyle(buttonStyle)
+            {
+                fontStyle = selected ? FontStyle.Bold : FontStyle.Normal,
+                normal = { background = SolidTex(normal), textColor = text },
+                hover = { background = SolidTex(hover), textColor = text },
+                active = { background = SolidTex(c), textColor = new Color(0.05f, 0.05f, 0.07f) },
+            };
+            tierButtonStyles[(t, selected)] = style;
+        }
+        return GUILayout.Button(SkillTierUtil.ShortKo(t), style, GUILayout.Width(108f), GUILayout.Height(34f));
+    }
+
+    static Texture2D SolidTex(Color c)
+    {
+        var tex = new Texture2D(1, 1);
+        tex.SetPixel(0, 0, c);
+        tex.Apply();
+        return tex;
+    }
+
+    void RefreshSlashDash()
+    {
+        PlayerSlashDashSkill slash = player != null ? player.GetComponent<PlayerSlashDashSkill>() : null;
+        if (slash != null) slash.ApplyProgressionFromUnlocks();
     }
 
     // ───────── 스탯 패널 ─────────

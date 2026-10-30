@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// 웨이브 보상 등급(스킬 강화 등). UI 색·밸런스 스케일에 사용.
-/// 순서 강도: Common < Rare < Narrative < Epic < Legendary (enum 숫자와 무관할 수 있음 → <see cref="SkillTierUtil.TierRank"/>)
+/// 순서 강도: Common < Rare < Epic < Legendary (enum 숫자와 무관할 수 있음 → <see cref="SkillTierUtil.TierRank"/>)
 public enum SkillTier
 {
     [InspectorName("일반")]
@@ -11,27 +11,22 @@ public enum SkillTier
     [InspectorName("에픽")]
     Epic = 2,
     [InspectorName("전설")]
-    Legendary = 3,
-    /// <summary>서사(청색) — Y/H 기본 등급.</summary>
-    [InspectorName("서사")]
-    Narrative = 4
+    Legendary = 3
 }
 
 public static class SkillTierUtil
 {
     public static readonly Color CommonColor = new Color(0.72f, 0.72f, 0.74f, 1f);
     public static readonly Color RareColor = new Color(0.28f, 0.82f, 0.38f, 1f);
-    public static readonly Color NarrativeColor = new Color(0.32f, 0.62f, 1f, 1f);
     public static readonly Color EpicColor = new Color(0.72f, 0.42f, 1f, 1f);
     public static readonly Color LegendaryColor = new Color(1f, 0.86f, 0.22f, 1f);
 
-    /// <summary>등급 강도 0~4 (비교·밸런스용).</summary>
+    /// <summary>등급 강도 (비교·밸런스용). 2는 삭제된 서사 등급 자리 — 기존 밸런스 수치 유지를 위해 비워 둠.</summary>
     public static int TierRank(SkillTier t) =>
         t switch
         {
             SkillTier.Common => 0,
             SkillTier.Rare => 1,
-            SkillTier.Narrative => 2,
             SkillTier.Epic => 3,
             SkillTier.Legendary => 4,
             _ => 0
@@ -48,7 +43,6 @@ public static class SkillTierUtil
         return t switch
         {
             SkillTier.Rare => RareColor,
-            SkillTier.Narrative => NarrativeColor,
             SkillTier.Epic => EpicColor,
             SkillTier.Legendary => LegendaryColor,
             _ => CommonColor,
@@ -58,12 +52,11 @@ public static class SkillTierUtil
     /// <summary>등급별 추가 이펙트 스폰 횟수(고급부터 1+, 전설은 3).</summary>
     public static int BonusVfxSpawns(SkillTier t)
     {
-        return TierRank(t) switch
+        return t switch
         {
-            0 => 0,
-            1 => 1,
-            2 => 1,
-            3 => 2,
+            SkillTier.Common => 0,
+            SkillTier.Rare => 1,
+            SkillTier.Epic => 2,
             _ => 3
         };
     }
@@ -77,7 +70,6 @@ public static class SkillTierUtil
         {
             SkillTier.Common => 1f,
             SkillTier.Rare => 1.1f,
-            SkillTier.Narrative => 1.16f,
             SkillTier.Epic => 1.24f,
             SkillTier.Legendary => 1.34f,
             _ => 1f
@@ -92,21 +84,18 @@ public static class SkillTierUtil
         return 0.12f;
     }
 
-    /// <summary>전설 확률 L, 서사 소량, 나머지 에픽·고급·일반.</summary>
+    /// <summary>전설 확률 L, 나머지 에픽·고급·일반 (서사 삭제분 8%는 비율대로 재분배).</summary>
     public static SkillTier RollTier(int clearedWaveNumber)
     {
         float L = LegendaryChanceForWaveCleared(clearedWaveNumber);
         float remainder = Mathf.Clamp01(1f - L);
-        float pNarrative = remainder * 0.08f;
-        float pEpic = remainder * 0.12f;
-        float pRare = remainder * 0.28f;
-        float pCommon = remainder * 0.52f;
+        float pEpic = remainder * 0.13f;
+        float pRare = remainder * 0.30f;
+        float pCommon = remainder * 0.57f;
 
         float r = Random.value;
         if (r < L) return SkillTier.Legendary;
         r -= L;
-        if (r < pNarrative) return SkillTier.Narrative;
-        r -= pNarrative;
         if (r < pEpic) return SkillTier.Epic;
         r -= pEpic;
         if (r < pRare) return SkillTier.Rare;
@@ -121,7 +110,6 @@ public static class SkillTierUtil
         {
             SkillTier.Common => "일반",
             SkillTier.Rare => "고급",
-            SkillTier.Narrative => "서사",
             SkillTier.Epic => "에픽",
             SkillTier.Legendary => "전설",
             _ => "일반",

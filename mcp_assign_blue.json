@@ -1,1 +1,0 @@
-{"gameObjectRef":{"name":"Payer"},"componentRef":{"typeName":"PlayerSkillX"},"componentDiff":{"typeName":"PlayerSkillX","fields":[{"name":"vfxSortingOrder","typeName":"System.Int32","value":450}]}}

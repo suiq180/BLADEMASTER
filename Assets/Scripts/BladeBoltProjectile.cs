@@ -42,7 +42,16 @@ public class BladeBoltProjectile : MonoBehaviour
     /// <summary>궤적 스탬프용 임포트 이펙트.</summary>
     public GameObject TrailStampPrefab { get; set; }
 
+    /// <summary>등급별 직진 검기 이펙트(NamuFX 슬래시 등). 있으면 스프라이트·에너지 꼬리 대신 이걸 투사체에 붙여 같이 날림.</summary>
+    public GameObject TravelVfxPrefab { get; set; }
+
+    public float TravelVfxScale { get; set; } = 0.7f;
+
+    /// NamuFX 슬래시는 바닥(XZ)에 눕혀 제작됨 → 정면 2D 카메라에서 진행 방향으로 볼록한 ")" 초승달이 되도록 세움.
+    static readonly Quaternion TravelVfxStandUp = Quaternion.Euler(0f, 0f, -90f) * Quaternion.Euler(90f, 0f, 0f);
+
     Sprite launchSlashSprite;
+    GameObject travelVfx;
 
     SpriteRenderer travelSlashRenderer;
     Color travelSlashTintBase;
@@ -77,9 +86,17 @@ public class BladeBoltProjectile : MonoBehaviour
             UseEnergyVfx = false;
             UseTravelingSlashSprite = false;
             EmitArcStampTrail = false;
+            TravelVfxPrefab = null;
         }
 
         transform.right = new Vector3(direction.x, direction.y, 0f);
+
+        if (TravelVfxPrefab != null)
+        {
+            UseEnergyVfx = false;
+            UseTravelingSlashSprite = false;
+            BuildTravelVfx(lifeLeft);
+        }
 
         if (UseEnergyVfx)
         {
@@ -124,6 +141,42 @@ public class BladeBoltProjectile : MonoBehaviour
         sr.flipX = direction.x < 0f;
         travelSlashRenderer = sr;
         travelSlashTintBase = TravelingSpriteTint;
+    }
+
+    /// <summary>이펙트 한 번 재생이 비행 시간과 맞도록 재생 속도를 늦춤(반복 재생하면 깜빡이듯 보여서).</summary>
+    void BuildTravelVfx(float flightSeconds)
+    {
+        travelVfx = Instantiate(TravelVfxPrefab, transform);
+        travelVfx.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+        travelVfx.transform.localRotation = TravelVfxStandUp;
+        travelVfx.transform.localScale = Vector3.one * TravelVfxScale;
+
+        var systems = travelVfx.GetComponentsInChildren<ParticleSystem>(true);
+        float effectLength = 0f;
+        foreach (var ps in systems)
+        {
+            var m = ps.main;
+            effectLength = Mathf.Max(effectLength, m.duration + m.startDelay.constantMax + m.startLifetime.constantMax);
+        }
+        float simSpeed = effectLength > 0.01f ? Mathf.Clamp(effectLength / Mathf.Max(0.05f, flightSeconds), 0.5f, 1f) : 1f;
+        foreach (var ps in systems)
+        {
+            var m = ps.main;
+            m.simulationSpeed *= simSpeed;
+        }
+
+        SkillImportedVfxUtil.ApplySortingOrder(travelVfx, sortingOrder + 2);
+    }
+
+    /// <summary>투사체가 사라질 때 이펙트를 떼어내 남은 입자는 자연스럽게 사라지게 함.</summary>
+    void DetachTravelVfx()
+    {
+        if (travelVfx == null) return;
+        travelVfx.transform.SetParent(null, true);
+        foreach (var ps in travelVfx.GetComponentsInChildren<ParticleSystem>(true))
+            ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+        Destroy(travelVfx, 0.6f);
+        travelVfx = null;
     }
 
     void SpawnSlashVfxBurst()
@@ -178,6 +231,7 @@ public class BladeBoltProjectile : MonoBehaviour
         if (dissipatePlayed)
             return;
         dissipatePlayed = true;
+        DetachTravelVfx();
 
         if (!SkillFxTuning.SuppressAllSkillVfx && DissipateVfxPrefab != null)
         {
@@ -191,6 +245,8 @@ public class BladeBoltProjectile : MonoBehaviour
 
     void OnDestroy()
     {
+        // 씬 언로드 등으로 바로 파괴될 땐 자식 이펙트도 함께 파괴 중이라 떼어내지 않음
+        travelVfx = null;
         PlayBoltDissipate();
     }
 
