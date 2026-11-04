@@ -294,6 +294,7 @@ public class StageManager : MonoBehaviour
                 activeWaveSpawner = spawner;
                 if (spawner != null)
                 {
+                    spawner.currentWaveNumber = index + 1;
                     if (UsesFixedEightWaveTables && fixedWaveSpawnLists != null && index < fixedWaveSpawnLists.Count)
                     {
                         spawner.useWaveScaling = false;
@@ -443,6 +444,7 @@ public class StageManager : MonoBehaviour
             Vector3 spawnPos = new Vector3(6f, groundY, 0f);
             GameObject instance = Instantiate(template, spawnPos, Quaternion.identity);
             instance.SetActive(true);
+            CombatBalance.ApplyToBoss(instance.GetComponent<BringerOfDeathBossAI>(), CombatBalance.CurrentStage);
             MonsterSpawner.AlignBossFeetToGround(instance, groundY);
             return;
         }
@@ -470,6 +472,12 @@ public class StageManager : MonoBehaviour
             sceneBossAi.enabled = !useEnraged;
         if (sceneEnragedBossAi != null)
             sceneEnragedBossAi.enabled = useEnraged;
+
+        // 전투밸런스 §6.4: 켜진 AI에만 보스 수치 적용(스테이지 배율은 이미 들어간 최종값)
+        if (useEnraged)
+            CombatBalance.ApplyToBoss(sceneEnragedBossAi, CombatBalance.CurrentStage);
+        else
+            CombatBalance.ApplyToBoss(sceneBossAi, CombatBalance.CurrentStage);
     }
 
     /// <summary>튜토리얼용 해골 1마리를 플레이어 앞(경기장 안쪽 방향)에 소환. XP 0.
@@ -521,6 +529,7 @@ public class StageManager : MonoBehaviour
         sceneBossAi.enabled = true;
         if (sceneEnragedBossAi != null)
             sceneEnragedBossAi.enabled = false;
+        CombatBalance.ApplyToBoss(sceneBossAi, 1);   // 새 HP(2800) 기준으로 열화
         sceneBossAi.ApplyTutorialScale(multiplier);
         return sceneBossAi;
     }

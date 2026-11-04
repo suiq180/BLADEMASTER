@@ -182,6 +182,11 @@ public class BossAI : MonoBehaviour, IEnemyHealth
     // IEnemyHealth — 피해는 EnemyDamageBridge를 거쳐 들어옴
     public int CurrentHealth => currentHealth;
     public int MaxHealth => maxHealth;
+    public void SetMaxHealth(int max, bool refill)
+    {
+        maxHealth = Mathf.Max(1, max);
+        currentHealth = refill ? maxHealth : Mathf.Min(currentHealth, maxHealth);
+    }
     public int Defense => defense;
     public bool IsBoss => true;
 

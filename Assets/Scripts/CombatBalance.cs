@@ -22,7 +22,7 @@ public static class CombatBalance
     /// 원시피해 = ATK × 계수 × 등급배율 × 레벨배율 (§2). 방어·치명은 브리지에서.
     public static int SkillRaw(float coefficient, SkillTier tier, int skillLevel)
     {
-        float atk = PlayerController.Instance != null ? PlayerController.Instance.Attack : Cfg.player.attack;
+        float atk = PlayerController.Instance != null ? PlayerController.Instance.AttackPower : Cfg.player.attack;
         return Mathf.Max(1, Mathf.RoundToInt(atk * coefficient * TierMultiplier(tier) * LevelMultiplier(skillLevel)));
     }
 
@@ -33,7 +33,9 @@ public static class CombatBalance
         string id = g.GetComponent<EnemyFlyingEyeAI>() != null ? "FlyingEye"
             : g.GetComponent<EnemyDashAI>() != null ? "Goblin"
             : g.GetComponent<EnemyRangedAI>() != null ? "Ranged"
-            : "Skeleton";
+            : g.GetComponent<EnemyAI>() != null ? "Skeleton"
+            : null;   // 보스 등 일반 몹이 아니면 손대지 않음
+        if (id == null) return null;
         foreach (var m in Cfg.monsters)
             if (m.id == id) return m;
         return null;
@@ -80,10 +82,11 @@ public static class CombatBalance
         int hpI = Mathf.Max(1, Mathf.RoundToInt(hp));
         int atkI = Mathf.Max(1, Mathf.RoundToInt(atk));
 
-        if (g.TryGetComponent<EnemyAI>(out var a)) { a.maxHealth = hpI; a.attackDamage = atkI; a.defense = def; a.xpReward = xp; }
-        if (g.TryGetComponent<EnemyDashAI>(out var d)) { d.maxHealth = hpI; d.contactDamage = atkI; d.defense = def; d.xpReward = xp; }
-        if (g.TryGetComponent<EnemyRangedAI>(out var r)) { r.maxHealth = hpI; r.projectileDamage = atkI; r.defense = def; r.xpReward = xp; }
-        if (g.TryGetComponent<EnemyFlyingEyeAI>(out var f)) { f.maxHealth = hpI; f.projectileDamage = atkI; f.defense = def; f.xpReward = xp; }
+        // 체력은 SetMaxHealth로(Awake가 먼저 세팅한 현재 체력까지 채움 — 단계 1 버그)
+        if (g.TryGetComponent<EnemyAI>(out var a)) { a.SetMaxHealth(hpI, true); a.attackDamage = atkI; a.defense = def; a.xpReward = xp; }
+        if (g.TryGetComponent<EnemyDashAI>(out var d)) { d.SetMaxHealth(hpI, true); d.contactDamage = atkI; d.defense = def; d.xpReward = xp; }
+        if (g.TryGetComponent<EnemyRangedAI>(out var r)) { r.SetMaxHealth(hpI, true); r.projectileDamage = atkI; r.defense = def; r.xpReward = xp; }
+        if (g.TryGetComponent<EnemyFlyingEyeAI>(out var f)) { f.SetMaxHealth(hpI, true); f.projectileDamage = atkI; f.defense = def; f.xpReward = xp; }
     }
 
     // ───────── 보스 (§6.4) ─────────
@@ -97,13 +100,13 @@ public static class CombatBalance
     public static void ApplyToBoss(BossAI b, int stage)
     {
         var s = BossForStage(stage); if (b == null || s == null) return;
-        b.maxHealth = s.health; b.attack1Damage = s.attackA; b.attack2Damage = s.attackB; b.defense = s.defense; b.xpReward = s.xp;
+        b.SetMaxHealth(s.health, true); b.attack1Damage = s.attackA; b.attack2Damage = s.attackB; b.defense = s.defense; b.xpReward = s.xp;
     }
 
     public static void ApplyToBoss(EnragedSkeletonBossAI b, int stage)
     {
         var s = BossForStage(stage); if (b == null || s == null) return;
-        b.maxHealth = s.health; b.attack1Damage = s.attackA; b.attack2Damage = s.attackB; b.defense = s.defense; b.xpReward = s.xp;
+        b.SetMaxHealth(s.health, true); b.attack1Damage = s.attackA; b.attack2Damage = s.attackB; b.defense = s.defense; b.xpReward = s.xp;
     }
 
     public static void ApplyToBoss(BringerOfDeathBossAI b, int stage)
@@ -111,6 +114,6 @@ public static class CombatBalance
         var s = BossForStage(stage); if (b == null || s == null) return;
         // 원래 비율 유지: 마법탄은 광역의 2/3 정도(17/24 → 30이면 21)
         b.spellBoltDamage = Mathf.Max(1, Mathf.RoundToInt(s.attackB * (b.castAoeDamage > 0 ? b.spellBoltDamage / (float)b.castAoeDamage : 0.7f)));
-        b.maxHealth = s.health; b.meleeDamage = s.attackA; b.castAoeDamage = s.attackB; b.defense = s.defense; b.xpReward = s.xp;
+        b.SetMaxHealth(s.health, true); b.meleeDamage = s.attackA; b.castAoeDamage = s.attackB; b.defense = s.defense; b.xpReward = s.xp;
     }
 }

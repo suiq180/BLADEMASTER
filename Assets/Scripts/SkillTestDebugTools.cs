@@ -256,7 +256,7 @@ public class SkillTestDebugTools : MonoBehaviour
 
         var stats = CombatBalanceConfig.Active.stats;
         GUILayout.Space(6f);
-        GUILayout.Label($"공격력 {player.Attack} (스탯 +{player.BonusAttack})", labelStyle);
+        GUILayout.Label($"공격력 {player.AttackPower} (스탯 +{player.BonusAttack})", labelStyle);
         StatRow($"공격력 {stats.attackPerStack}", () => player.AddAttack(stats.attackPerStack), () => player.AddAttack(-stats.attackPerStack));
 
         GUILayout.Space(6f);

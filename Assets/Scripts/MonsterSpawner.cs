@@ -51,6 +51,8 @@ public class MonsterSpawner : MonoBehaviour
     public float runtimeMoveSpeedMultiplier = 1f;
     public float runtimeHealthMultiplier = 1f;
     public float runtimeDamageMultiplier = 1f;
+    [Tooltip("스테이지 안의 웨이브 번호(1~8). StageManager가 웨이브 시작 때 넣는다. 몹 웨이브배율(§6.3)에 쓰임")]
+    public int currentWaveNumber = 1;
 
     public string CurrentFlavorLabel => currentFlavor.ToString();
 
@@ -447,43 +449,31 @@ public class MonsterSpawner : MonoBehaviour
         }
     }
 
+    /// 2026-11-04 전투밸런스 §6: 체력·공격·DEF·XP는 CombatBalance가 설정 기본값 × 웨이브·스테이지 배율 ×
+    /// 웨이브 성향 × 정예로 한 번에 정한다. 정예는 한 번만 — 웨이브 표의 정예 복제본(EliteMarker 있음)은
+    /// 런타임 정예 판정을 받지 않는다(B-2). 여기서는 이동 속도와 정예 외형만 다룬다.
     void ApplyRuntimeModifiers(GameObject spawned)
     {
         if (spawned == null) return;
-        bool isElite = eliteChance > 0f && Random.value < eliteChance;
-        float hpMul = runtimeHealthMultiplier * (isElite ? 1.35f : 1f);
-        float dmgMul = runtimeDamageMultiplier * (isElite ? 1.22f : 1f);
-        float moveMul = runtimeMoveSpeedMultiplier * (isElite ? 1.12f : 1f);
+        bool alreadyElite = spawned.GetComponent<EliteMarker>() != null;
+        bool rolledElite = !alreadyElite && eliteChance > 0f && Random.value < eliteChance;
 
+        CombatBalance.ApplyToSpawnedEnemy(spawned, currentWaveNumber, CombatBalance.CurrentStage,
+            runtimeHealthMultiplier, runtimeDamageMultiplier, rolledElite);
+
+        float moveMul = runtimeMoveSpeedMultiplier * (rolledElite ? 1.12f : 1f);
         if (spawned.TryGetComponent<EnemyAI>(out var enemy))
-        {
-            enemy.maxHealth = Mathf.Max(1, Mathf.RoundToInt(enemy.maxHealth * hpMul));
-            enemy.attackDamage = Mathf.Max(1, Mathf.RoundToInt(enemy.attackDamage * dmgMul));
             enemy.moveSpeed = Mathf.Max(0.1f, enemy.moveSpeed * moveMul);
-        }
         if (spawned.TryGetComponent<EnemyDashAI>(out var dashEnemy))
-        {
-            dashEnemy.maxHealth = Mathf.Max(1, Mathf.RoundToInt(dashEnemy.maxHealth * hpMul));
-            dashEnemy.contactDamage = Mathf.Max(1, Mathf.RoundToInt(dashEnemy.contactDamage * dmgMul));
             dashEnemy.moveSpeed = Mathf.Max(0.1f, dashEnemy.moveSpeed * moveMul);
-        }
         if (spawned.TryGetComponent<EnemyRangedAI>(out var rangedEnemy))
-        {
-            rangedEnemy.maxHealth = Mathf.Max(1, Mathf.RoundToInt(rangedEnemy.maxHealth * hpMul));
-            rangedEnemy.projectileDamage = Mathf.Max(1, Mathf.RoundToInt(rangedEnemy.projectileDamage * dmgMul));
             rangedEnemy.moveSpeed = Mathf.Max(0.1f, rangedEnemy.moveSpeed * moveMul);
-        }
         if (spawned.TryGetComponent<EnemyFlyingEyeAI>(out var flyingEnemy))
-        {
-            flyingEnemy.maxHealth = Mathf.Max(1, Mathf.RoundToInt(flyingEnemy.maxHealth * hpMul));
-            flyingEnemy.projectileDamage = Mathf.Max(1, Mathf.RoundToInt(flyingEnemy.projectileDamage * dmgMul));
             flyingEnemy.moveSpeed = Mathf.Max(0.1f, flyingEnemy.moveSpeed * moveMul);
-        }
 
-        if (isElite)
+        if (rolledElite)
         {
-            if (spawned.GetComponent<EliteMarker>() == null) spawned.AddComponent<EliteMarker>();
-            spawned.transform.localScale *= 1.1f;
+            spawned.transform.localScale *= CombatBalanceConfig.Active.elite.scaleMult;
             var sr = spawned.GetComponent<SpriteRenderer>();
             if (sr != null)
                 sr.color = new Color(1f, 0.86f, 0.42f, 1f);

@@ -70,6 +70,18 @@ public static class InventoryOfferIcons
             case StatOfferKind.AttackDamagePlus4:
                 DrawSlash(px, 32, 32, new Color(0.95f, 0.25f, 0.2f, 1f));
                 break;
+            case StatOfferKind.CritChancePlus5Pct:
+                FillCircle(px, 32, 32, 14, new Color(1f, 0.69f, 0.13f, 1f));
+                DrawPlus(px, 32, 32, 10, new Color(1f, 0.95f, 0.7f, 1f));
+                break;
+            case StatOfferKind.CritDamagePlus20Pct:
+                FillCircle(px, 32, 32, 16, new Color(1f, 0.69f, 0.13f, 0.45f));
+                DrawSlash(px, 32, 32, new Color(1f, 0.69f, 0.13f, 1f));
+                break;
+            case StatOfferKind.PenetrationPlus8Pct:
+                DrawShield(px, 32, 34, new Color(0.6f, 0.6f, 0.66f, 1f));
+                DrawArrow(px, 32, 32, new Color(1f, 0.45f, 0.3f, 1f), horizontal: true);
+                break;
             default:
                 DrawPlus(px, 32, 32, 8, Color.white);
                 break;

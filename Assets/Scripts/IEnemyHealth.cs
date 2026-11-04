@@ -12,4 +12,7 @@ public interface IEnemyHealth
     bool IsBoss { get; }
     /// 방어·치명이 이미 반영된 최종 피해를 받는다. 직접 부르지 말고 브리지를 쓸 것.
     void TakeDamage(int finalDamage);
+    /// 최대 체력 변경(웨이브·스테이지·정예·보스 배율). refill이면 현재 체력도 최대로 채운다.
+    /// 필드를 직접 바꾸면 Awake가 먼저 세팅한 현재 체력이 옛 값으로 남는다(기획서 §10 단계 1).
+    void SetMaxHealth(int max, bool refill);
 }

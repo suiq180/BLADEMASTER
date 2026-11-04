@@ -62,7 +62,7 @@ public class PlayerController : MonoBehaviour
     int bonusFlatDamageAbsorb;
 
     // 받는 피해 감소·스태미나 소모 감소는 2026-11-04부터 곱연산 스택(damageTakenStacks/staminaCostStacks, §5.2)
-    [Tooltip("옛 고정 평타 데미지. 2026-11-04부터 평타는 공격력(Attack) × 평타 계수를 씀 — 이 값은 쓰지 않음")]
+    [Tooltip("옛 고정 평타 데미지. 2026-11-04부터 평타는 공격력(AttackPower) × 평타 계수를 씀 — 이 값은 쓰지 않음")]
     [InspectorName("(미사용) 옛 평타 데미지")]
     public int attackDamage = 22;
     [InspectorName("평타 판정 반경")]
@@ -254,6 +254,7 @@ public class PlayerController : MonoBehaviour
 
         WireSkillReferencesIfNeeded();
         ApplySkillBalanceFromInspector();
+        ApplyBalanceSkillOverrides();
     }
 
     void WireSkillReferencesIfNeeded()
@@ -767,7 +768,7 @@ public class PlayerController : MonoBehaviour
             // 2026-11-04: 스킬과 같은 단일 경로(EnemyDamageBridge)로. 콜라이더가 여러 개인 적도 한 번만.
             IEnemyHealth target = EnemyDamageBridge.ResolveTarget(enemy.gameObject);
             if (target == null || !attackStruckScratch.Add(target)) continue;
-            int raw = Mathf.Max(1, Mathf.RoundToInt(Attack * BalanceCfg.skills.basicCoef));
+            int raw = Mathf.Max(1, Mathf.RoundToInt(AttackPower * BalanceCfg.skills.basicCoef));
             if (EnemyDamageBridge.ApplyDamage(enemy.gameObject, new DamageInfo(raw, DamageSource.Basic), out DamageResult r))
             {
                 hitAny = true;
@@ -990,7 +991,7 @@ public class PlayerController : MonoBehaviour
     int damageTakenStacks, staminaCostStacks;
 
     /// 공격력 = 기본 20 + 레벨당 1 + 공격력 스탯. 평타·스킬·출혈 전부의 기준(§2).
-    public int Attack => BalanceCfg.player.attack + BalanceCfg.player.attackPerLevel * (RunLevelState.Level - 1) + bonusAttack;
+    public int AttackPower => BalanceCfg.player.attack + BalanceCfg.player.attackPerLevel * (RunLevelState.Level - 1) + bonusAttack;
     public float CritChance => Mathf.Min(BalanceCfg.stats.critChanceCap, BalanceCfg.player.critChance + bonusCritChance);
     public float CritDamage => BalanceCfg.player.critDamage + bonusCritDamage;
     public float DefensePenetration => Mathf.Min(BalanceCfg.stats.penetrationCap, BalanceCfg.player.defensePenetration + bonusPenetration);
@@ -1014,7 +1015,7 @@ public class PlayerController : MonoBehaviour
 
     void OnEnable() => RunLevelState.LeveledUp += OnLeveledUp;
 
-    /// 레벨업 자동 성장: ATK +1(Attack 계산에 포함), 최대 체력 +5(그만큼 회복). 작은 문구로 알림.
+    /// 레벨업 자동 성장: ATK +1(AttackPower 계산에 포함), 최대 체력 +5(그만큼 회복). 작은 문구로 알림.
     void OnLeveledUp(int level)
     {
         var p = BalanceCfg.player;
@@ -1149,12 +1150,20 @@ public class PlayerController : MonoBehaviour
             dual.stormCooldown = s.bladeStorm.cooldown;
         }
 
-        // 전투밸런스 기획서 §4.2: R 쿨타임 3.2 → 5초(설정 파일). 밸런스 시트보다 우선.
+        // R 쿨타임은 ApplyBalanceSkillOverrides가 시트 사용 여부와 상관없이 설정 파일 값으로 덮는다.
+        ApplyBalanceSkillOverrides();
         if (dual != null)
         {
-            dual.stormCooldown = BalanceCfg.skills.rCooldown;
             dual.stormDamageTickCount = Mathf.Clamp(s.bladeStorm.stormHitTicks < 1 ? 5 : s.bladeStorm.stormHitTicks, 1, 12);
         }
+    }
+
+    /// 전투밸런스 기획서 §4.2: R 쿨타임 3.2 → 5초(설정 파일). 밸런스 시트를 꺼도 적용.
+    void ApplyBalanceSkillOverrides()
+    {
+        PlayerDualSkillsGH dual = GetComponent<PlayerDualSkillsGH>();
+        if (dual != null)
+            dual.stormCooldown = BalanceCfg.skills.rCooldown;
     }
 
 #if UNITY_EDITOR

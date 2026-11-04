@@ -117,7 +117,7 @@ public class PlayerStatThresholdEffects : MonoBehaviour
 
     float StatValue(StatKind stat) => stat switch
     {
-        StatKind.AttackDamage => player.Attack,
+        StatKind.AttackDamage => player.AttackPower,
         StatKind.HpRegenPerSecond => player.HpRegenPerSecond,
         StatKind.DamageAbsorb => player.FlatDamageAbsorb,
         StatKind.IncomingDamageReductionPercent => player.IncomingDamageReductionBonusPercent,
