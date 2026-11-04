@@ -1,10 +1,12 @@
 using UnityEngine;
 using System.Collections;
 
-public class BossAI : MonoBehaviour
+public class BossAI : MonoBehaviour, IEnemyHealth
 {
     [Header("Stats")]
     public int maxHealth = 200;
+    [Tooltip("방어력(전투밸런스 기획서 §2). 피해 × (1 − DEF/(DEF+100)). 단계 1에서는 0")]
+    public int defense = 0;
     public float moveSpeed = 2f;
     public float attackRange = 1.5f;
     public float attackCooldown = 2f;
@@ -176,6 +178,12 @@ public class BossAI : MonoBehaviour
     {
         isAttacking = false;
     }
+
+    // IEnemyHealth — 피해는 EnemyDamageBridge를 거쳐 들어옴
+    public int CurrentHealth => currentHealth;
+    public int MaxHealth => maxHealth;
+    public int Defense => defense;
+    public bool IsBoss => true;
 
     public void TakeDamage(int damage)
     {

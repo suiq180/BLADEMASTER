@@ -482,6 +482,7 @@ public class MonsterSpawner : MonoBehaviour
 
         if (isElite)
         {
+            if (spawned.GetComponent<EliteMarker>() == null) spawned.AddComponent<EliteMarker>();
             spawned.transform.localScale *= 1.1f;
             var sr = spawned.GetComponent<SpriteRenderer>();
             if (sr != null)

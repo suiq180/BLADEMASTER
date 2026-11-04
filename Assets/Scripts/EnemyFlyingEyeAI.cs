@@ -1,10 +1,12 @@
 using System.Collections;
 using UnityEngine;
 
-public class EnemyFlyingEyeAI : MonoBehaviour
+public class EnemyFlyingEyeAI : MonoBehaviour, IEnemyHealth
 {
     [Header("Stats")]
     public int maxHealth = 35;
+    [Tooltip("방어력(전투밸런스 기획서 §2). 피해 × (1 − DEF/(DEF+100)). 단계 1에서는 0")]
+    public int defense = 0;
     public int projectileDamage = 9;
     public float moveSpeed = 2.4f;
     public float detectRange = 10f;
@@ -225,6 +227,13 @@ public class EnemyFlyingEyeAI : MonoBehaviour
         animator.Play(stateHash, 0, 0f);
         return true;
     }
+
+    // IEnemyHealth — 피해는 EnemyDamageBridge를 거쳐 들어옴
+    public int CurrentHealth => currentHealth;
+    public int MaxHealth => maxHealth;
+    public int Defense => defense;
+    public bool IsDead => isDead;
+    public bool IsBoss => false;
 
     public void TakeDamage(int damage)
     {

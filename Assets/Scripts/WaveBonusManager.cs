@@ -455,7 +455,7 @@ public class WaveBonusManager : MonoBehaviour
                 StatOfferKind.DamageAbsorbPlus3 => "피해 흡수 +3",
                 StatOfferKind.IncomingDamageDown5Pct => "받는 피해 -5%",
                 StatOfferKind.StaminaCostDown10Pct => "스태미나 소모 -10%",
-                StatOfferKind.AttackDamagePlus4 => "평타 데미지 +4",
+                StatOfferKind.AttackDamagePlus4 => "공격력 +3",
                 _ => offer.stat.ToString()
             };
         }
@@ -497,7 +497,7 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.IncreaseMaxStamina(15f);
                 break;
             case StatOfferKind.MoveSpeedPlus5Pct:
-                cachedPlayer.moveSpeed *= 1.05f;
+                cachedPlayer.AddMoveSpeedBonusPercent(5f);
                 break;
             case StatOfferKind.AttackSpeedPlus5Pct:
                 cachedPlayer.AddAttackSpeedBonusPercent(5f);
@@ -515,7 +515,7 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.AddStaminaCostReductionPercent(10f);
                 break;
             case StatOfferKind.AttackDamagePlus4:
-                cachedPlayer.attackDamage += 4;
+                cachedPlayer.AddAttack(CombatBalanceConfig.Active.stats.attackPerStack);   // 공격력 +3(평타·스킬 전부)
                 break;
         }
     }
@@ -537,7 +537,7 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.IncreaseMaxStamina(-15f);
                 break;
             case StatOfferKind.MoveSpeedPlus5Pct:
-                cachedPlayer.moveSpeed /= 1.05f;
+                cachedPlayer.AddMoveSpeedBonusPercent(-5f);
                 break;
             case StatOfferKind.AttackSpeedPlus5Pct:
                 cachedPlayer.AddAttackSpeedBonusPercent(-5f);
@@ -555,7 +555,7 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.AddStaminaCostReductionPercent(-10f);
                 break;
             case StatOfferKind.AttackDamagePlus4:
-                cachedPlayer.attackDamage = Mathf.Max(1, cachedPlayer.attackDamage - 4);
+                cachedPlayer.AddAttack(-CombatBalanceConfig.Active.stats.attackPerStack);
                 break;
         }
     }

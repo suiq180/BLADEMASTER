@@ -33,7 +33,8 @@ public class EnemyBleedDot : MonoBehaviour
     {
         while (ticksQueued > 0)
         {
-            EnemyDamageBridge.ApplyDamage(gameObject, tickDamage);
+            // 출혈은 방어 무시·치명 없음(전투밸런스 기획서 §2.1)
+            EnemyDamageBridge.ApplyDamage(gameObject, new DamageInfo(tickDamage, DamageSource.Bleed, ignoreDefense: true), out _);
             ticksQueued--;
 
             yield return new WaitForSeconds(tickInterval);

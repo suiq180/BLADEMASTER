@@ -61,15 +61,9 @@ public class PlayerController : MonoBehaviour
     [Tooltip("웨이브 보너스: 피격 시 받는 피해를 이 값만큼 먼저 깎고(0 밑으로는 안 내려감) 남은 피해에 아래 %% 감소를 적용. 상한 없음.")]
     int bonusFlatDamageAbsorb;
 
-    [Tooltip("웨이브 보너스: 일반 피격 시 받는 데미지 추가 감소(%, 최대 누적 65%). TryPayHealthCost 등은 제외.")]
-    float bonusIncomingDamageReductionPercent;
-
-    [Tooltip("웨이브 보너스: 대시·Q/W/E 스킬의 스태미나 소모 감소(%, 최대 누적 50%). R은 애초에 스태미나를 안 써서 무관.")]
-    float bonusStaminaCostReductionPercent;
-
-    public const float MaxBonusIncomingDamageReductionPercent = 65f;
-    public const float MaxBonusStaminaCostReductionPercent = 50f;
-    [InspectorName("평타 데미지")]
+    // 받는 피해 감소·스태미나 소모 감소는 2026-11-04부터 곱연산 스택(damageTakenStacks/staminaCostStacks, §5.2)
+    [Tooltip("옛 고정 평타 데미지. 2026-11-04부터 평타는 공격력(Attack) × 평타 계수를 씀 — 이 값은 쓰지 않음")]
+    [InspectorName("(미사용) 옛 평타 데미지")]
     public int attackDamage = 22;
     [InspectorName("평타 판정 반경")]
     public float attackRange = 1.45f;
@@ -225,6 +219,7 @@ public class PlayerController : MonoBehaviour
         if (cooldownText != null)
             cooldownText.text = "";
 
+        ApplyBalanceBase();
         currentHealth = maxHealth;
         if (hpSlider != null)
         {
@@ -275,6 +270,7 @@ public class PlayerController : MonoBehaviour
 
     void OnDisable()
     {
+        RunLevelState.LeveledUp -= OnLeveledUp;
         bladeStormPresentationLock = false;
         EndHitFlashVisuals();
         if (hitstopRoutine != null)
@@ -732,13 +728,21 @@ public class PlayerController : MonoBehaviour
     }
 
     static readonly Collider2D[] AttackOverlapScratch = new Collider2D[36];
+    readonly System.Collections.Generic.HashSet<IEnemyHealth> attackStruckScratch = new System.Collections.Generic.HashSet<IEnemyHealth>();
 
     [Header("히트스탑")]
     [InspectorName("히트스탑 지속 시간(초)")]
     public float hitstopDuration = 0.07f;
     [InspectorName("보스 히트스탑 지속 시간(초)")]
     public float bossHitstopDuration = 0.10f;
+    [Tooltip("치명타가 들어간 프레임의 히트스탑(전투밸런스 기획서 §8.4)")]
+    [InspectorName("치명 히트스탑 지속 시간(초)")]
+    public float critHitstopDuration = 0.09f;
     private Coroutine hitstopRoutine;
+    int critFrame = -1;
+
+    /// 이번 프레임에 치명타가 들어갔음 — 이어지는 NotifyCombatHit의 히트스탑을 늘린다(프레임당 한 번).
+    public void MarkCritThisFrame() => critFrame = Time.frameCount;
 
     [Header("피격 카메라 셰이크")]
     [Tooltip("플레이어가 피격당했을 때 카메라 셰이크 강도. 공격 히트스탑과 달리 Time.timeScale은 멈추지 않음(조작 반응성 유지).")]
@@ -754,40 +758,20 @@ public class PlayerController : MonoBehaviour
 
         bool hitAny  = false;
         bool hitBoss = false;
+        attackStruckScratch.Clear();
 
         for (int i = 0; i < n; i++)
         {
             Collider2D enemy = AttackOverlapScratch[i];
             if (enemy == null) continue;
-            if (enemy.TryGetComponent<EnemyAI>(out var enemyAI))
+            // 2026-11-04: 스킬과 같은 단일 경로(EnemyDamageBridge)로. 콜라이더가 여러 개인 적도 한 번만.
+            IEnemyHealth target = EnemyDamageBridge.ResolveTarget(enemy.gameObject);
+            if (target == null || !attackStruckScratch.Add(target)) continue;
+            int raw = Mathf.Max(1, Mathf.RoundToInt(Attack * BalanceCfg.skills.basicCoef));
+            if (EnemyDamageBridge.ApplyDamage(enemy.gameObject, new DamageInfo(raw, DamageSource.Basic), out DamageResult r))
             {
-                enemyAI.TakeDamage(attackDamage);
                 hitAny = true;
-            }
-            else if (enemy.TryGetComponent<EnemyDashAI>(out var dashEnemy))
-            {
-                dashEnemy.TakeDamage(attackDamage);
-                hitAny = true;
-            }
-            else if (enemy.TryGetComponent<EnemyRangedAI>(out var rangedEnemy))
-            {
-                rangedEnemy.TakeDamage(attackDamage);
-                hitAny = true;
-            }
-            else if (enemy.TryGetComponent<EnemyFlyingEyeAI>(out var flyingEyeEnemy))
-            {
-                flyingEyeEnemy.TakeDamage(attackDamage);
-                hitAny = true;
-            }
-            else if (enemy.TryGetComponent<BringerOfDeathBossAI>(out var bringerBoss))
-            {
-                bringerBoss.TakeDamage(attackDamage);
-                hitAny = true; hitBoss = true;
-            }
-            else if (enemy.TryGetComponent<BossAI>(out var bossAI))
-            {
-                bossAI.TakeDamage(attackDamage);
-                hitAny = true; hitBoss = true;
+                hitBoss |= r.wasBoss;
             }
         }
 
@@ -809,6 +793,8 @@ public class PlayerController : MonoBehaviour
     public void NotifyCombatHit(bool isBoss, bool shake)
     {
         float hs = isBoss ? bossHitstopDuration : hitstopDuration;
+        if (critFrame == Time.frameCount)
+            hs = Mathf.Max(hs, critHitstopDuration);
         TriggerHitstop(hs);
         if (shake && CameraFollow.Instance != null)
             CameraFollow.Instance.Shake();
@@ -857,6 +843,7 @@ public class PlayerController : MonoBehaviour
 
         currentHealth -= dealt;
         nextDamageAllowedTime = Time.time + Mathf.Max(0f, hurtInvulnerabilityDuration);
+        DamageTaken?.Invoke(dealt);
 
         if (hpSlider != null)
             hpSlider.value = currentHealth;
@@ -893,9 +880,14 @@ public class PlayerController : MonoBehaviour
         ApplyHitFlashVisual();
     }
 
+    /// 판 기록(BalanceRunLog)용: 실제로 깎인 피해량 / 사망 위치.
+    public static event System.Action<int> DamageTaken;
+    public static event System.Action<Vector3> Died;
+
     void Die()
     {
         Debug.Log($"{gameObject.name} died.");
+        Died?.Invoke(transform.position);
 
         // 사용자 요청(2026-09-30): 죽고 다시 시작하면 레벨·인벤토리 초기화. 실제 초기화는
         // 다음 GameScene 진입 시 GameSceneRunBootstrap이 이 플래그를 보고 수행.
@@ -986,7 +978,62 @@ public class PlayerController : MonoBehaviour
     public void AddAttackSpeedBonusPercent(float percentPoints)
     {
         if (Mathf.Abs(percentPoints) < 0.001f) return;
-        attackSpeedBonusPercent = Mathf.Max(0f, attackSpeedBonusPercent + percentPoints);
+        attackSpeedBonusPercent = Mathf.Clamp(attackSpeedBonusPercent + percentPoints, 0f, BalanceCfg.stats.attackSpeedCap);
+    }
+
+    // ───────── 전투밸런스 기획서 §3·§5 (2026-11-04 단계 4) ─────────
+
+    static CombatBalanceConfig BalanceCfg => CombatBalanceConfig.Active;
+
+    int bonusAttack;
+    float bonusCritChance, bonusCritDamage, bonusPenetration, moveSpeedBonusPercent, baseMoveSpeed = -1f;
+    int damageTakenStacks, staminaCostStacks;
+
+    /// 공격력 = 기본 20 + 레벨당 1 + 공격력 스탯. 평타·스킬·출혈 전부의 기준(§2).
+    public int Attack => BalanceCfg.player.attack + BalanceCfg.player.attackPerLevel * (RunLevelState.Level - 1) + bonusAttack;
+    public float CritChance => Mathf.Min(BalanceCfg.stats.critChanceCap, BalanceCfg.player.critChance + bonusCritChance);
+    public float CritDamage => BalanceCfg.player.critDamage + bonusCritDamage;
+    public float DefensePenetration => Mathf.Min(BalanceCfg.stats.penetrationCap, BalanceCfg.player.defensePenetration + bonusPenetration);
+    public int BonusAttack => bonusAttack;
+    public float MoveSpeedBonusPercent => moveSpeedBonusPercent;
+
+    public bool IsCritChanceCapped => CritChance >= BalanceCfg.stats.critChanceCap - 0.0001f;
+    public bool IsPenetrationCapped => DefensePenetration >= BalanceCfg.stats.penetrationCap - 0.0001f;
+    public bool IsAttackSpeedCapped => attackSpeedBonusPercent >= BalanceCfg.stats.attackSpeedCap - 0.001f;
+    public bool IsMoveSpeedCapped => moveSpeedBonusPercent >= BalanceCfg.stats.moveSpeedCap - 0.001f;
+    public bool HasCritChanceStat => bonusCritChance > 0.0001f;
+
+    /// 씬에 직렬화된 옛 값 대신 설정 파일의 기본값(체력 140 + 레벨당 5, 물약 쿨)을 씀.
+    void ApplyBalanceBase()
+    {
+        var p = BalanceCfg.player;
+        maxHealth = p.maxHealth + p.maxHealthPerLevel * (RunLevelState.Level - 1);
+        potionCooldown = p.potionCooldown;
+        if (baseMoveSpeed < 0f) baseMoveSpeed = moveSpeed;
+    }
+
+    void OnEnable() => RunLevelState.LeveledUp += OnLeveledUp;
+
+    /// 레벨업 자동 성장: ATK +1(Attack 계산에 포함), 최대 체력 +5(그만큼 회복). 작은 문구로 알림.
+    void OnLeveledUp(int level)
+    {
+        var p = BalanceCfg.player;
+        IncreaseMaxHealth(p.maxHealthPerLevel);
+        Heal(p.maxHealthPerLevel);
+        ComboReactionPopup.Spawn(transform.position + Vector3.up * 1.6f,
+            $"ATK +{p.attackPerLevel} · 체력 +{p.maxHealthPerLevel}", new Color(1f, 0.92f, 0.55f));
+    }
+
+    public void AddAttack(int amount) => bonusAttack = Mathf.Max(0, bonusAttack + amount);
+    public void AddCritChance(float amount) => bonusCritChance = Mathf.Max(0f, bonusCritChance + amount);
+    public void AddCritDamage(float amount) => bonusCritDamage = Mathf.Max(0f, bonusCritDamage + amount);
+    public void AddDefensePenetration(float amount) => bonusPenetration = Mathf.Max(0f, bonusPenetration + amount);
+
+    public void AddMoveSpeedBonusPercent(float percentPoints)
+    {
+        if (baseMoveSpeed < 0f) baseMoveSpeed = moveSpeed;
+        moveSpeedBonusPercent = Mathf.Clamp(moveSpeedBonusPercent + percentPoints, 0f, BalanceCfg.stats.moveSpeedCap);
+        moveSpeed = baseMoveSpeed * (1f + moveSpeedBonusPercent / 100f);
     }
 
     /// <seealso cref="WaveBonusManager"/>
@@ -1002,53 +1049,51 @@ public class PlayerController : MonoBehaviour
         bonusFlatDamageAbsorb = Mathf.Max(0, bonusFlatDamageAbsorb + amount);
     }
 
+    /// 받는 피해 감소: 스택당 ×0.95 곱연산(10스택 40%, 20스택 64%). 인자는 기존 호출부 호환용 %p(5 = 1스택).
     public void AddIncomingDamageReductionPercent(float percentPoints)
     {
-        if (Mathf.Abs(percentPoints) < 0.001f) return;
-        bonusIncomingDamageReductionPercent = Mathf.Clamp(
-            bonusIncomingDamageReductionPercent + percentPoints, 0f, MaxBonusIncomingDamageReductionPercent);
+        int step = Mathf.RoundToInt(percentPoints / 5f);
+        if (step == 0) return;
+        damageTakenStacks = Mathf.Max(0, damageTakenStacks + step);
     }
 
+    /// 스태미나 소모 감소: 스택당 ×0.9 곱연산. 인자는 기존 호출부 호환용 %p(10 = 1스택).
     public void AddStaminaCostReductionPercent(float percentPoints)
     {
-        if (Mathf.Abs(percentPoints) < 0.001f) return;
-        bonusStaminaCostReductionPercent = Mathf.Clamp(
-            bonusStaminaCostReductionPercent + percentPoints, 0f, MaxBonusStaminaCostReductionPercent);
+        int step = Mathf.RoundToInt(percentPoints / 10f);
+        if (step == 0) return;
+        staminaCostStacks = Mathf.Max(0, staminaCostStacks + step);
     }
 
-    /// <summary>대시·Q/W/E 스킬이 실제로 깎을 스태미나(원가에 감소율 적용, 최소 1).</summary>
-    public float EffectiveStaminaCost(float baseCost) =>
-        Mathf.Max(1f, baseCost * (1f - Mathf.Clamp01(bonusStaminaCostReductionPercent / 100f)));
+    float DamageTakenMultiplier => Mathf.Pow(BalanceCfg.stats.damageTakenMultPerStack, damageTakenStacks);
+    float StaminaCostMultiplier => Mathf.Pow(BalanceCfg.stats.staminaCostMultPerStack, staminaCostStacks);
 
-    /// <summary>물약 쿨타임/회복량은 더 이상 웨이브 보상으로 강화되지 않음 — 고정값.</summary>
+    /// <summary>대시·Q/W/E 스킬이 실제로 깎을 스태미나(원가 × 0.9^스택, 최소 1).</summary>
+    public float EffectiveStaminaCost(float baseCost) => Mathf.Max(1f, baseCost * StaminaCostMultiplier);
+
+    /// <summary>물약: 최대 체력의 30%, 쿨 10초(설정 파일).</summary>
     public float EffectivePotionCooldownSeconds => potionCooldown;
 
-    public int EffectivePotionHealAmount => healAmount;
+    public int EffectivePotionHealAmount => Mathf.Max(1, Mathf.RoundToInt(maxHealth * BalanceCfg.player.potionHealPercent));
 
     public float HpRegenPerSecond => bonusHpRegenPerSecond;
 
     public int FlatDamageAbsorb => bonusFlatDamageAbsorb;
 
-    public float IncomingDamageReductionBonusPercent => bonusIncomingDamageReductionPercent;
+    /// 표시용: 실제 감소율(%) = (1 − 0.95^스택) × 100
+    public float IncomingDamageReductionBonusPercent => (1f - DamageTakenMultiplier) * 100f;
 
-    public float StaminaCostReductionBonusPercent => bonusStaminaCostReductionPercent;
+    public float StaminaCostReductionBonusPercent => (1f - StaminaCostMultiplier) * 100f;
 
-    /// <summary>먼저 <see cref="bonusFlatDamageAbsorb"/>로 받는 피해를 깎고(완전 무효화 가능),
-    /// 남은 피해에만 <see cref="bonusIncomingDamageReductionPercent"/>를 적용해 최소 1은 보장.</summary>
+    /// <summary>피해 흡수를 먼저 빼되 원래 피해의 25% 아래로는 안 내려감(§5.2) → 받는 피해 ×0.95^스택 → 최소 1.</summary>
     int ApplyIncomingDamageMitigation(int rawDamage)
     {
         if (rawDamage <= 0)
             return 0;
 
-        int afterAbsorb = Mathf.Max(0, rawDamage - bonusFlatDamageAbsorb);
-        if (afterAbsorb <= 0)
-            return 0;
-
-        if (bonusIncomingDamageReductionPercent <= 0.001f)
-            return afterAbsorb;
-
-        float mult = 1f - Mathf.Clamp01(bonusIncomingDamageReductionPercent / 100f);
-        return Mathf.Max(1, Mathf.RoundToInt(afterAbsorb * mult));
+        int floor = Mathf.CeilToInt(rawDamage * BalanceCfg.stats.absorbMinDamagePercent);
+        int afterAbsorb = Mathf.Max(floor, rawDamage - bonusFlatDamageAbsorb);
+        return Mathf.Max(1, Mathf.RoundToInt(afterAbsorb * DamageTakenMultiplier));
     }
 
     public float AttackSpeedBonusPercent => attackSpeedBonusPercent;
@@ -1102,6 +1147,12 @@ public class PlayerController : MonoBehaviour
             dual.stormDamage = s.bladeStorm.damage;
             dual.stormRange = s.bladeStorm.range;
             dual.stormCooldown = s.bladeStorm.cooldown;
+        }
+
+        // 전투밸런스 기획서 §4.2: R 쿨타임 3.2 → 5초(설정 파일). 밸런스 시트보다 우선.
+        if (dual != null)
+        {
+            dual.stormCooldown = BalanceCfg.skills.rCooldown;
             dual.stormDamageTickCount = Mathf.Clamp(s.bladeStorm.stormHitTicks < 1 ? 5 : s.bladeStorm.stormHitTicks, 1, 12);
         }
     }

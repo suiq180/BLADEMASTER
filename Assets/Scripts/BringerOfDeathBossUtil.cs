@@ -39,9 +39,8 @@ public static class BringerOfDeathBossUtil
                 return sprite;
         }
 #endif
-        Sprite[] sprites = Resources.LoadAll<Sprite>("BM/BringerOfDeathSprites");
-        if (sprites != null && sprites.Length > 0)
-            return sprites[0];
+        // 빌드에선 스프라이트시트를 따로 로드하지 않음 — 첫 스프라이트는 비워 두고,
+        // 소환 직후 AlignBossFeetToGround가 Idle을 재생(anim.Update)하면서 Resources 컨트롤러가 채움.
         return null;
     }
 

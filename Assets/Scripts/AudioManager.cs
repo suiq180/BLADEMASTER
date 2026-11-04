@@ -77,6 +77,8 @@ public class AudioManager : MonoBehaviour
 
     [Header("Enemy SFX")]
     public AudioClip enemyHit;
+    [Tooltip("치명타 소리. 비우면 Resources/BM_Audio/SWORD_28을 피치 1.2로 재생(전투밸런스 기획서 §8.4)")]
+    public AudioClip critHit;
     public AudioClip enemyDeath;
     public AudioClip bossDeath;
 
@@ -246,6 +248,9 @@ public class AudioManager : MonoBehaviour
         TryAssignByName(ref bladeStormSword28, pack, "SWORD_26");
         if (bladeStormSword28 == null)
             bladeStormSword28 = Resources.Load<AudioClip>("BM_Audio/SWORD_26");
+        TryAssignByName(ref critHit, pack, "SWORD_28");
+        if (critHit == null)
+            critHit = Resources.Load<AudioClip>("BM_Audio/SWORD_28");
     }
 
     static void TryAssignByName(ref AudioClip slot, AudioClip[] pack, string exactName)
@@ -457,6 +462,20 @@ public class AudioManager : MonoBehaviour
     }
 
     public void PlayEnemyHit() => PlaySfxThrottled("enemyHit", enemyHit, 0.55f, 0.03f, 0.04f);
+
+    /// 치명타: 짧고 높은 소리 1개. 여러 대상 동시 치명이어도 한 번만(0.05초 간격 제한).
+    public void PlayCritHit()
+    {
+        if (critHit == null || sfxSources == null || sfxSources.Length == 0) return;
+        float now = Time.time;
+        if (lastPlayedAt.TryGetValue("critHit", out float last) && now - last < 0.05f) return;
+        lastPlayedAt["critHit"] = now;
+        AudioSource src = sfxSources[nextSfxIndex];
+        nextSfxIndex = (nextSfxIndex + 1) % sfxSources.Length;
+        src.pitch = 1.2f;
+        src.volume = Mathf.Clamp01(masterVolume * sfxVolume * 0.8f);
+        src.PlayOneShot(critHit);
+    }
     public void PlayEnemyDeath() => PlaySfxThrottled("enemyDeath", enemyDeath, 0.85f, 0.02f, 0.05f);
     public void PlayBossDeath() => PlaySfx(bossDeath, 1f, 0f);
     public void PlayWaveStart() => PlaySfx(waveStart, 0.9f, 0f);

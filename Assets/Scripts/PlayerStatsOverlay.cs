@@ -92,7 +92,7 @@ public class PlayerStatsOverlay : MonoBehaviour
         GUILayout.Label("PLAYER STATS", titleStyle);
         GUILayout.Space(6f);
         GUILayout.Label($"HP: {player.CurrentHealth} / {player.maxHealth}", valueStyle);
-        GUILayout.Label($"ATK: {player.attackDamage}", valueStyle);
+        GUILayout.Label($"ATK: {player.Attack}  치명 {player.CritChance * 100f:0.#}%", valueStyle);
         GUILayout.Label($"STA: {Mathf.RoundToInt(player.CurrentStamina)} / {Mathf.RoundToInt(player.MaxStamina)}", valueStyle);
 
         if (player.HpRegenPerSecond > 0.05f || player.FlatDamageAbsorb > 0 ||

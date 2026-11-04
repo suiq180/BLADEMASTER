@@ -248,6 +248,7 @@ public class BladeBoltEnergyVfx : MonoBehaviour
         if (CachedAdditiveMat != null)
             return CachedAdditiveMat;
 
+        // 셰이더는 Resources/BM_Shaders에 있어 빌드에 항상 포함됨 → 빌드에서도 Shader.Find로 찾힘
         Shader sh = Shader.Find("BladeMaster/ParticlesAdditive2D");
         if (sh == null)
             sh = Shader.Find("Particles/Standard Unlit");

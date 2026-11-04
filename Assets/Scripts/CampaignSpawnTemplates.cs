@@ -158,6 +158,10 @@ public static class CampaignSpawnTemplates
         if (clone.TryGetComponent<SpriteRenderer>(out var sr))
             sr.color = tint;
 
+        // 체력바 테두리 구분용(금색 정예 / 빨간 크림슨)
+        var marker = clone.GetComponent<EliteMarker>() ?? clone.AddComponent<EliteMarker>();
+        marker.kind = tint.g < 0.5f ? EliteMarker.Kind.Crimson : EliteMarker.Kind.Elite;
+
         if (clone.TryGetComponent<EnemyAI>(out var ground))
         {
             ground.maxHealth = Mathf.Max(1, Mathf.RoundToInt(ground.maxHealth * hpMul));
