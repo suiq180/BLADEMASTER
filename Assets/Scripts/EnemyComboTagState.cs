@@ -123,10 +123,10 @@ public class EnemyComboTagState : MonoBehaviour
         switch (reaction.Archetype)
         {
             case ComboArchetype.Execute:
-                EnemyDamageBridge.ApplyDamage(gameObject, bonus);
+                EnemyDamageBridge.ApplyDamage(gameObject, new DamageInfo(bonus, DamageSource.Reaction), out _);
                 break;
             case ComboArchetype.Burst:
-                EnemyDamageBridge.ApplyDamage(gameObject, bonus);
+                EnemyDamageBridge.ApplyDamage(gameObject, new DamageInfo(bonus, DamageSource.Reaction), out _);
                 SplashDamage(Mathf.Max(1, Mathf.RoundToInt(bonus * 0.5f)), reaction.Radius, int.MaxValue);
                 break;
             case ComboArchetype.Chain:
@@ -179,7 +179,7 @@ public class EnemyComboTagState : MonoBehaviour
             if (root == gameObject) continue;
             if (!struckRoots.Add(root)) continue;
 
-            if (EnemyDamageBridge.ApplyDamage(root, dmg))
+            if (EnemyDamageBridge.ApplyDamage(root, new DamageInfo(dmg, DamageSource.Reaction), out _))
                 hitCount++;
         }
     }

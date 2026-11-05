@@ -22,10 +22,10 @@ public static class CampaignSpawnTemplates
     public static GameObject FlyingEye => flyingEye ??= FindOrCreateFlyingEye();
     public static GameObject Goblin => goblin ??= FindOrCreateGoblin();
 
-    public static GameObject EliteSkeleton => CreateEliteVariant(Skeleton, new Color(1f, 0.86f, 0.42f), 1.35f, 1.15f);
-    public static GameObject EliteFlyingEye => CreateEliteVariant(FlyingEye, new Color(1f, 0.86f, 0.42f), 1.3f, 1.1f);
-    public static GameObject EliteGoblin => CreateEliteVariant(Goblin, new Color(1f, 0.86f, 0.42f), 1.35f, 1.12f);
-    public static GameObject CrimsonGoblin => CreateEliteVariant(Goblin, new Color(1f, 0.35f, 0.35f), 1.5f, 1.2f);
+    public static GameObject EliteSkeleton => CreateEliteVariant(Skeleton, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject EliteFlyingEye => CreateEliteVariant(FlyingEye, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject EliteGoblin => CreateEliteVariant(Goblin, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject CrimsonGoblin => CreateEliteVariant(Goblin, new Color(1f, 0.35f, 0.35f), EliteMarker.Kind.Crimson);
 
     static GameObject FindTemplate(string objectName)
     {
@@ -146,7 +146,9 @@ public static class CampaignSpawnTemplates
         return go;
     }
 
-    static GameObject CreateEliteVariant(GameObject source, Color tint, float hpMul, float scaleMul)
+    /// 정예 복제본은 색·크기·EliteMarker만 정한다. 체력·공격·DEF·XP 배율은 스폰 때
+    /// CombatBalance.ApplyToSpawnedEnemy가 EliteMarker를 보고 한 번만 적용(기획서 §6.2, B-2).
+    static GameObject CreateEliteVariant(GameObject source, Color tint, EliteMarker.Kind kind)
     {
         if (source == null)
             return null;
@@ -158,21 +160,12 @@ public static class CampaignSpawnTemplates
         if (clone.TryGetComponent<SpriteRenderer>(out var sr))
             sr.color = tint;
 
-        if (clone.TryGetComponent<EnemyAI>(out var ground))
-        {
-            ground.maxHealth = Mathf.Max(1, Mathf.RoundToInt(ground.maxHealth * hpMul));
-            ground.attackDamage = Mathf.Max(1, Mathf.RoundToInt(ground.attackDamage * 1.1f));
-        }
+        // 체력바 테두리 구분용(금색 정예 / 빨간 크림슨)
+        var marker = clone.GetComponent<EliteMarker>() ?? clone.AddComponent<EliteMarker>();
+        marker.kind = kind;
 
-        if (clone.TryGetComponent<EnemyFlyingEyeAI>(out var eye))
-            eye.maxHealth = Mathf.Max(1, Mathf.RoundToInt(eye.maxHealth * hpMul));
-
-        if (clone.TryGetComponent<EnemyDashAI>(out var dash))
-        {
-            dash.maxHealth = Mathf.Max(1, Mathf.RoundToInt(dash.maxHealth * hpMul));
-            dash.contactDamage = Mathf.Max(1, Mathf.RoundToInt(dash.contactDamage * 1.15f));
-        }
-
+        var cfg = CombatBalanceConfig.Active;
+        float scaleMul = kind == EliteMarker.Kind.Crimson ? cfg.crimson.scaleMult : cfg.elite.scaleMult;
         clone.transform.localScale = source.transform.localScale * scaleMul;
         return clone;
     }

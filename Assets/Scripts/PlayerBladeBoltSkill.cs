@@ -196,10 +196,10 @@ public class PlayerBladeBoltSkill : MonoBehaviour
     int EffectiveBoltDamage()
     {
         EnsureGates();
-        if (gates == null || !gates.bladeBoltUnlocked) return damage;
-        int lvl = Mathf.Max(1, gates.bladeBoltSkillLevel);
-        float gdm = SkillTierUtil.GlobalDamageMultiplier(gates.bladeBoltTier);
-        return Mathf.Max(1, Mathf.RoundToInt(damage * (1f + 0.1f * (lvl - 1)) * gdm));
+        // ATK × W계수(300%) × 등급배율 × 레벨배율(전투밸런스 기획서 §4). 옛 damage 필드는 안 씀.
+        SkillTier tier = gates != null && gates.bladeBoltUnlocked ? gates.bladeBoltTier : SkillTier.Common;
+        int lvl = gates != null ? Mathf.Max(1, gates.bladeBoltSkillLevel) : 1;
+        return CombatBalance.SkillRaw(CombatBalanceConfig.Active.skills.wCoef, tier, lvl);
     }
 
     public bool TryCast()

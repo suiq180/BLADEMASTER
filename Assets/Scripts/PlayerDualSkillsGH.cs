@@ -135,9 +135,9 @@ public class PlayerDualSkillsGH : MonoBehaviour
     {
         EnsureGates();
         if (gates == null || !gates.bladeStormUnlocked) return stormDamage;
+        // 틱당 원시피해 = ATK × R계수(90%) × 등급배율(늘 전설 1.6) × 레벨배율(전투밸런스 기획서 §4)
         int lvl = Mathf.Max(1, gates.bladeStormSkillLevel);
-        float gm = SkillTierUtil.GlobalDamageMultiplier(gates.bladeStormTier);
-        return Mathf.Max(1, Mathf.RoundToInt(stormDamage * (1f + 0.1f * (lvl - 1)) * gm));
+        return CombatBalance.SkillRaw(CombatBalanceConfig.Active.skills.rCoef, gates.bladeStormTier, lvl);
     }
 
     IEnumerator CoStormCast()
@@ -277,7 +277,7 @@ public class PlayerDualSkillsGH : MonoBehaviour
             GameObject root = col.transform.root.gameObject;
             if (!struckRoots.Add(root)) continue;
 
-            if (EnemyDamageBridge.ApplyDamage(root, damage, ComboTag.Shatter, out bool wasBoss))
+            if (EnemyDamageBridge.ApplyDamage(root, new DamageInfo(damage, DamageSource.R), ComboTag.Shatter, out bool wasBoss))
                 PlayerController.Instance?.NotifyCombatHit(wasBoss);
         }
     }

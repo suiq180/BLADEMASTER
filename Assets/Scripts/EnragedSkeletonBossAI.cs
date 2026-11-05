@@ -8,10 +8,12 @@ using UnityEngine;
 /// 주기적 잡몹 소환(기존 CampaignSpawnTemplates 재사용)을 추가해 같은 스켈레톤이어도 다른 싸움이 되게 한다.
 /// 새 아트·애니메이션 불필요 — 틴트·소환 링은 전부 코드로 생성.
 /// </summary>
-public class EnragedSkeletonBossAI : MonoBehaviour
+public class EnragedSkeletonBossAI : MonoBehaviour, IEnemyHealth
 {
     [Header("Stats")]
     public int maxHealth = 220;
+    [Tooltip("방어력(전투밸런스 기획서 §2). 피해 × (1 − DEF/(DEF+100)). 단계 1에서는 0")]
+    public int defense = 0;
     public float moveSpeed = 2f;
     public float attackRange = 1.5f;
     public float attackCooldown = 2f;
@@ -335,6 +337,19 @@ public class EnragedSkeletonBossAI : MonoBehaviour
     {
         isAttacking = false;
     }
+
+    // IEnemyHealth — 피해는 EnemyDamageBridge를 거쳐 들어옴
+    public int CurrentHealth => currentHealth;
+    public int MaxHealth => maxHealth;
+    public void SetMaxHealth(int max, bool refill)
+    {
+        maxHealth = Mathf.Max(1, max);
+        currentHealth = refill ? maxHealth : Mathf.Min(currentHealth, maxHealth);
+    }
+    public int Defense => defense;
+    public bool IsDead => isDead;
+    public bool IsBoss => true;
+    public bool IsEnraged => isEnraged;
 
     public void TakeDamage(int damage)
     {

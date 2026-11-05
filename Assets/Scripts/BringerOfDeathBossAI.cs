@@ -6,7 +6,7 @@ using UnityEngine;
 /// Bringer Of Death — Idle/Walk/Attack/Cast/Spell/Hurt/Death (NoEffect 클립 우선).
 /// </summary>
 [DisallowMultipleComponent]
-public class BringerOfDeathBossAI : MonoBehaviour
+public class BringerOfDeathBossAI : MonoBehaviour, IEnemyHealth
 {
     public enum SkillKind
     {
@@ -17,6 +17,8 @@ public class BringerOfDeathBossAI : MonoBehaviour
 
     [Header("Stats")]
     public int maxHealth = 1800;
+    [Tooltip("방어력(전투밸런스 기획서 §2). 피해 × (1 − DEF/(DEF+100)). 단계 1에서는 0")]
+    public int defense = 0;
     public float moveSpeed = 2.4f;
     public float meleeRange = 2.4f;
     public float castRange = 8f;
@@ -422,6 +424,18 @@ public class BringerOfDeathBossAI : MonoBehaviour
         else
             rb.constraints = moveConstraints;
     }
+
+    // IEnemyHealth — 피해는 EnemyDamageBridge를 거쳐 들어옴
+    public int CurrentHealth => currentHealth;
+    public int MaxHealth => maxHealth;
+    public void SetMaxHealth(int max, bool refill)
+    {
+        maxHealth = Mathf.Max(1, max);
+        currentHealth = refill ? maxHealth : Mathf.Min(currentHealth, maxHealth);
+    }
+    public int Defense => defense;
+    public bool IsDead => isDead;
+    public bool IsBoss => true;
 
     public void TakeDamage(int damage)
     {

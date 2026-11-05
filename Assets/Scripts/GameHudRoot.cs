@@ -636,7 +636,8 @@ public class GameHudRoot : MonoBehaviour
             "현재 스탯\n" +
             $"체력 {pc.CurrentHealth}/{pc.maxHealth}\n" +
             $"스태미나 {pc.CurrentStamina:0}/{pc.MaxStamina:0}\n" +
-            $"공격력 {pc.attackDamage}   공격속도+ {pc.AttackSpeedBonusPercent:0.#}%\n" +
+            $"공격력 {pc.AttackPower}   공격속도+ {pc.AttackSpeedBonusPercent:0.#}%\n" +
+            $"치명 {pc.CritChance * 100f:0.#}% · {pc.CritDamage * 100f:0}%   관통 {pc.DefensePenetration * 100f:0}%\n" +
             $"초당회복+ {pc.HpRegenPerSecond:0.#}   피해흡수+ {pc.FlatDamageAbsorb}\n" +
             $"피해감소+ {pc.IncomingDamageReductionBonusPercent:0.#}%";
     }

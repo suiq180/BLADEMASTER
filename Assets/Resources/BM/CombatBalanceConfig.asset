@@ -1,0 +1,139 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be5b058d08c62d242a35c39a05211b9b, type: 3}
+  m_Name: CombatBalanceConfig
+  m_EditorClassIdentifier: Assembly-CSharp::CombatBalanceConfig
+  formula:
+    defenseConstant: 100
+    variance: 0.05
+    varianceEnabled: 0
+  player:
+    maxHealth: 140
+    maxHealthPerLevel: 5
+    attack: 20
+    attackPerLevel: 1
+    critChance: 0.05
+    critDamage: 1.5
+    defensePenetration: 0
+    potionHealPercent: 0.3
+    potionCooldown: 10
+    waveClearHealPercent: 0.35
+  skills:
+    tierMultiplier:
+    - 1
+    - 1.15
+    - 1.35
+    - 1.6
+    levelBonusPerLevel: 0.08
+    basicCoef: 1
+    qCoef: 2.4
+    wCoef: 3
+    eCoef: 3.2
+    rCoef: 0.9
+    rCooldown: 5
+  stats:
+    critChancePerStack: 0.05
+    critChanceCap: 0.8
+    critChanceUnlockLevel: 3
+    critDamagePerStack: 0.2
+    critDamageUnlockLevel: 3
+    penetrationPerStack: 0.08
+    penetrationCap: 0.64
+    penetrationUnlockLevel: 4
+    attackPerStack: 3
+    damageTakenMultPerStack: 0.95
+    absorbPerStack: 3
+    absorbMinDamagePercent: 0.25
+    attackSpeedPerStack: 5
+    attackSpeedCap: 60
+    moveSpeedPerStack: 5
+    moveSpeedCap: 40
+    staminaCostMultPerStack: 0.9
+    weightAttack: 3
+    weightSurvival: 2
+    weightUtility: 1
+  monsters:
+  - id: Skeleton
+    health: 50
+    attack: 10
+    defense: 10
+    xp: 8
+  - id: FlyingEye
+    health: 35
+    attack: 9
+    defense: 0
+    xp: 9
+  - id: Goblin
+    health: 60
+    attack: 14
+    defense: 20
+    xp: 11
+  - id: Ranged
+    health: 45
+    attack: 8
+    defense: 5
+    xp: 11
+  elite:
+    healthMult: 1.6
+    attackMult: 1.2
+    scaleMult: 1.12
+    defenseAdd: 15
+    xpMult: 2
+    fixedXp: 0
+  crimson:
+    healthMult: 2.2
+    attackMult: 1.35
+    scaleMult: 1.2
+    defenseAdd: 30
+    xpMult: 1
+    fixedXp: 30
+  scaling:
+    healthPerWave: 0.06
+    attackPerWave: 0.04
+    stageHealth:
+    - 1
+    - 1.4
+    - 1.9
+    stageAttack:
+    - 1
+    - 1.2
+    - 1.4
+    stageDefense: 000000000a00000014000000
+    stageXp:
+    - 1
+    - 1.4
+    - 1.9
+  bosses:
+  - name: "\uD574\uACE8 \uAD70\uC8FC"
+    health: 2800
+    attackA: 16
+    attackB: 32
+    defense: 50
+    xp: 200
+    targetKillSeconds: {x: 60, y: 80}
+  - name: "\uC2A4\uCF08\uB808\uD1A4 \uBCF4\uC2A4"
+    health: 4500
+    attackA: 22
+    attackB: 40
+    defense: 60
+    xp: 280
+    targetKillSeconds: {x: 70, y: 90}
+  - name: "\uB370\uC2A4 \uBE0C\uB9C1\uC5B4"
+    health: 6500
+    attackA: 36
+    attackB: 30
+    defense: 80
+    xp: 380
+    targetKillSeconds: {x: 80, y: 110}
+  xp:
+    baseXp: 15
+    exponent: 1.2

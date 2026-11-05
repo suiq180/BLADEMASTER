@@ -14,13 +14,12 @@ public static class RunLevelState
     /// <summary>레벨업 1회 이상 발생 시 최종 레벨과 함께 1번 호출. 연속 레벨업은 PendingLevelUps 큐로 소비.</summary>
     public static event Action<int> LeveledUp;
 
-    // 4주차 밸런스에서 튜닝할 곡선 파라미터. 필요 XP = BaseXp * level^Exponent.
-    const int BaseXp = 20;
-    const float Exponent = 1.35f;
+    // 필요 XP = base × level^exponent. 값은 CombatBalanceConfig.xp(전투밸런스 기획서 §7: 15 × L^1.2).
 
     public static int Level { get; private set; } = 1;
     public static int XpIntoLevel { get; private set; }
-    public static int XpToNext { get; private set; } = XpForLevel(1);
+    // 정적 초기화에서는 에셋을 읽지 않는다(ResetOnLoad·Clear에서 설정값으로 다시 계산).
+    public static int XpToNext { get; private set; } = 15;
 
     // 2026-10-07 버그수정(코드 리뷰): 그냥 개수(int)만 세면 한 번의 AddXp로 여러 레벨을 뛸 때
     // (예: 보스 처치) 큐에 쌓인 보상 패널들이 전부 "현재(=최종) 레벨"을 읽어가서 레벨2/3 전용
@@ -44,8 +43,11 @@ public static class RunLevelState
         LeveledUp = null;
     }
 
-    static int XpForLevel(int level) =>
-        Mathf.Max(1, Mathf.RoundToInt(BaseXp * Mathf.Pow(Mathf.Max(1, level), Exponent)));
+    static int XpForLevel(int level)
+    {
+        var c = CombatBalanceConfig.Active.xp;
+        return Mathf.Max(1, Mathf.RoundToInt(c.baseXp * Mathf.Pow(Mathf.Max(1, level), c.exponent)));
+    }
 
     public static void AddXp(int amount)
     {

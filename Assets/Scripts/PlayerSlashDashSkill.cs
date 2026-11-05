@@ -114,7 +114,8 @@ public class PlayerSlashDashSkill : MonoBehaviour
     [Range(0f, 1f)]
     [InspectorName("전설 치명타 확률")]
     public float legendaryCritChance = 0.12f;
-    [InspectorName("전설 치명타 배율")]
+    [Tooltip("2026-11-04부터 치명 배율은 플레이어 치명 피해 스탯을 씀 — 이 값은 쓰지 않음")]
+    [InspectorName("(미사용) 전설 치명타 배율")]
     public float legendaryCritMultiplier = 1.52f;
 
     float lastCastTime = -999f;
@@ -187,13 +188,6 @@ public class PlayerSlashDashSkill : MonoBehaviour
         int lvl = Mathf.Max(1, gates.slashDashSkillLevel);
         SkillTier t = gates.slashDashTier;
 
-        float dmgTier = t switch
-        {
-            SkillTier.Rare => 1.12f,
-            SkillTier.Epic => 1.28f,
-            SkillTier.Legendary => 1.45f,
-            _ => 1f
-        };
         float radTier = t switch
         {
             SkillTier.Rare => 1.12f,
@@ -202,11 +196,11 @@ public class PlayerSlashDashSkill : MonoBehaviour
             _ => 1f
         };
 
-        float lvlMul = 1f + 0.08f * (lvl - 1);
-        float evolutionMul = lvl >= 5 ? 1.1f : 1f;
+        float evolutionMul = lvl >= 5 ? 1.1f : 1f;   // Lv5 "진화" 보너스는 기존 기능이라 유지
         float radLvl = 1f + 0.02f * (lvl - 1);
 
-        effDamage = Mathf.Max(1, Mathf.RoundToInt(damage * dmgTier * lvlMul * evolutionMul));
+        // 1타당 원시피해 = ATK × E계수(320%) × 등급배율 × 레벨배율(전투밸런스 기획서 §4). 에픽부터 대상당 2회.
+        effDamage = Mathf.Max(1, Mathf.RoundToInt(CombatBalance.SkillRaw(CombatBalanceConfig.Active.skills.eCoef, t, lvl) * evolutionMul));
         effRadius = sweepRadius * radTier * radLvl;
         effSweepForward = sweepForwardOffset * (1f + 0.035f * SkillTierUtil.TierRank(t));
         doubleSweepMid = SkillTierUtil.TierAtLeast(t, SkillTier.Epic);
@@ -321,6 +315,7 @@ public class PlayerSlashDashSkill : MonoBehaviour
 
         player.SetSkillDrivesRigidbodyMovement(true);
         fixedFrameCounter = 0;
+        ApplyProgressionFromUnlocks();   // 공격력이 레벨업·스탯으로 바뀌므로 시전마다 피해를 다시 계산
         PlaySkillAnim();
         savedAnimSpeed = animator != null ? animator.speed : 1f;
         animSpeedBoosted = animator != null;
@@ -420,11 +415,11 @@ public class PlayerSlashDashSkill : MonoBehaviour
 
     void DealSlashDamageToRoot(GameObject root, int baseDamageAmount, bool applyBleed)
     {
-        int d = baseDamageAmount;
-        if (legendaryCritAllowed && legendaryCritChance > 0f && Random.value < legendaryCritChance)
-            d = Mathf.Max(1, Mathf.RoundToInt(baseDamageAmount * legendaryCritMultiplier));
+        // E 전설 보정: 치명 확률 +legendaryCritChance(플레이어 치명 판정에 더함). 치명 배율은 플레이어 치명 피해.
+        var info = new DamageInfo(baseDamageAmount, DamageSource.E);
+        if (legendaryCritAllowed) info.bonusCritChance = legendaryCritChance;
 
-        if (EnemyDamageBridge.ApplyDamage(root, d, ComboTag.Shock, out bool wasBoss))
+        if (EnemyDamageBridge.ApplyDamage(root, info, ComboTag.Shock, out bool wasBoss))
             player?.NotifyCombatHit(wasBoss);
         if (applyBleed && bleedEnabled)
             EnemyBleedDot.TryApply(root, bleedPerTick, bleedTickCount, bleedIntervalSeconds);

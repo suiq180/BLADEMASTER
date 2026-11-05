@@ -16,7 +16,11 @@ public enum StatOfferKind
     DamageAbsorbPlus3,
     IncomingDamageDown5Pct,
     StaminaCostDown10Pct,
-    AttackDamagePlus4
+    AttackDamagePlus4,
+    // 전투밸런스 기획서 §5.1 신규 스탯(2026-11-04). 직렬화 호환을 위해 항상 끝에 추가.
+    CritChancePlus5Pct,
+    CritDamagePlus20Pct,
+    PenetrationPlus8Pct
 }
 
 public enum SkillOfferKind
@@ -251,22 +255,114 @@ public class WaveBonusManager : MonoBehaviour
         };
     }
 
-    static List<StatOfferKind> NewShuffledFullStatList()
+    static readonly StatOfferKind[] AllStats =
     {
-        var types = new List<StatOfferKind>
+        StatOfferKind.MaxHealthPlus20,
+        StatOfferKind.MaxStaminaPlus15,
+        StatOfferKind.MoveSpeedPlus5Pct,
+        StatOfferKind.AttackSpeedPlus5Pct,
+        StatOfferKind.HpRegenPlus1PerSec,
+        StatOfferKind.DamageAbsorbPlus3,
+        StatOfferKind.IncomingDamageDown5Pct,
+        StatOfferKind.StaminaCostDown10Pct,
+        StatOfferKind.AttackDamagePlus4,
+        StatOfferKind.CritChancePlus5Pct,
+        StatOfferKind.CritDamagePlus20Pct,
+        StatOfferKind.PenetrationPlus8Pct
+    };
+
+    /// 스탯 후보를 가중치 비복원 추출 순서로 돌려준다(§5.1 등장 레벨, §5.3 가중치, 상한 도달 스탯 제외).
+    /// 앞에서부터 쓰면 한 번의 3택 안에서 같은 스탯이 두 번 나오지 않는다.
+    List<StatOfferKind> NewShuffledFullStatList()
+    {
+        var pool = new List<StatOfferKind>();
+        var weights = new List<float>();
+        foreach (StatOfferKind k in AllStats)
         {
-            StatOfferKind.MaxHealthPlus20,
-            StatOfferKind.MaxStaminaPlus15,
-            StatOfferKind.MoveSpeedPlus5Pct,
-            StatOfferKind.AttackSpeedPlus5Pct,
-            StatOfferKind.HpRegenPlus1PerSec,
-            StatOfferKind.DamageAbsorbPlus3,
-            StatOfferKind.IncomingDamageDown5Pct,
-            StatOfferKind.StaminaCostDown10Pct,
-            StatOfferKind.AttackDamagePlus4
+            float w = StatOfferWeight(k);
+            if (w <= 0f) continue;
+            pool.Add(k);
+            weights.Add(w);
+        }
+
+        // 후보가 3개 미만이면(거의 모든 스탯이 상한) 상한 무시하고 기본 스탯으로 채운다.
+        if (pool.Count < 3)
+        {
+            foreach (StatOfferKind k in AllStats)
+            {
+                if (pool.Contains(k) || !IsStatUnlocked(k)) continue;
+                pool.Add(k);
+                weights.Add(1f);
+            }
+        }
+
+        var ordered = new List<StatOfferKind>(pool.Count);
+        while (pool.Count > 0)
+        {
+            float total = 0f;
+            for (int i = 0; i < weights.Count; i++) total += weights[i];
+            float roll = UnityEngine.Random.value * total;
+            int pick = weights.Count - 1;
+            for (int i = 0; i < weights.Count; i++)
+            {
+                roll -= weights[i];
+                if (roll < 0f) { pick = i; break; }
+            }
+            ordered.Add(pool[pick]);
+            pool.RemoveAt(pick);
+            weights.RemoveAt(pick);
+        }
+        return ordered;
+    }
+
+    static bool IsStatUnlocked(StatOfferKind k)
+    {
+        var s = CombatBalanceConfig.Active.stats;
+        return k switch
+        {
+            StatOfferKind.CritChancePlus5Pct => RunLevelState.Level >= s.critChanceUnlockLevel,
+            StatOfferKind.CritDamagePlus20Pct => RunLevelState.Level >= s.critDamageUnlockLevel,
+            StatOfferKind.PenetrationPlus8Pct => RunLevelState.Level >= s.penetrationUnlockLevel,
+            _ => true
         };
-        Shuffle(types);
-        return types;
+    }
+
+    bool IsStatCapped(StatOfferKind k)
+    {
+        if (cachedPlayer == null) return false;
+        return k switch
+        {
+            StatOfferKind.CritChancePlus5Pct => cachedPlayer.IsCritChanceCapped,
+            StatOfferKind.PenetrationPlus8Pct => cachedPlayer.IsPenetrationCapped,
+            StatOfferKind.AttackSpeedPlus5Pct => cachedPlayer.IsAttackSpeedCapped,
+            StatOfferKind.MoveSpeedPlus5Pct => cachedPlayer.IsMoveSpeedCapped,
+            _ => false
+        };
+    }
+
+    /// 0이면 후보에서 뺀다.
+    float StatOfferWeight(StatOfferKind k)
+    {
+        if (!IsStatUnlocked(k) || IsStatCapped(k)) return 0f;
+        var s = CombatBalanceConfig.Active.stats;
+        switch (k)
+        {
+            case StatOfferKind.AttackDamagePlus4:
+            case StatOfferKind.CritChancePlus5Pct:
+            case StatOfferKind.PenetrationPlus8Pct:
+            case StatOfferKind.AttackSpeedPlus5Pct:
+                return s.weightAttack;
+            case StatOfferKind.CritDamagePlus20Pct:
+                // 치명 확률을 1스택 이상 가졌으면 가중치 2배
+                return s.weightAttack * (cachedPlayer != null && cachedPlayer.HasCritChanceStat ? 2f : 1f);
+            case StatOfferKind.MaxHealthPlus20:
+            case StatOfferKind.IncomingDamageDown5Pct:
+            case StatOfferKind.DamageAbsorbPlus3:
+            case StatOfferKind.HpRegenPlus1PerSec:
+                return s.weightSurvival;
+            default:
+                return s.weightUtility;
+        }
     }
 
     bool TryPickRandomSkillOffer(HashSet<SkillOfferKind> excludeKinds, SkillTier tier, out WaveBonusOffer offer)
@@ -430,16 +526,18 @@ public class WaveBonusManager : MonoBehaviour
             if (!SkillTestSession.FreezeWaveProgression && RunInventoryState.TryFindStatSlot(offer.stat, out int slot))
             {
                 int stacks = RunInventoryState.GetSlot(slot).EffectiveStacks;
-                return $"{FormatOfferLabelFallback(offer)}  <color=#FFD27A>[중첩 x{stacks} → x{stacks + 1}]</color>";
+                return $"{FormatOfferLabelFallback(offer)}  <color=#FFD27A>[중첩 x{stacks} → x{stacks + 1}]</color>" + CappedTag(offer.stat);
             }
 
-            return FormatOfferLabelFallback(offer);
+            return FormatOfferLabelFallback(offer) + CappedTag(offer.stat);
         }
 
         bool up = SkillAlreadyHeld(offer);
         string upTag = up ? "강화" : "습득";
         return $"{FormatOfferLabelFallback(offer)} [{upTag}]";
     }
+
+    string CappedTag(StatOfferKind k) => IsStatCapped(k) ? "  <color=#9AA4B2>[최대]</color>" : "";
 
     static string FormatOfferLabelFallback(WaveBonusOffer offer)
     {
@@ -455,7 +553,10 @@ public class WaveBonusManager : MonoBehaviour
                 StatOfferKind.DamageAbsorbPlus3 => "피해 흡수 +3",
                 StatOfferKind.IncomingDamageDown5Pct => "받는 피해 -5%",
                 StatOfferKind.StaminaCostDown10Pct => "스태미나 소모 -10%",
-                StatOfferKind.AttackDamagePlus4 => "평타 데미지 +4",
+                StatOfferKind.AttackDamagePlus4 => "공격력 +3",
+                StatOfferKind.CritChancePlus5Pct => "치명 확률 +5%",
+                StatOfferKind.CritDamagePlus20Pct => "치명 피해 +20%",
+                StatOfferKind.PenetrationPlus8Pct => "방어 관통 +8%",
                 _ => offer.stat.ToString()
             };
         }
@@ -497,7 +598,7 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.IncreaseMaxStamina(15f);
                 break;
             case StatOfferKind.MoveSpeedPlus5Pct:
-                cachedPlayer.moveSpeed *= 1.05f;
+                cachedPlayer.AddMoveSpeedBonusPercent(5f);
                 break;
             case StatOfferKind.AttackSpeedPlus5Pct:
                 cachedPlayer.AddAttackSpeedBonusPercent(5f);
@@ -515,7 +616,16 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.AddStaminaCostReductionPercent(10f);
                 break;
             case StatOfferKind.AttackDamagePlus4:
-                cachedPlayer.attackDamage += 4;
+                cachedPlayer.AddAttack(CombatBalanceConfig.Active.stats.attackPerStack);   // 공격력 +3(평타·스킬 전부)
+                break;
+            case StatOfferKind.CritChancePlus5Pct:
+                cachedPlayer.AddCritChance(CombatBalanceConfig.Active.stats.critChancePerStack);
+                break;
+            case StatOfferKind.CritDamagePlus20Pct:
+                cachedPlayer.AddCritDamage(CombatBalanceConfig.Active.stats.critDamagePerStack);
+                break;
+            case StatOfferKind.PenetrationPlus8Pct:
+                cachedPlayer.AddDefensePenetration(CombatBalanceConfig.Active.stats.penetrationPerStack);
                 break;
         }
     }
@@ -537,7 +647,7 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.IncreaseMaxStamina(-15f);
                 break;
             case StatOfferKind.MoveSpeedPlus5Pct:
-                cachedPlayer.moveSpeed /= 1.05f;
+                cachedPlayer.AddMoveSpeedBonusPercent(-5f);
                 break;
             case StatOfferKind.AttackSpeedPlus5Pct:
                 cachedPlayer.AddAttackSpeedBonusPercent(-5f);
@@ -555,7 +665,16 @@ public class WaveBonusManager : MonoBehaviour
                 cachedPlayer.AddStaminaCostReductionPercent(-10f);
                 break;
             case StatOfferKind.AttackDamagePlus4:
-                cachedPlayer.attackDamage = Mathf.Max(1, cachedPlayer.attackDamage - 4);
+                cachedPlayer.AddAttack(-CombatBalanceConfig.Active.stats.attackPerStack);
+                break;
+            case StatOfferKind.CritChancePlus5Pct:
+                cachedPlayer.AddCritChance(-CombatBalanceConfig.Active.stats.critChancePerStack);
+                break;
+            case StatOfferKind.CritDamagePlus20Pct:
+                cachedPlayer.AddCritDamage(-CombatBalanceConfig.Active.stats.critDamagePerStack);
+                break;
+            case StatOfferKind.PenetrationPlus8Pct:
+                cachedPlayer.AddDefensePenetration(-CombatBalanceConfig.Active.stats.penetrationPerStack);
                 break;
         }
     }

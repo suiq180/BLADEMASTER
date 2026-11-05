@@ -65,6 +65,10 @@ public class StageManager : MonoBehaviour
 
     int currentStageIndex;
     int currentKillCount;
+
+    /// 웨이브 시작/클리어 알림(판 기록 BalanceRunLog용). 인자: 웨이브 번호(0부터), 보스 웨이브 여부, (클리어 시) 처치 수.
+    public static event System.Action<int, bool> WaveStarted;
+    public static event System.Action<int, bool, int> WaveCleared;
     bool stageCleared;
     bool isTransitioning;
     string campaignDisplayName = "";
@@ -264,6 +268,8 @@ public class StageManager : MonoBehaviour
         bool bossWave = IsBossWaveIndex(index);
         activeWaveSpawner = null;
         tutorialWaveActive = index == 0 && !bossWave && TutorialWaveController.ShouldRun;
+        if (!tutorialWaveActive)
+            WaveStarted?.Invoke(index, bossWave);
 
         if (tutorialWaveActive)
         {
@@ -288,6 +294,7 @@ public class StageManager : MonoBehaviour
                 activeWaveSpawner = spawner;
                 if (spawner != null)
                 {
+                    spawner.currentWaveNumber = index + 1;
                     if (UsesFixedEightWaveTables && fixedWaveSpawnLists != null && index < fixedWaveSpawnLists.Count)
                     {
                         spawner.useWaveScaling = false;
@@ -437,6 +444,7 @@ public class StageManager : MonoBehaviour
             Vector3 spawnPos = new Vector3(6f, groundY, 0f);
             GameObject instance = Instantiate(template, spawnPos, Quaternion.identity);
             instance.SetActive(true);
+            CombatBalance.ApplyToBoss(instance.GetComponent<BringerOfDeathBossAI>(), CombatBalance.CurrentStage);
             MonsterSpawner.AlignBossFeetToGround(instance, groundY);
             return;
         }
@@ -464,6 +472,12 @@ public class StageManager : MonoBehaviour
             sceneBossAi.enabled = !useEnraged;
         if (sceneEnragedBossAi != null)
             sceneEnragedBossAi.enabled = useEnraged;
+
+        // 전투밸런스 §6.4: 켜진 AI에만 보스 수치 적용(스테이지 배율은 이미 들어간 최종값)
+        if (useEnraged)
+            CombatBalance.ApplyToBoss(sceneEnragedBossAi, CombatBalance.CurrentStage);
+        else
+            CombatBalance.ApplyToBoss(sceneBossAi, CombatBalance.CurrentStage);
     }
 
     /// <summary>튜토리얼용 해골 1마리를 플레이어 앞(경기장 안쪽 방향)에 소환. XP 0.
@@ -515,6 +529,7 @@ public class StageManager : MonoBehaviour
         sceneBossAi.enabled = true;
         if (sceneEnragedBossAi != null)
             sceneEnragedBossAi.enabled = false;
+        CombatBalance.ApplyToBoss(sceneBossAi, 1);   // 새 HP(2800) 기준으로 열화
         sceneBossAi.ApplyTutorialScale(multiplier);
         return sceneBossAi;
     }
@@ -603,6 +618,7 @@ public class StageManager : MonoBehaviour
     void StageClear()
     {
         stageCleared = true;
+        WaveCleared?.Invoke(currentStageIndex, IsBossWaveIndex(currentStageIndex), currentKillCount);
 
         foreach (Stage stage in stages)
         {
@@ -635,10 +651,9 @@ public class StageManager : MonoBehaviour
             clearPanel.SetActive(false);
         }
 
-        // 웨이브 클리어 시 풀피 회복은 유지(웨이브 사이 숨돌리기). 레벨업 성장 전환 후
-        // 난이도에 맞는지 4주차 밸런스에서 재검토.
+        // 2026-11-04 전투밸런스 §3: 웨이브 클리어 회복을 풀피 → 최대 체력의 35%(설정 파일)로.
         if (player != null && player.TryGetComponent(out PlayerController controller))
-            controller.HealToFull();
+            controller.Heal(Mathf.RoundToInt(controller.maxHealth * CombatBalanceConfig.Active.player.waveClearHealPercent));
 
         if (AudioManager.Instance != null)
             AudioManager.Instance.PlayWaveClear();

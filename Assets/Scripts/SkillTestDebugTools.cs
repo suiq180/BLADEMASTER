@@ -57,6 +57,16 @@ public class SkillTestDebugTools : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F5)) showStatPanel = !showStatPanel;
         if (Input.GetKeyDown(KeyCode.F6)) showMonsterPanel = !showMonsterPanel;
         if (Input.GetKeyDown(KeyCode.F7)) showSkillPanel = !showSkillPanel;
+
+        PinDummy();
+    }
+
+    void OnEnable() => EnemyDamageBridge.EnemyDamaged += OnEnemyDamaged;
+
+    void OnDisable()
+    {
+        EnemyDamageBridge.EnemyDamaged -= OnEnemyDamaged;
+        DamageCalc.ForceNoVariance = false;
     }
 
     void EnsureStyles()
@@ -241,12 +251,25 @@ public class SkillTestDebugTools : MonoBehaviour
         if (GUILayout.Button("풀스태미나", buttonStyle)) player.RefillStamina();
 
         GUILayout.Space(6f);
-        GUILayout.Label($"이동속도 {player.moveSpeed:0.00}", labelStyle);
-        StatRow("이동속도 ×1.05", () => player.moveSpeed *= 1.05f, () => player.moveSpeed /= 1.05f);
+        GUILayout.Label($"이동속도 {player.moveSpeed:0.00} (+{player.MoveSpeedBonusPercent:0}%)", labelStyle);
+        StatRow("이동속도 5%p", () => player.AddMoveSpeedBonusPercent(5f), () => player.AddMoveSpeedBonusPercent(-5f));
+
+        var stats = CombatBalanceConfig.Active.stats;
+        GUILayout.Space(6f);
+        GUILayout.Label($"공격력 {player.AttackPower} (스탯 +{player.BonusAttack})", labelStyle);
+        StatRow($"공격력 {stats.attackPerStack}", () => player.AddAttack(stats.attackPerStack), () => player.AddAttack(-stats.attackPerStack));
 
         GUILayout.Space(6f);
-        GUILayout.Label($"평타 데미지 {player.attackDamage}", labelStyle);
-        StatRow("평타 데미지 5", () => player.attackDamage += 5, () => player.attackDamage = Mathf.Max(1, player.attackDamage - 5));
+        GUILayout.Label($"치명 확률 {player.CritChance * 100f:0.#}%", labelStyle);
+        StatRow($"치명확률 {stats.critChancePerStack * 100f:0}%p", () => player.AddCritChance(stats.critChancePerStack), () => player.AddCritChance(-stats.critChancePerStack));
+
+        GUILayout.Space(6f);
+        GUILayout.Label($"치명 피해 {player.CritDamage * 100f:0}%", labelStyle);
+        StatRow($"치명피해 {stats.critDamagePerStack * 100f:0}%p", () => player.AddCritDamage(stats.critDamagePerStack), () => player.AddCritDamage(-stats.critDamagePerStack));
+
+        GUILayout.Space(6f);
+        GUILayout.Label($"방어 관통 {player.DefensePenetration * 100f:0}%", labelStyle);
+        StatRow($"관통 {stats.penetrationPerStack * 100f:0}%p", () => player.AddDefensePenetration(stats.penetrationPerStack), () => player.AddDefensePenetration(-stats.penetrationPerStack));
 
         GUILayout.Space(6f);
         GUILayout.Label($"공격속도+ {player.AttackSpeedBonusPercent:0.#}%", labelStyle);
@@ -262,11 +285,11 @@ public class SkillTestDebugTools : MonoBehaviour
 
         GUILayout.Space(6f);
         GUILayout.Label($"받는피해 감소 {player.IncomingDamageReductionBonusPercent:0.#}%", labelStyle);
-        StatRow("피해감소 5%p", () => player.AddIncomingDamageReductionPercent(5f), () => player.AddIncomingDamageReductionPercent(-5f));
+        StatRow("피해감소 1스택", () => player.AddIncomingDamageReductionPercent(5f), () => player.AddIncomingDamageReductionPercent(-5f));
 
         GUILayout.Space(6f);
         GUILayout.Label($"스태미나 소모 감소 {player.StaminaCostReductionBonusPercent:0.#}%", labelStyle);
-        StatRow("소모감소 10%p", () => player.AddStaminaCostReductionPercent(10f), () => player.AddStaminaCostReductionPercent(-10f));
+        StatRow("소모감소 1스택", () => player.AddStaminaCostReductionPercent(10f), () => player.AddStaminaCostReductionPercent(-10f));
 
         GUILayout.EndScrollView();
         GUILayout.EndArea();
@@ -285,7 +308,7 @@ public class SkillTestDebugTools : MonoBehaviour
 
     void DrawMonsterPanel(float x, float y)
     {
-        GUILayout.BeginArea(new Rect(x, y, MonsterPanelW, 520f), panelStyle);
+        GUILayout.BeginArea(new Rect(x, y, MonsterPanelW, 840f), panelStyle);
         GUILayout.Space(6f);
         GUILayout.Label("몬스터 소환 (F6로 닫기)", titleStyle);
 
@@ -305,7 +328,115 @@ public class SkillTestDebugTools : MonoBehaviour
         if (GUILayout.Button("필드 몬스터 전부 제거", buttonStyle))
             ClearFieldMonsters();
 
+        DrawDpsMeter();
+
         GUILayout.EndArea();
+    }
+
+    // ───────── DPS 측정기 (전투밸런스 기획서 §9) ─────────
+
+    const float DpsWindow = 10f;
+    static readonly int[] DummyDefenses = { 0, 10, 50, 80 };
+    GameObject dpsDummy;
+    Vector3 dpsDummyPos;
+    int dpsDummyDefense;
+    readonly System.Collections.Generic.List<(float t, int dmg)> dpsHits = new System.Collections.Generic.List<(float, int)>();
+    long dpsTotal;
+    int dpsHitCount, dpsCritCount;
+    float dpsFirstHit = -1f;
+
+    void DrawDpsMeter()
+    {
+        GUILayout.Space(12f);
+        GUILayout.Label("DPS 측정기 (허수아비)", titleStyle);
+
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("DEF", labelStyle, GUILayout.Width(40f));
+        foreach (int def in DummyDefenses)
+            if (GUILayout.Button(dpsDummy != null && dpsDummyDefense == def ? $"[{def}]" : def.ToString(), buttonStyle))
+                SpawnDpsDummy(def);
+        GUILayout.EndHorizontal();
+
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("기록 초기화", buttonStyle)) ResetDps();
+        if (GUILayout.Button("허수아비 제거", buttonStyle)) { if (dpsDummy != null) Destroy(dpsDummy); ResetDps(); }
+        GUILayout.EndHorizontal();
+
+        if (GUILayout.Button(DamageCalc.ForceNoVariance ? "피해 편차: 끔(측정용)" : "피해 편차: 설정대로", buttonStyle))
+            DamageCalc.ForceNoVariance = !DamageCalc.ForceNoVariance;
+
+        if (dpsDummy == null)
+        {
+            GUILayout.Label("허수아비 없음 — DEF를 골라 세우세요", labelStyle);
+            return;
+        }
+
+        float now = Time.time;
+        dpsHits.RemoveAll(h => now - h.t > DpsWindow);
+        int recent = 0;
+        foreach (var h in dpsHits) recent += h.dmg;
+        // 첫 타격 직후 0초로 나누지 않게 최소 1초로 잼
+        float span = dpsFirstHit < 0f ? 0f : Mathf.Clamp(now - dpsFirstHit, 1f, DpsWindow);
+        float dps = span > 0f ? recent / span : 0f;
+
+        GUILayout.Label($"최근 10초 DPS  {dps:0.0}", labelStyle);
+        GUILayout.Label($"총 피해  {dpsTotal}  ·  타격 {dpsHitCount}회", labelStyle);
+        GUILayout.Label($"치명률  {(dpsHitCount > 0 ? 100f * dpsCritCount / dpsHitCount : 0f):0.0}%", labelStyle);
+        GUILayout.Label($"측정 시간  {(dpsFirstHit < 0f ? 0f : now - dpsFirstHit):0.0}초", labelStyle);
+    }
+
+    void SpawnDpsDummy(int defense)
+    {
+        if (dpsDummy != null) Destroy(dpsDummy);
+        ResetDps();
+        GameObject template = CampaignSpawnTemplates.Skeleton;
+        if (template == null || player == null) return;
+
+        float dir = player.GetComponent<SpriteRenderer>() is SpriteRenderer sr && sr.flipX ? -1f : 1f;
+        dpsDummyPos = player.transform.position + new Vector3(dir * 2.2f, 0.2f, 0f);
+        // 꺼진 부모 아래에서 만들어 Awake(체력 초기화) 전에 값을 바꾼 뒤 꺼냄
+        var holder = new GameObject("DummyHolder");
+        holder.SetActive(false);
+        dpsDummy = Instantiate(template, dpsDummyPos, Quaternion.identity, holder.transform);
+        dpsDummy.name = "[DPS 허수아비]";
+        var enemy = dpsDummy.GetComponent<EnemyAI>();
+        enemy.maxHealth = 10000000;
+        enemy.attackDamage = 0;
+        enemy.moveSpeed = 0f;
+        enemy.defense = defense;
+        dpsDummyDefense = defense;
+        dpsDummy.SetActive(true);
+        dpsDummy.transform.SetParent(null, true);
+        Destroy(holder);
+        if (dpsDummy.TryGetComponent<Collider2D>(out var col)) col.enabled = true;
+        if (dpsDummy.TryGetComponent<Rigidbody2D>(out var rb)) rb.bodyType = RigidbodyType2D.Dynamic;
+        if (dpsDummy.TryGetComponent<Animator>(out var anim)) anim.enabled = true;
+    }
+
+    /// 넉백·스턴으로 밀리지 않게 매 프레임 제자리.
+    void PinDummy()
+    {
+        if (dpsDummy == null) return;
+        dpsDummy.transform.position = dpsDummyPos;
+        if (dpsDummy.TryGetComponent<Rigidbody2D>(out var rb)) rb.linearVelocity = Vector2.zero;
+    }
+
+    void ResetDps()
+    {
+        dpsHits.Clear();
+        dpsTotal = 0;
+        dpsHitCount = dpsCritCount = 0;
+        dpsFirstHit = -1f;
+    }
+
+    void OnEnemyDamaged(IEnemyHealth target, GameObject go, DamageInfo info, DamageResult result)
+    {
+        if (dpsDummy == null || go != dpsDummy) return;
+        if (dpsFirstHit < 0f) dpsFirstHit = Time.time;
+        dpsHits.Add((Time.time, result.final));
+        dpsTotal += result.final;
+        dpsHitCount++;
+        if (result.isCrit) dpsCritCount++;
     }
 
     bool SpawnButton(string label) => GUILayout.Button(label, buttonStyle);

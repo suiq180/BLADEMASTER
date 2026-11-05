@@ -130,15 +130,6 @@ public class PlayerCrossSlashSkill : MonoBehaviour
         _ => 1f
     };
 
-    static float TierDamageMul(SkillTier t) => t switch
-    {
-        SkillTier.Common => 1f,
-        SkillTier.Rare => 1.08f,
-        SkillTier.Epic => 1.18f,
-        SkillTier.Legendary => 1.3f,
-        _ => 1f
-    };
-
     float FacingDirX()
     {
         SpriteRenderer sr = GetComponent<SpriteRenderer>();
@@ -154,14 +145,13 @@ public class PlayerCrossSlashSkill : MonoBehaviour
         return forwardReach * tier * (1f + 0.035f * (lvl - 1));
     }
 
+    /// 축당 원시피해 = ATK × Q계수(240%) × 등급배율 × 레벨배율(전투밸런스 기획서 §4). 옛 baseDamage·자체 등급표는 안 씀.
     int EffectiveDamage()
     {
         EnsureGates();
-        float tier = gates != null ? TierDamageMul(gates.crossSlashTier) : 1f;
-        float gdm = gates != null ? SkillTierUtil.GlobalDamageMultiplier(gates.crossSlashTier) : 1f;
+        SkillTier tier = gates != null ? gates.crossSlashTier : SkillTier.Common;
         int lvl = gates != null ? Mathf.Max(1, gates.crossSlashSkillLevel) : 1;
-        float lv = 1f + 0.085f * (lvl - 1);
-        return Mathf.Max(1, Mathf.RoundToInt(baseDamage * tier * lv * gdm));
+        return CombatBalance.SkillRaw(CombatBalanceConfig.Active.skills.qCoef, tier, lvl);
     }
 
     public bool TryCast()
@@ -272,7 +262,7 @@ public class PlayerCrossSlashSkill : MonoBehaviour
             if (h == null) continue;
             GameObject root = h.transform.root.gameObject;
             if (!struck.Add(root)) continue;
-            if (EnemyDamageBridge.ApplyDamage(root, dmg, ComboTag.Rend, out bool wasBoss))
+            if (EnemyDamageBridge.ApplyDamage(root, new DamageInfo(dmg, DamageSource.Q), ComboTag.Rend, out bool wasBoss))
                 player?.NotifyCombatHit(wasBoss);
         }
     }
