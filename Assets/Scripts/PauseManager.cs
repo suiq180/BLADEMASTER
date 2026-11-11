@@ -44,10 +44,12 @@ public class PauseManager : MonoBehaviour
         ApplyPauseVisual();
     }
 
-    /// <summary>일시정지 메뉴의 "재시작" 버튼 — 현재 런을 처음부터(웨이브 1) 다시 시작.</summary>
+    /// <summary>일시정지 메뉴의 "재시작" 버튼 — 새 런(스테이지 1, 레벨·인벤 초기화). 전투밸런스 §7.1:
+    /// 이어받은 레벨 없이 스테이지 2·3을 다시 시작하지 않게. 튜토리얼 중이면 튜토리얼을 처음부터.</summary>
     public void RestartStage()
     {
         Time.timeScale = 1f;
+        RunSessionState.BeginNewRun();
         SceneManager.LoadScene("GameScene");
     }
 

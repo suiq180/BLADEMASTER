@@ -84,6 +84,8 @@ public class GameOverScreen : MonoBehaviour
         {
             Time.timeScale = cachedTimeScale <= 0f ? 1f : cachedTimeScale;
             instance = null;
+            // 전투밸런스 §7.1: 죽은 스테이지가 아니라 스테이지 1부터 새 런(레벨 1로 스테이지 3에 들어가지 않게)
+            RunSessionState.BeginNewRun();
             SceneManager.LoadScene(GameSceneName);
             Destroy(gameObject);
         });

@@ -40,7 +40,8 @@ public class StageSelectController : MonoBehaviour
     {
         CleanupPersistentRunObjects();
         stages = CreateDefaultStages();
-        selectedIndex = Mathf.Clamp(RunSessionState.SelectedCampaignStageIndex, 0, stages.Length - 1);
+        // 전투밸런스 §7.1: 이번 런에서 고를 수 있는 스테이지(새 런이면 1, 클리어 후면 다음 스테이지)를 기본 선택
+        selectedIndex = Mathf.Clamp(RunSessionState.NextStageIndex, 0, stages.Length - 1);
         BuildUi();
         RefreshSelection();
     }
@@ -74,6 +75,16 @@ public class StageSelectController : MonoBehaviour
 
     void StartRun()
     {
+        // 잠긴 스테이지·이번 런에서 이미 깬 스테이지는 시작 불가(§7.1 순서 해금)
+        if (!RunSessionState.IsStageSelectable(selectedIndex))
+        {
+            if (footerText != null)
+                footerText.text = RunSessionState.IsStageClearedThisRun(selectedIndex)
+                    ? "<color=#FFB080>이번 런에서 이미 클리어한 스테이지입니다</color>"
+                    : "<color=#FFB080>이전 스테이지를 클리어하면 열립니다</color>";
+            return;
+        }
+        RunSessionState.OnStageRunStarting();
         RunSessionState.SelectCampaignStage(selectedIndex);
         // 인벤토리·레벨 초기화는 GameSceneRunBootstrap이 단 한 곳에서 결정(죽음=초기화/클리어=유지, 2026-09-30).
         SceneManager.LoadScene(gameSceneName);
@@ -116,14 +127,25 @@ public class StageSelectController : MonoBehaviour
                 RectTransform frame = rowThumbnails[i].transform.parent as RectTransform;
                 if (frame != null)
                     ApplyPreviewImage(rowThumbnails[i], frame, stages[i].previewResourcesPath, new Vector2(8f, 8f));
+                // 잠김·클리어 스테이지 썸네일은 어둡게(§7.1)
+                rowThumbnails[i].color = RunSessionState.IsStageSelectable(i) ? Color.white : new Color(0.55f, 0.55f, 0.6f, 1f);
             }
         }
 
         if (detailTitleText != null)
-            detailTitleText.text = stage.displayName;
+            detailTitleText.text = stage.displayName + StatusSuffix(selectedIndex);
         if (detailText != null)
             detailText.text = BuildDetailText(stage);
+        if (footerText != null)
+            footerText.text = FooterHint;
     }
+
+    const string FooterHint = "1·2·3 또는 ↑↓ 선택   ·   Enter 시작   ·   Esc 타이틀";
+
+    static string StatusSuffix(int index) =>
+        RunSessionState.IsStageClearedThisRun(index) ? "  <size=70%><color=#8FD18F>클리어</color></size>"
+        : !RunSessionState.IsStageSelectable(index) ? "  <size=70%><color=#A0A0A0>잠김</color></size>"
+        : "";
 
     static string BuildDetailText(CampaignStageDefinition stage)
     {
@@ -209,7 +231,7 @@ public class StageSelectController : MonoBehaviour
         detailText.overflowMode = TextOverflowModes.Overflow;
 
         footerText = CreateTmp(root, "Footer", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 18f), new Vector2(-24f, footerH),
-            24f, "1·2·3 또는 ↑↓ 선택   ·   Enter 시작   ·   Esc 타이틀",
+            24f, FooterHint,
             TextAlignmentOptions.Right);
 
         CreateFooterButton(root, "타이틀로", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 60f),
@@ -271,7 +293,11 @@ public class StageSelectController : MonoBehaviour
         ApplyPreviewImage(thumbnail, thumbFrame, stages[index].previewResourcesPath, new Vector2(8f, 8f));
 
         string label = $"<b>{index + 1}. {stages[index].displayName}</b>";
-        if (!string.IsNullOrWhiteSpace(stages[index].shortDescription))
+        if (RunSessionState.IsStageClearedThisRun(index))
+            label += "  <size=75%><color=#8FD18F>클리어</color></size>";
+        else if (!RunSessionState.IsStageSelectable(index))
+            label += "\n<color=#A0A0A0>[잠김] 앞 스테이지 클리어 시 열림</color>";
+        else if (!string.IsNullOrWhiteSpace(stages[index].shortDescription))
             label += $"\n<color=#A8B8C8>{stages[index].shortDescription}</color>";
 
         CreateTmp(row, "Label", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(212, 8), new Vector2(-10, -8),
