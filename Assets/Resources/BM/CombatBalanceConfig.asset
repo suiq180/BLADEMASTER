@@ -26,7 +26,7 @@ MonoBehaviour:
     defensePenetration: 0
     potionHealPercent: 0.3
     potionCooldown: 10
-    waveClearHealPercent: 0.35
+    waveClearHealPercent: 0.25
   skills:
     tierMultiplier:
     - 1
@@ -103,20 +103,26 @@ MonoBehaviour:
     fixedXp: 30
   scaling:
     healthPerWave: 0.06
-    attackPerWave: 0.04
+    attackPerWave: 0.06
+    xpPerWave: 0.08
     stageHealth:
     - 1
     - 1.4
     - 1.9
     stageAttack:
     - 1
-    - 1.2
-    - 1.4
+    - 1.25
+    - 1.5
     stageDefense: 000000000a00000014000000
     stageXp:
     - 1
-    - 1.4
-    - 1.9
+    - 1.6
+    - 2.3
+  spawning:
+    countMultiplier: 1.3
+    concurrentBonusFromWave: 4
+    concurrentBonus: 1
+    concurrentCap: 6
   bosses:
   - name: "\uD574\uACE8 \uAD70\uC8FC"
     health: 2800
@@ -140,5 +146,5 @@ MonoBehaviour:
     xp: 380
     targetKillSeconds: {x: 80, y: 110}
   xp:
-    baseXp: 15
-    exponent: 1.2
+    baseXp: 36
+    exponent: 0.8

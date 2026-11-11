@@ -227,9 +227,13 @@ public class StageManager : MonoBehaviour
 
     void ApplyFixedEightWaveTables()
     {
-        fixedWaveSpawnLists = CampaignWaveComposition.BuildFixedWaveSpawnLists();
+        // 맵별 몬스터·보스 기획서 §4: 맵마다 다른 웨이브 표(튜토리얼은 맵 1 표)
+        fixedWaveSpawnLists = CampaignWaveComposition.BuildFixedWaveSpawnLists(
+            RunSessionState.TutorialRun ? 0 : RunSessionState.SelectedCampaignStageIndex);
         if (fixedWaveSpawnLists == null || fixedWaveSpawnLists.Count == 0)
             return;
+        // 전투밸런스 §7.2: 마릿수 ×1.3, W4부터 동시 최대 +1(설정 파일 spawning)
+        CampaignWaveComposition.ApplyBalanceSpawnRules(fixedWaveSpawnLists);
 
         int waveCount = Mathf.Min(8, stages.Length - 1, fixedWaveSpawnLists.Count);
         for (int i = 0; i < waveCount; i++)

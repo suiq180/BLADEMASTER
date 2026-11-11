@@ -48,7 +48,7 @@ public class CombatBalanceConfig : ScriptableObject
         [Range(0f, 1f)] public float potionHealPercent = 0.30f;
         public float potionCooldown = 10f;
         [Tooltip("웨이브 클리어 회복 = 최대 체력 × 이 값(기존 풀피)")]
-        [Range(0f, 1f)] public float waveClearHealPercent = 0.35f;
+        [Range(0f, 1f)] public float waveClearHealPercent = 0.25f;   // §7.2: 35% → 25%
     }
 
     [System.Serializable]
@@ -110,11 +110,12 @@ public class CombatBalanceConfig : ScriptableObject
     public class Scaling
     {
         [Tooltip("웨이브배율 HP = 1 + 이 값 × (w − 1)")] public float healthPerWave = 0.06f;
-        [Tooltip("웨이브배율 공격 = 1 + 이 값 × (w − 1)")] public float attackPerWave = 0.04f;
+        [Tooltip("웨이브배율 공격 = 1 + 이 값 × (w − 1)")] public float attackPerWave = 0.06f;
+        [Tooltip("웨이브배율 XP = 1 + 이 값 × (w − 1) (§7.2)")] public float xpPerWave = 0.08f;
         [Tooltip("스테이지 1·2·3")] public float[] stageHealth = { 1.0f, 1.4f, 1.9f };
-        public float[] stageAttack = { 1.0f, 1.2f, 1.4f };
+        public float[] stageAttack = { 1.0f, 1.25f, 1.5f };
         public int[] stageDefense = { 0, 10, 20 };
-        public float[] stageXp = { 1.0f, 1.4f, 1.9f };
+        public float[] stageXp = { 1.0f, 1.6f, 2.3f };
     }
 
     [System.Serializable]
@@ -130,8 +131,17 @@ public class CombatBalanceConfig : ScriptableObject
     [System.Serializable]
     public class XpCurve
     {
-        [Tooltip("필요 XP = base × L^exponent")] public int baseXp = 15;
-        public float exponent = 1.2f;
+        [Tooltip("필요 XP = base × L^exponent. 몹 수를 바꾸면 base도 같은 비율로(§7.2)")] public int baseXp = 36;
+        public float exponent = 0.8f;
+    }
+
+    [System.Serializable]
+    public class Spawning
+    {
+        [Tooltip("웨이브 표 마릿수 × 이 값(반올림). §7.2: 맵당 5분 → 6~8분")] public float countMultiplier = 1.3f;
+        [Tooltip("이 웨이브부터 동시 최대 마릿수 +concurrentBonus(웨이브당 한 번, 가장 많은 항목에)")] public int concurrentBonusFromWave = 4;
+        public int concurrentBonus = 1;
+        [Tooltip("항목당 동시 최대 마릿수 상한")] public int concurrentCap = 6;
     }
 
     public Formula formula = new Formula();
@@ -150,6 +160,7 @@ public class CombatBalanceConfig : ScriptableObject
     public EliteRule elite = new EliteRule(1.6f, 1.2f, 15, 2f, 0, 1.12f);
     public EliteRule crimson = new EliteRule(2.2f, 1.35f, 30, 1f, 30, 1.2f);
     public Scaling scaling = new Scaling();
+    public Spawning spawning = new Spawning();
     [Tooltip("스테이지 배율이 이미 들어간 최종값(다시 곱하지 않음)")]
     public BossStat[] bosses =
     {
