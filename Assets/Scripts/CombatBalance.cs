@@ -30,7 +30,10 @@ public static class CombatBalance
 
     public static CombatBalanceConfig.MonsterStat MonsterBase(GameObject g)
     {
-        string id = g.GetComponent<EnemyFlyingEyeAI>() != null ? "FlyingEye"
+        // 프리팹에 EnemyBalanceId가 있으면 그 id(같은 AI를 쓰는 버섯 괴물 등), 없으면 AI 종류로 판별
+        var explicitId = g.GetComponent<EnemyBalanceId>();
+        string id = explicitId != null && !string.IsNullOrEmpty(explicitId.id) ? explicitId.id
+            : g.GetComponent<EnemyFlyingEyeAI>() != null ? "FlyingEye"
             : g.GetComponent<EnemyDashAI>() != null ? "Goblin"
             : g.GetComponent<EnemyRangedAI>() != null ? "Ranged"
             : g.GetComponent<EnemyAI>() != null ? "Skeleton"
@@ -43,6 +46,8 @@ public static class CombatBalance
 
     public static float WaveHealthMult(int wave) => 1f + Cfg.scaling.healthPerWave * (Mathf.Max(1, wave) - 1);
     public static float WaveAttackMult(int wave) => 1f + Cfg.scaling.attackPerWave * (Mathf.Max(1, wave) - 1);
+    /// §7.2: 몹 체력이 웨이브마다 오르는 만큼 XP도 올림(중반 레벨업 늘어짐 해결).
+    public static float WaveXpMult(int wave) => 1f + Cfg.scaling.xpPerWave * (Mathf.Max(1, wave) - 1);
 
     static T StageValue<T>(T[] arr, int stage, T fallback) =>
         arr != null && arr.Length > 0 ? arr[Mathf.Clamp(stage - 1, 0, arr.Length - 1)] : fallback;
@@ -77,7 +82,7 @@ public static class CombatBalance
         float atk = baseStat.attack * WaveAttackMult(wave) * StageAttackMult(stage) * flavorAttack * (rule != null ? rule.attackMult : 1f);
         int def = baseStat.defense + StageDefense(stage) + (rule != null ? rule.defenseAdd : 0);
         int xp = rule != null && rule.fixedXp > 0 ? rule.fixedXp
-            : Mathf.RoundToInt(baseStat.xp * StageXpMult(stage) * (rule != null ? rule.xpMult : 1f));
+            : Mathf.RoundToInt(baseStat.xp * WaveXpMult(wave) * StageXpMult(stage) * (rule != null ? rule.xpMult : 1f));
 
         int hpI = Mathf.Max(1, Mathf.RoundToInt(hp));
         int atkI = Mathf.Max(1, Mathf.RoundToInt(atk));

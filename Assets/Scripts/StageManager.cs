@@ -227,9 +227,13 @@ public class StageManager : MonoBehaviour
 
     void ApplyFixedEightWaveTables()
     {
-        fixedWaveSpawnLists = CampaignWaveComposition.BuildFixedWaveSpawnLists();
+        // 맵별 몬스터·보스 기획서 §4: 맵마다 다른 웨이브 표(튜토리얼은 맵 1 표)
+        fixedWaveSpawnLists = CampaignWaveComposition.BuildFixedWaveSpawnLists(
+            RunSessionState.TutorialRun ? 0 : RunSessionState.SelectedCampaignStageIndex);
         if (fixedWaveSpawnLists == null || fixedWaveSpawnLists.Count == 0)
             return;
+        // 전투밸런스 §7.2: 마릿수 ×1.3, W4부터 동시 최대 +1(설정 파일 spawning)
+        CampaignWaveComposition.ApplyBalanceSpawnRules(fixedWaveSpawnLists);
 
         int waveCount = Mathf.Min(8, stages.Length - 1, fixedWaveSpawnLists.Count);
         for (int i = 0; i < waveCount; i++)
@@ -634,17 +638,28 @@ public class StageManager : MonoBehaviour
         {
             if (clearPanel != null)
                 clearPanel.SetActive(false);
+
+            CampaignProgress.MarkCleared(RunSessionState.SelectedCampaignStageIndex);
+            // 전투밸런스 §7.1: 한 런 = 스테이지 1→2→3. 클리어하면 레벨·인벤 유지하고 다음 스테이지를 연다.
+            // 마지막 스테이지면 런 완료(다음 진입부터 새 런). 튜토리얼 런은 기록하지 않는다.
+            bool runComplete = false;
+            if (!RunSessionState.TutorialRun)
+                runComplete = RunSessionState.RecordStageCleared(RunSessionState.SelectedCampaignStageIndex,
+                    StageSelectController.CreateDefaultStages().Length, currentKillCount, Time.timeSinceLevelLoad);
+            else
+                RunSessionState.MarkCleared();
+
             if (finalClearText != null)
             {
                 string label = string.IsNullOrEmpty(campaignDisplayName) ? "" : campaignDisplayName + "\n";
                 finalClearText.text = $"{label}처치 {currentKillCount}  ·  레벨 {RunLevelState.Level}";
             }
             if (finalClearPanelRoot != null)
+            {
                 finalClearPanelRoot.SetActive(true);
-
-            CampaignProgress.MarkCleared(RunSessionState.SelectedCampaignStageIndex);
-            // 사용자 요청(2026-09-30): 클리어하고 계속하면 레벨·인벤토리 유지(죽고 재시작할 때만 초기화).
-            RunSessionState.MarkCleared();
+                if (finalClearPanelRoot.TryGetComponent(out FinalClearScreen screen))
+                    screen.Configure(runComplete, campaignDisplayName, currentKillCount);
+            }
         }
         else if (clearPanel != null)
         {

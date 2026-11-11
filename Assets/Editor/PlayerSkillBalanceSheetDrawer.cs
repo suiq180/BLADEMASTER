@@ -97,9 +97,12 @@ public class PlayerSkillBalanceSheetDrawer : PropertyDrawer
         return y;
     }
 
+    // 2026-11-04 전투밸런스: 스킬 데미지는 공격력 × 계수(Resources/BM/CombatBalanceConfig)로 계산 — 아래 데미지 칸은 안 씀
+    const string DamageNote = "(미사용) 데미지 — 계수는 CombatBalanceConfig";
+
     static readonly (string field, string ko)[] CrossSlashFields =
     {
-        ("baseDamage", "기본 데미지"),
+        ("baseDamage", DamageNote),
         ("forwardReach", "전방 판정 거리"),
         ("crossHalfWidth", "십자 가로 반폭"),
         ("verticalHalfHeight", "십자 세로 반높이"),
@@ -110,7 +113,7 @@ public class PlayerSkillBalanceSheetDrawer : PropertyDrawer
 
     static readonly (string field, string ko)[] BladeBoltFields =
     {
-        ("damage", "데미지"),
+        ("damage", DamageNote),
         ("boltHitRadius", "명중 반경"),
         ("boltSpeed", "비행 속도"),
         ("boltLifetime", "최대 비행 시간(초)"),
@@ -121,7 +124,7 @@ public class PlayerSkillBalanceSheetDrawer : PropertyDrawer
 
     static readonly (string field, string ko)[] SlashDashFields =
     {
-        ("damage", "데미지"),
+        ("damage", DamageNote),
         ("sweepRadius", "스윕 반경"),
         ("sweepForwardOffset", "전방 중심 오프셋"),
         ("slideDuration", "슬라이드 지속(초)"),
@@ -133,9 +136,9 @@ public class PlayerSkillBalanceSheetDrawer : PropertyDrawer
 
     static readonly (string field, string ko)[] BladeStormFields =
     {
-        ("damage", "R 검기난무 데미지"),
+        ("damage", DamageNote),
         ("range", "R 검기난무 반경"),
-        ("cooldown", "R 재사용 대기(초)"),
+        ("cooldown", "(미사용) R 쿨 — CombatBalanceConfig.rCooldown"),
         ("stormHitTicks", "타격 횟수"),
     };
 }

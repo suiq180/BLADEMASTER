@@ -228,7 +228,20 @@ public class GameHudRoot : MonoBehaviour
         fcRt.anchoredPosition = new Vector2(0f, 20f);
         fcRt.sizeDelta = new Vector2(0f, 100f);
 
-        MakeMenuButton(panelGo.transform, font, "타이틀로", -140f, () => SceneManager.LoadScene("TitleScene"));
+        // 전투밸런스 §7.1: "다음 스테이지로"(기본) + "타이틀로"(런 유지). 마지막 스테이지면 런 완료 화면으로 바뀜(FinalClearScreen.Configure).
+        GameObject nextBtn = MakeMenuButton(panelGo.transform, font, "다음 스테이지로", -100f, () =>
+        {
+            RunSessionState.SelectCampaignStage(RunSessionState.NextStageIndex);
+            SceneManager.LoadScene("GameScene");
+        });
+        GameObject titleBtn = MakeMenuButton(panelGo.transform, font, "타이틀로", -172f, () => SceneManager.LoadScene("TitleScene"));
+
+        var screen = clearGo.AddComponent<FinalClearScreen>();
+        screen.title = title;
+        screen.stats = finalClearText;
+        screen.panel = panelRt;
+        screen.nextButton = nextBtn;
+        screen.titleButton = titleBtn;
 
         clearGo.SetActive(false);
         finalClearPanelRoot = clearGo;
@@ -970,7 +983,7 @@ public class GameHudRoot : MonoBehaviour
         return root;
     }
 
-    static void MakeMenuButton(Transform parent, TMP_FontAsset font, string label, float yOffset, UnityEngine.Events.UnityAction onClick)
+    static GameObject MakeMenuButton(Transform parent, TMP_FontAsset font, string label, float yOffset, UnityEngine.Events.UnityAction onClick)
     {
         var go = new GameObject($"PauseBtn_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(parent, false);
@@ -1002,6 +1015,7 @@ public class GameHudRoot : MonoBehaviour
         textRt.anchorMax = Vector2.one;
         textRt.offsetMin = Vector2.zero;
         textRt.offsetMax = Vector2.zero;
+        return go;
     }
 
     /// <summary>씬에 남은 루트 StageText/KillText(레거시 Canvas 잔여)를 끕니다.</summary>

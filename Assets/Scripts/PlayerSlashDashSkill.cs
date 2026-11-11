@@ -342,6 +342,7 @@ public class PlayerSlashDashSkill : MonoBehaviour
 
         Vector3 dashStartPos = transform.position + Vector3.up * sweepHeightOffset;
         var struckRoots = new HashSet<GameObject>();
+        castHitCounts.Clear();
         float elapsed = 0f;
         float dur = Mathf.Max(0.08f, slideDuration);
 
@@ -413,8 +414,16 @@ public class PlayerSlashDashSkill : MonoBehaviour
         }
     }
 
+    /// 시전 1회에 대상별로 맞은 횟수. 일반·고급 1회, 에픽 이상 2회(첫 베기 + 중간 추가 베기)까지만(전투밸런스 기획서 §4.2 B-3).
+    readonly Dictionary<GameObject, int> castHitCounts = new Dictionary<GameObject, int>();
+    int MaxHitsPerTarget => doubleSweepMid ? 2 : 1;
+
     void DealSlashDamageToRoot(GameObject root, int baseDamageAmount, bool applyBleed)
     {
+        castHitCounts.TryGetValue(root, out int hits);
+        if (hits >= MaxHitsPerTarget) return;
+        castHitCounts[root] = hits + 1;
+
         // E 전설 보정: 치명 확률 +legendaryCritChance(플레이어 치명 판정에 더함). 치명 배율은 플레이어 치명 피해.
         var info = new DamageInfo(baseDamageAmount, DamageSource.E);
         if (legendaryCritAllowed) info.bonusCritChance = legendaryCritChance;

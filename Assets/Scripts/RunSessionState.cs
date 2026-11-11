@@ -1,3 +1,5 @@
+using UnityEngine;
+
 /// <summary>타이틀→스테이지 선택→게임 씬까지 이어지는 일회성 런 데이터.</summary>
 public static class RunSessionState
 {
@@ -23,6 +25,7 @@ public static class RunSessionState
     public static void BeginTutorialRun()
     {
         TutorialRun = true;
+        ResetRunProgress();
         SelectedCampaignStageIndex = 0;
         PendingProgressReset = true;
     }
@@ -34,11 +37,75 @@ public static class RunSessionState
         PendingProgressReset = true;
     }
 
-    /// <summary>플레이어 사망 시 호출 — 다음 런은 레벨·인벤토리 초기화.</summary>
-    public static void MarkDied() => PendingProgressReset = true;
+    /// <summary>플레이어 사망·런 포기 시 호출 — 다음 런은 레벨·인벤토리·스테이지 해금 초기화(스테이지 1부터).</summary>
+    public static void MarkDied()
+    {
+        PendingProgressReset = true;
+        ResetRunProgress();
+    }
 
-    /// <summary>최종 스테이지 클리어 시 호출 — 다음 런은 레벨·인벤토리 유지.</summary>
+    /// <summary>스테이지 클리어 시 호출 — 레벨·인벤토리 유지하고 다음 스테이지를 연다.</summary>
     public static void MarkCleared() => PendingProgressReset = false;
+
+    // ───────── 한 런 = 스테이지 1 → 2 → 3 (전투밸런스 기획서 §7.1) ─────────
+    // 메모리에만 둔다(게임을 껐다 켜면 새 런). 스킬 테스트 씬은 이 값을 쓰지 않는다.
+
+    /// <summary>이번 런에서 지금 고를 수 있는 스테이지(0부터). 깬 스테이지는 다시 못 고르고, 이후 스테이지는 잠김.</summary>
+    public static int NextStageIndex { get; private set; }
+
+    /// <summary>이번 런에서 깬 스테이지들의 처치 수·플레이 시간 합(런 완료 화면용).</summary>
+    public static int RunKills { get; private set; }
+    public static float RunPlaySeconds { get; private set; }
+
+    public static bool IsStageSelectable(int index) => index == NextStageIndex;
+    public static bool IsStageClearedThisRun(int index) => index < NextStageIndex;
+
+    /// <summary>스테이지 클리어 기록. 마지막 스테이지면 true(런 완료) — 기록은 남기고 다음 진입부터 새 런.</summary>
+    public static bool RecordStageCleared(int stageIndex, int stageCount, int kills, float playSeconds)
+    {
+        RunKills += Mathf.Max(0, kills);
+        RunPlaySeconds += Mathf.Max(0f, playSeconds);
+        bool runComplete = stageIndex >= stageCount - 1;
+        if (runComplete)
+        {
+            // 런 완료: 다음 런은 스테이지 1부터, 레벨·인벤 초기화. 처치·시간 합은 완료 화면이 읽은 뒤 새 런 시작 때 지움.
+            NextStageIndex = 0;
+            PendingProgressReset = true;
+            runCompletePendingStatsReset = true;
+        }
+        else
+        {
+            NextStageIndex = Mathf.Max(NextStageIndex, stageIndex + 1);
+            PendingProgressReset = false;
+        }
+        return runComplete;
+    }
+
+    static bool runCompletePendingStatsReset;
+
+    /// <summary>스테이지 선택에서 런을 시작할 때 — 런 완료 직후라면 지난 런의 합계를 지운다.</summary>
+    public static void OnStageRunStarting()
+    {
+        if (!runCompletePendingStatsReset) return;
+        runCompletePendingStatsReset = false;
+        RunKills = 0;
+        RunPlaySeconds = 0f;
+    }
+
+    /// <summary>새 런(스테이지 1)으로 — 게임오버 "다시하기"·일시정지 "재시작"용.</summary>
+    public static void BeginNewRun()
+    {
+        MarkDied();
+        SelectedCampaignStageIndex = 0;
+    }
+
+    static void ResetRunProgress()
+    {
+        NextStageIndex = 0;
+        RunKills = 0;
+        RunPlaySeconds = 0f;
+        runCompletePendingStatsReset = false;
+    }
 
     /// <summary>GameSceneRunBootstrap 전용: 초기화 여부를 소비하고, 다음 런은 기본값(초기화)으로 되돌린다.</summary>
     public static bool ConsumePendingProgressReset()
