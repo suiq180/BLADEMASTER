@@ -64,16 +64,7 @@ public static class SkillTierUtil
     /// <summary>시전 전 짧은 준비 시간(초). 높을수록 길게.</summary>
     public static float CastWindupSeconds(SkillTier t) => 0.02f + 0.045f * TierRank(t);
 
-    /// <summary>데미지 배율(레벨 보정 전).</summary>
-    public static float GlobalDamageMultiplier(SkillTier t) =>
-        t switch
-        {
-            SkillTier.Common => 1f,
-            SkillTier.Rare => 1.1f,
-            SkillTier.Epic => 1.24f,
-            SkillTier.Legendary => 1.34f,
-            _ => 1f
-        };
+    // 데미지 등급배율은 CombatBalance.TierMultiplier(설정 파일, 1.00/1.15/1.35/1.60)로 통일(전투밸런스 기획서 §4.1)
 
     /// <summary>방금 클리어한 웨이브 번호 기준 전설 단일 추첨 확률(테이블 9).</summary>
     public static float LegendaryChanceForWaveCleared(int clearedWaveNumber)

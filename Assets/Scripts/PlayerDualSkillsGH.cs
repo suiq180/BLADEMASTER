@@ -134,7 +134,8 @@ public class PlayerDualSkillsGH : MonoBehaviour
     int EffectiveStormDamage()
     {
         EnsureGates();
-        if (gates == null || !gates.bladeStormUnlocked) return stormDamage;
+        if (gates == null || !gates.bladeStormUnlocked)
+            return CombatBalance.SkillRaw(CombatBalanceConfig.Active.skills.rCoef, SkillTier.Legendary, 1);
         // 틱당 원시피해 = ATK × R계수(90%) × 등급배율(늘 전설 1.6) × 레벨배율(전투밸런스 기획서 §4)
         int lvl = Mathf.Max(1, gates.bladeStormSkillLevel);
         return CombatBalance.SkillRaw(CombatBalanceConfig.Active.skills.rCoef, gates.bladeStormTier, lvl);

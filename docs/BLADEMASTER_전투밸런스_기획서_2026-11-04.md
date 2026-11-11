@@ -347,17 +347,17 @@
 
 공식 → 플레이어 기본값 → 스킬 계수 → 신규 스탯 → 몹 기본값·배율 → 보스 → XP 곡선 순서로 넣는다. 값은 전부 `CombatBalanceConfig`에서 읽고, 계산은 `CombatBalance`(정적 헬퍼) 한 곳에 모은다. 코드에 숫자를 새로 박지 않는다.
 
-> **진행 현황 (2026-11-04 코드 기준, 플레이 검증 전)**
+> **진행 현황 (2026-11-11 단계 4 완료 — 플레이 모드에서 완료 기준 9개 확인)**
 >
 > | 항목 | 상태 |
 > |---|---|
-> | 4-1 공식 | 들어감. 편차는 아직 꺼짐(`varianceEnabled = false`) |
-> | 4-2 플레이어 기본값 | 들어감(`AttackPower`·치명·관통 프로퍼티, 물약 %, 웨이브 클리어 %) |
-> | 4-3 스킬 계수 | 들어감(Q·W·E·R 모두 `CombatBalance.SkillRaw`). R 쿨 5초는 밸런스 시트를 꺼도 적용. E 대상당 타수 제한은 아직 |
-> | 4-4 스탯 | 들어감. 신규 3종 보상, 등장 레벨(3/3/4), 가중치 3·2·1, 상한 도달 제외·"[최대]" 표시 |
-> | 4-5 몹 | 들어감. 스포너가 `currentWaveNumber`로 웨이브 번호를 받고 `ApplyToSpawnedEnemy` 호출, 체력은 `SetMaxHealth`. 정예 복제본은 외형만 정하고 배율은 한 번만(B-2). 버섯 괴물은 아직 |
-> | 4-6 보스 | 들어감. 켜진 보스 AI에만 `ApplyToBoss`, 튜토리얼 보스는 새 HP 기준 열화 |
-> | 4-7 XP 곡선 | 들어감(`CombatBalanceConfig.xp`, 15 × L^1.2) |
+> | 4-1 공식 | 완료. 편차 켬(`varianceEnabled = true`, ±5% 확인: 100 → 95~103). F6 측정기는 `ForceNoVariance` |
+> | 4-2 플레이어 기본값 | 완료(`AttackPower`·치명·관통 프로퍼티, 물약 %, 웨이브 클리어 %) |
+> | 4-3 스킬 계수 | 완료(Q·W·E·R 모두 `CombatBalance.SkillRaw`, R 미해금 폴백도 계수). `GlobalDamageMultiplier` 삭제, 밸런스 시트 데미지 칸은 "(미사용)" 표시. E 대상당 타수 제한: 일반·고급 1회, 에픽+ 2회(에픽 Lv3 한 시전 100 × 2 = 200 확인, 출혈은 별도) |
+> | 4-4 스탯 | 완료. 신규 3종 보상, 등장 레벨(Lv2 없음 / Lv3 치명 2종 / Lv4 관통까지, 확인), 가중치 3·2·1, 상한 도달 제외·"[최대]" 표시 |
+> | 4-5 몹 | 완료. 스포너가 `currentWaveNumber`로 웨이브 번호를 받고 `ApplyToSpawnedEnemy` 호출, 체력은 `SetMaxHealth`. 정예 배율 한 번만(B-2). 버섯 괴물: 설정에 `Mushroom 80/14/35/14` 추가, 프리팹에 `EnemyBalanceId`(id) 붙이면 그 값 사용 — 버섯 프리팹은 아직 없음(보완목록 §4.1 때 붙임) |
+> | 4-6 보스 | 완료. 켜진 보스 AI에만 `ApplyToBoss`, 스테이지 1 보스 체력바 "해골 군주 2800 / 2800" 확인 |
+> | 4-7 XP 곡선 | 완료(`CombatBalanceConfig.xp`, 15 × L^1.2 → 15 / 34) |
 
 #### 4-1. 데미지 공식 (§2)
 
@@ -365,7 +365,7 @@
 - 치명 판정은 `ApplyDamage` 호출 1번 = 1번. 관통 W가 3마리를 맞히면 브리지가 3번 불리므로 자연히 3번 판정된다.
 - 출혈(`EnemyBleedDot`): `DamageInfo`에 `ignoreDefense = true`, `canCrit = false`를 넘긴다. 틱 값은 E가 출혈을 걸 때의 **원시피해** 기준으로 정하고, 걸린 뒤에는 ATK가 바뀌어도 그대로 둔다.
 - 콤보 반응(`EnemyComboTagState`): 낙인을 찍을 때 **원시피해**를 저장해 두고 평균을 낸다(지금은 최종피해를 저장해 방어가 두 번 들어감). 반응 피해는 방어 적용, 치명 없음.
-- 편차는 단계 4가 끝날 때 켠다(`varianceEnabled = true`). DPS 측정기(F6)에서는 `ForceNoVariance`로 끈다.
+- 편차는 단계 4가 끝날 때 켠다(`varianceEnabled = true`, 2026-11-11 켬). DPS 측정기(F6)에서는 `ForceNoVariance`로 끈다.
 
 #### 4-2. 플레이어 기본값 (§3)
 

@@ -15,7 +15,7 @@ MonoBehaviour:
   formula:
     defenseConstant: 100
     variance: 0.05
-    varianceEnabled: 0
+    varianceEnabled: 1
   player:
     maxHealth: 140
     maxHealthPerLevel: 5
@@ -82,6 +82,11 @@ MonoBehaviour:
     attack: 8
     defense: 5
     xp: 11
+  - id: Mushroom
+    health: 80
+    attack: 14
+    defense: 35
+    xp: 14
   elite:
     healthMult: 1.6
     attackMult: 1.2

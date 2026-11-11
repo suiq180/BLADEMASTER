@@ -30,7 +30,10 @@ public static class CombatBalance
 
     public static CombatBalanceConfig.MonsterStat MonsterBase(GameObject g)
     {
-        string id = g.GetComponent<EnemyFlyingEyeAI>() != null ? "FlyingEye"
+        // 프리팹에 EnemyBalanceId가 있으면 그 id(같은 AI를 쓰는 버섯 괴물 등), 없으면 AI 종류로 판별
+        var explicitId = g.GetComponent<EnemyBalanceId>();
+        string id = explicitId != null && !string.IsNullOrEmpty(explicitId.id) ? explicitId.id
+            : g.GetComponent<EnemyFlyingEyeAI>() != null ? "FlyingEye"
             : g.GetComponent<EnemyDashAI>() != null ? "Goblin"
             : g.GetComponent<EnemyRangedAI>() != null ? "Ranged"
             : g.GetComponent<EnemyAI>() != null ? "Skeleton"

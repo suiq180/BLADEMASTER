@@ -29,8 +29,8 @@ public class CombatBalanceConfig : ScriptableObject
         public float defenseConstant = 100f;
         [Tooltip("피해 편차 ±(0.05 = ±5%). 데미지 숫자가 단조롭지 않게")]
         public float variance = 0.05f;
-        [Tooltip("편차 사용. 밸런스 측정(F6 DPS 측정기) 때는 끈다. 단계 4에서 켬")]
-        public bool varianceEnabled = false;
+        [Tooltip("편차 사용. 밸런스 측정(F6 DPS 측정기) 때는 측정기 버튼으로 끈다(에셋은 그대로)")]
+        public bool varianceEnabled = true;
     }
 
     [System.Serializable]
@@ -145,6 +145,7 @@ public class CombatBalanceConfig : ScriptableObject
         new MonsterStat("FlyingEye", 35, 9, 0, 9),
         new MonsterStat("Goblin", 60, 14, 20, 11),
         new MonsterStat("Ranged", 45, 8, 5, 11),
+        new MonsterStat("Mushroom", 80, 14, 35, 14),   // 버섯 괴물(돌진 18은 보완목록 §4.1 구현 때 버섯 전용으로)
     };
     public EliteRule elite = new EliteRule(1.6f, 1.2f, 15, 2f, 0, 1.12f);
     public EliteRule crimson = new EliteRule(2.2f, 1.35f, 30, 1f, 30, 1.2f);
