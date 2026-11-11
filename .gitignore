@@ -69,3 +69,7 @@ crashlytics-build.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+# 유료 에셋(Asset Store) — 저장소에 올리지 않음, 각 PC에서 따로 받기
+/[Aa]ssets/Adjustable Slash VFX Pack/
+/[Aa]ssets/Adjustable Slash VFX Pack.meta
