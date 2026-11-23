@@ -58,6 +58,8 @@ MonoBehaviour:
     moveSpeedPerStack: 5
     moveSpeedCap: 40
     staminaCostMultPerStack: 0.9
+    inventorySlotCap: 7
+    inventorySlotUnlockLevel: 4
     weightAttack: 3
     weightSurvival: 2
     weightUtility: 1

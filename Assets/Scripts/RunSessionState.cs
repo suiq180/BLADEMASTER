@@ -42,6 +42,9 @@ public static class RunSessionState
     {
         PendingProgressReset = true;
         ResetRunProgress();
+        // "인벤토리 칸 +1"로 늘린 칸은 런 단위 — 죽거나 새 런이면 기본 5칸으로(2026-11-23).
+        // 스테이지 클리어(MarkCleared)는 진행을 이어받으므로 유지.
+        RunInventoryState.ResetSlotCapacity();
     }
 
     /// <summary>스테이지 클리어 시 호출 — 레벨·인벤토리 유지하고 다음 스테이지를 연다.</summary>
@@ -57,8 +60,15 @@ public static class RunSessionState
     public static int RunKills { get; private set; }
     public static float RunPlaySeconds { get; private set; }
 
-    public static bool IsStageSelectable(int index) => index == NextStageIndex;
-    public static bool IsStageClearedThisRun(int index) => index < NextStageIndex;
+    public static bool IsStageSelectable(int index) => DebugUnlockAllStages || index == NextStageIndex;
+    public static bool IsStageClearedThisRun(int index) => !DebugUnlockAllStages && index < NextStageIndex;
+
+    /// <summary>테스트용(2026-11-23): 순서 해금을 무시하고 모든 스테이지를 고를 수 있게 한다.
+    /// 스테이지 선택 화면에서 F9로 켜고 끈다(에디터·개발 빌드에서만 키가 동작). 게임을 껐다 켜면 꺼짐.</summary>
+    public static bool DebugUnlockAllStages { get; set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetDebugOnLoad() => DebugUnlockAllStages = false;
 
     /// <summary>스테이지 클리어 기록. 마지막 스테이지면 true(런 완료) — 기록은 남기고 다음 진입부터 새 런.</summary>
     public static bool RecordStageCleared(int stageIndex, int stageCount, int kills, float playSeconds)

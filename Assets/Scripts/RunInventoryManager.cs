@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>인벤토리 5칸 보기(I) · 가득 찼을 때 웨이브 보상 교체 UI. (M4b: IMGUI → 런타임 uGUI)</summary>
+/// <summary>인벤토리 보기(I, 기본 5칸·최대 8칸) · 가득 찼을 때 웨이브 보상 교체 UI. (M4b: IMGUI → 런타임 uGUI)</summary>
 public class RunInventoryManager : MonoBehaviour
 {
     public static RunInventoryManager Instance { get; private set; }
@@ -29,8 +29,19 @@ public class RunInventoryManager : MonoBehaviour
     GameObject swapRoot;
     TMP_Text viewCountText;
     TMP_Text swapNewOfferText;
-    readonly TMP_Text[] viewSlotLabels = new TMP_Text[RunInventoryState.SlotCount];
-    readonly TMP_Text[] swapSlotLabels = new TMP_Text[RunInventoryState.SlotCount];
+    // 행은 코드 최대치(8)만큼 만들고 지금 칸 수만큼만 켠다(2026-11-23 인벤토리 칸 +1).
+    readonly TMP_Text[] viewSlotLabels = new TMP_Text[RunInventoryState.MaxSlotCount];
+    readonly TMP_Text[] swapSlotLabels = new TMP_Text[RunInventoryState.MaxSlotCount];
+    RectTransform viewPanelRect, swapPanelRect;
+    TMP_Text viewHeaderText, swapSubText;
+
+    const float RowH = 62f;
+    const float RowGap = 10f;
+
+    static readonly KeyCode[] SwapKeys =
+        { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8 };
+    static readonly KeyCode[] SwapPadKeys =
+        { KeyCode.Keypad1, KeyCode.Keypad2, KeyCode.Keypad3, KeyCode.Keypad4, KeyCode.Keypad5, KeyCode.Keypad6, KeyCode.Keypad7, KeyCode.Keypad8 };
 
     void Awake()
     {
@@ -48,12 +59,11 @@ public class RunInventoryManager : MonoBehaviour
     {
         if (swapMode)
         {
-            if (AttractMode.Active) { ConfirmSwap(4); return; }   // 어트랙트 데모: 마지막 칸과 바로 교체
-            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ConfirmSwap(0);
-            else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) ConfirmSwap(1);
-            else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) ConfirmSwap(2);
-            else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) ConfirmSwap(3);
-            else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) ConfirmSwap(4);
+            if (AttractMode.Active || StageTestLevelBoost.AutoPickRewards) { ConfirmSwap(RunInventoryState.SlotCount - 1); return; }   // 어트랙트 데모·맵 테스트 자동 선택: 마지막 칸과 바로 교체
+            for (int k = 0; k < RunInventoryState.SlotCount; k++)
+            {
+                if (Input.GetKeyDown(SwapKeys[k]) || Input.GetKeyDown(SwapPadKeys[k])) { ConfirmSwap(k); break; }
+            }
             return;
         }
 
@@ -102,7 +112,7 @@ public class RunInventoryManager : MonoBehaviour
 
     void ConfirmSwap(int slotIndex)
     {
-        if (!swapMode) return;
+        if (!swapMode || slotIndex < 0 || slotIndex >= RunInventoryState.SlotCount) return;
 
         WaveBonusManager bonus = WaveBonusManager.Ensure();
         RunInventoryState.ReplaceAt(slotIndex, pendingSwapOffer, out WaveBonusOffer previous, out bool hadPrevious,
@@ -135,8 +145,23 @@ public class RunInventoryManager : MonoBehaviour
         return entry.EffectiveStacks > 1 ? $"{label}  <color=#FFD27A>x{entry.EffectiveStacks}</color>" : label;
     }
 
+    /// 지금 칸 수만큼만 행을 켜고 패널 높이를 맞춘다.
+    static void FitRows(TMP_Text[] labels, RectTransform panel, bool asButtons)
+    {
+        int count = RunInventoryState.SlotCount;
+        for (int i = 0; i < labels.Length; i++)
+            if (labels[i] != null) labels[i].transform.parent.gameObject.SetActive(i < count);
+        if (panel != null)
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, PanelHeight(count, asButtons));
+    }
+
+    static float PanelHeight(int slotCount, bool asButtons) =>
+        (asButtons ? 210f : 150f) + slotCount * (RowH + RowGap) + (asButtons ? 24f : 52f);
+
     void PopulateView()
     {
+        FitRows(viewSlotLabels, viewPanelRect, false);
+        if (viewHeaderText != null) viewHeaderText.text = $"인벤토리 ({RunInventoryState.SlotCount}칸)";
         for (int i = 0; i < RunInventoryState.SlotCount; i++)
             if (viewSlotLabels[i] != null)
                 viewSlotLabels[i].text = $"<b>{i + 1}</b>   {SlotBody(i)}";
@@ -149,6 +174,9 @@ public class RunInventoryManager : MonoBehaviour
     {
         if (swapNewOfferText != null)
             swapNewOfferText.text = "새 보상:  " + WaveBonusManager.FormatOfferLabel(pendingSwapOffer);
+
+        FitRows(swapSlotLabels, swapPanelRect, true);
+        if (swapSubText != null) swapSubText.text = $"교체할 칸 1 ~ {RunInventoryState.SlotCount} 키 또는 클릭";
 
         for (int i = 0; i < RunInventoryState.SlotCount; i++)
         {
@@ -184,13 +212,13 @@ public class RunInventoryManager : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         uiCanvas = canvasGo;
 
-        viewRoot = BuildPanel(canvasGo.transform, font, "ViewPanel", "인벤토리 (5칸)", "I 또는 Esc — 닫기",
+        viewRoot = BuildPanel(canvasGo.transform, font, "ViewPanel", "인벤토리", "I 또는 Esc — 닫기",
             new Color(0f, 0f, 0f, 0.55f), blockRaycast: false, asButtons: false,
-            out TMP_Text _, out viewCountText);
+            out TMP_Text _, out viewCountText, out viewPanelRect, out viewHeaderText, out TMP_Text _);
 
         swapRoot = BuildPanel(canvasGo.transform, font, "SwapPanel", "인벤토리가 가득 찼습니다",
-            "교체할 칸 1 ~ 5 키 또는 클릭", new Color(0f, 0f, 0f, 0.72f), blockRaycast: true, asButtons: true,
-            out swapNewOfferText, out TMP_Text _);
+            "교체할 칸 키 또는 클릭", new Color(0f, 0f, 0f, 0.72f), blockRaycast: true, asButtons: true,
+            out swapNewOfferText, out TMP_Text _, out swapPanelRect, out TMP_Text _, out swapSubText);
 
         viewRoot.SetActive(false);
         swapRoot.SetActive(false);
@@ -201,7 +229,8 @@ public class RunInventoryManager : MonoBehaviour
     /// false면 정적 라벨 → viewSlotLabels 채움.</summary>
     GameObject BuildPanel(Transform parent, TMP_FontAsset font, string name, string title, string sub,
         Color dimColor, bool blockRaycast, bool asButtons,
-        out TMP_Text newOfferText, out TMP_Text countText)
+        out TMP_Text newOfferText, out TMP_Text countText, out RectTransform panelRect, out TMP_Text headerText,
+        out TMP_Text subText)
     {
         newOfferText = null;
         countText = null;
@@ -215,12 +244,11 @@ public class RunInventoryManager : MonoBehaviour
         dimImg.color = dimColor;
         dimImg.raycastTarget = blockRaycast;
 
-        int slotCount = RunInventoryState.SlotCount;
-        float slotH = 62f;
-        float slotGap = 10f;
-        float headerBlock = asButtons ? 210f : 150f;
-        float footer = asButtons ? 24f : 52f;
-        float panelH = headerBlock + slotCount * (slotH + slotGap) + footer;
+        // 행은 최대치만큼 만들고, 보일 때 FitRows가 지금 칸 수로 줄인다.
+        int slotCount = RunInventoryState.MaxSlotCount;
+        float slotH = RowH;
+        float slotGap = RowGap;
+        float panelH = PanelHeight(RunInventoryState.SlotCount, asButtons);
         float panelW = asButtons ? 940f : 820f;
 
         var panel = NewChild(root.transform, "Panel", out RectTransform panelRt);
@@ -229,6 +257,7 @@ public class RunInventoryManager : MonoBehaviour
         panelRt.sizeDelta = new Vector2(panelW, panelH);
         panelRt.anchoredPosition = Vector2.zero;
         panel.AddComponent<Image>().color = new Color(0.06f, 0.09f, 0.14f, 0.98f);
+        panelRect = panelRt;
 
         var accent = NewChild(panel.transform, "TopAccent", out RectTransform accRt);
         accRt.anchorMin = new Vector2(0f, 1f);
@@ -247,6 +276,7 @@ public class RunInventoryManager : MonoBehaviour
         hRt.sizeDelta = new Vector2(-56f, 46f);
         hRt.anchoredPosition = new Vector2(0f, -22f);
         header.text = title;
+        headerText = header;
 
         var subT = NewTmp(panel.transform, "Sub", font, 22, FontStyles.Normal, TextAlignmentOptions.TopLeft,
             new Color(0.82f, 0.9f, 1f));
@@ -257,6 +287,7 @@ public class RunInventoryManager : MonoBehaviour
         subRt.sizeDelta = new Vector2(-56f, 30f);
         subRt.anchoredPosition = new Vector2(0f, -72f);
         subT.text = sub;
+        subText = subT;
 
         float firstSlotY = asButtons ? -160f : -116f;
 

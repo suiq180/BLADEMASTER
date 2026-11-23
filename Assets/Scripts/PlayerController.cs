@@ -270,6 +270,21 @@ public class PlayerController : MonoBehaviour
 
     void Start()
     {
+        // 2026-11-23 버그수정: Awake에서 잡은 최대 체력은 "지난 판" 레벨 기준일 수 있다.
+        // 죽고 다시하기 하면 레벨 초기화(GameSceneRunBootstrap, sceneLoaded)가 Awake보다 늦게 돌아서
+        // 레벨 12에서 죽으면 새 런 레벨 1인데 최대 체력이 195로 시작했다. sceneLoaded 뒤인 여기서 다시 맞춘다.
+        // (Awake~Start 사이에 최대 체력을 바꾸는 보상 적용은 없음.)
+        ApplyBalanceBase();
+        currentHealth = maxHealth;
+        if (hpSlider != null)
+        {
+            hpSlider.maxValue = maxHealth;
+            hpSlider.value = currentHealth;
+        }
+
+        // 스테이지 이어받기: 스킬·인벤 스탯을 새 플레이어에 다시 입힘(새 런이면 아무것도 안 함).
+        RunCarryState.TryRestore(this);
+
         SkillTestSession.TryApplySandboxToPlayer(this);
     }
 

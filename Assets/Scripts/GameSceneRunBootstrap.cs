@@ -34,11 +34,14 @@ public static class GameSceneRunBootstrap
         // 사용자 요청(2026-09-30): 죽고 다시 시작하면 레벨·인벤토리 초기화, 클리어하고 계속하면 유지.
         // RunSessionState.MarkDied()/MarkCleared()가 세팅한 플래그를 여기서 단 한 곳에서 소비한다
         // (TitleScene 진입 경로들은 더 이상 인벤토리를 직접 비우지 않음 — 중복/조기 초기화 방지).
-        if (RunSessionState.ConsumePendingProgressReset())
+        bool reset = RunSessionState.ConsumePendingProgressReset();
+        if (reset)
         {
             RunInventoryState.Clear();
             RunLevelState.Clear();
         }
+        // 이어받는 진입이면 새 플레이어(Start)에 스킬·인벤 스탯을 다시 입힌다(2026-11-23).
+        RunCarryState.OnProgressDecided(reset);
 
         WaveBonusManager.Ensure();
         RunInventoryManager.Ensure();

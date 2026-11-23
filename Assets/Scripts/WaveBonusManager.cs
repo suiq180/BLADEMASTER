@@ -20,7 +20,9 @@ public enum StatOfferKind
     // 전투밸런스 기획서 §5.1 신규 스탯(2026-11-04). 직렬화 호환을 위해 항상 끝에 추가.
     CritChancePlus5Pct,
     CritDamagePlus20Pct,
-    PenetrationPlus8Pct
+    PenetrationPlus8Pct,
+    // 2026-11-23: 인벤토리 최대 칸 +1. 칸을 차지하지 않는 즉시 보상(Pick 참고).
+    InventorySlotPlus1
 }
 
 public enum SkillOfferKind
@@ -46,7 +48,7 @@ public struct WaveBonusOffer
         new WaveBonusOffer { isSkill = true, skill = k, skillTier = tier };
 }
 
-/// <summary>웨이브 클리어 후 3택1 보상 · Q/W/E/R 스킬·스탯 · 5칸 인벤토리 연동.</summary>
+/// <summary>웨이브 클리어 후 3택1 보상 · Q/W/E/R 스킬·스탯 · 인벤토리(스탯 전용) 연동.</summary>
 public class WaveBonusManager : MonoBehaviour
 {
     public static WaveBonusManager Instance { get; private set; }
@@ -122,6 +124,7 @@ public class WaveBonusManager : MonoBehaviour
     /// 안 따라와서, 정작 늘어난 시간을 줘야 할 레벨3 화면이 짧은 기본 시간을 쓰고 있었음.</summary>
     float EffectiveAutoPickSeconds =>
         AttractMode.Active ? 1f   // 어트랙트 데모: 1초 만에 자동 선택
+        : StageTestLevelBoost.AutoPickRewards ? 0f   // 맵 테스트 시작 부스트: 바로 자동 선택
         : Mathf.Max(1f, clearedWaveContext <= 3 ? Mathf.Max(autoPickSeconds, 12f) : autoPickSeconds);
 
     public static WaveBonusManager Ensure()
@@ -269,7 +272,8 @@ public class WaveBonusManager : MonoBehaviour
         StatOfferKind.AttackDamagePlus4,
         StatOfferKind.CritChancePlus5Pct,
         StatOfferKind.CritDamagePlus20Pct,
-        StatOfferKind.PenetrationPlus8Pct
+        StatOfferKind.PenetrationPlus8Pct,
+        StatOfferKind.InventorySlotPlus1
     };
 
     /// 스탯 후보를 가중치 비복원 추출 순서로 돌려준다(§5.1 등장 레벨, §5.3 가중치, 상한 도달 스탯 제외).
@@ -292,6 +296,8 @@ public class WaveBonusManager : MonoBehaviour
             foreach (StatOfferKind k in AllStats)
             {
                 if (pool.Contains(k) || !IsStatUnlocked(k)) continue;
+                // 인벤 칸은 상한이면 골라도 아무 일도 안 일어나므로 채우기용으로도 쓰지 않는다.
+                if (k == StatOfferKind.InventorySlotPlus1 && IsStatCapped(k)) continue;
                 pool.Add(k);
                 weights.Add(1f);
             }
@@ -324,12 +330,17 @@ public class WaveBonusManager : MonoBehaviour
             StatOfferKind.CritChancePlus5Pct => RunLevelState.Level >= s.critChanceUnlockLevel,
             StatOfferKind.CritDamagePlus20Pct => RunLevelState.Level >= s.critDamageUnlockLevel,
             StatOfferKind.PenetrationPlus8Pct => RunLevelState.Level >= s.penetrationUnlockLevel,
+            // 스킬 테스트 샌드박스는 인벤토리를 안 쓰므로(바 숨김) 후보에서 뺀다.
+            StatOfferKind.InventorySlotPlus1 => !SkillTestSession.FreezeWaveProgression
+                                                && RunLevelState.Level >= s.inventorySlotUnlockLevel,
             _ => true
         };
     }
 
     bool IsStatCapped(StatOfferKind k)
     {
+        // 인벤 칸 상한은 플레이어가 아니라 런 인벤토리 상태로 판정.
+        if (k == StatOfferKind.InventorySlotPlus1) return RunInventoryState.IsSlotCapacityCapped;
         if (cachedPlayer == null) return false;
         return k switch
         {
@@ -362,6 +373,7 @@ public class WaveBonusManager : MonoBehaviour
             case StatOfferKind.HpRegenPlus1PerSec:
                 return s.weightSurvival;
             default:
+                // 유틸: 이동 속도·최대 스태미나·스태미나 소모·인벤토리 칸 +1
                 return s.weightUtility;
         }
     }
@@ -423,7 +435,9 @@ public class WaveBonusManager : MonoBehaviour
         if (isNewSkill)
             SkillUnlockToast.Show($"{FormatOfferLabelFallback(picked)} 사용 가능!");
 
-        if (SkillTestSession.FreezeWaveProgression)
+        // 2026-11-23 사용자 요청: 스킬은 인벤토리에 넣지 않는다. 한 번 배우면 런 끝까지 계속 쓰고(교체로 잃지 않음),
+        // 다시 고르면 레벨·등급만 오른다. 인벤토리는 스탯 전용. 쿨타임은 인벤 바 아래 스킬 바(RunInventoryHud)에 표시.
+        if (picked.isSkill || SkillTestSession.FreezeWaveProgression)
         {
             ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
             CompletePick();
@@ -432,11 +446,12 @@ public class WaveBonusManager : MonoBehaviour
 
         RunInventoryManager.Ensure();
 
-        // 사용자 요청(2026-09-30): 같은 스킬을 또 고르면 인벤 새 칸을 쓰지 않고 기존 칸의 등급만 갱신
-        // (강화는 레벨 숫자로 별도 표시 — RunInventoryManager.SlotBody 참고).
-        if (picked.isSkill && RunInventoryState.TryFindSkillSlot(picked.skill, out int existingSkillSlot))
+        // 인벤토리 칸 +1(2026-11-23): 스택 증폭 규칙의 예외. 이 보상은 칸에 넣지 않고 즉시 최대 칸만 늘린다.
+        // 이유: ① 칸을 하나 차지하면 +1칸이 실제로는 +0칸이 된다. ② "같은 스탯 재선택 = 그 칸 xN" 규칙에 태우면
+        // 그 칸을 교체로 버릴 때 RevokeOffer로 칸을 다시 줄여야 하는데, 줄어든 칸에 든 보상을 어떻게 할지 꼬인다.
+        // 그래서 재선택은 그냥 칸이 또 +1(상한까지)이고, 버릴 수도 없다.
+        if (!picked.isSkill && picked.stat == StatOfferKind.InventorySlotPlus1)
         {
-            RunInventoryState.UpdateSkillTierAt(existingSkillSlot, picked.skillTier);
             ApplyOffer(picked, cachedPlayer, cachedBladeStorm);
             CompletePick();
             return;
@@ -524,6 +539,7 @@ public class WaveBonusManager : MonoBehaviour
         if (!offer.isSkill)
         {
             // 보유 중인 스탯이면 고를 때 스택이 오른다는 걸 미리 보여준다.
+            // (인벤 칸 +1은 칸에 안 들어가므로 TryFindStatSlot이 항상 false → 아래 기본 줄로 간다.)
             if (!SkillTestSession.FreezeWaveProgression && RunInventoryState.TryFindStatSlot(offer.stat, out int slot))
             {
                 int stacks = RunInventoryState.GetSlot(slot).EffectiveStacks;
@@ -580,6 +596,8 @@ public class WaveBonusManager : MonoBehaviour
             case StatOfferKind.CritDamagePlus20Pct: return Arrow(Pct(pc.CritDamage), Pct(pc.CritDamage + s.critDamagePerStack));
             case StatOfferKind.PenetrationPlus8Pct:
                 return Arrow(Pct(pc.DefensePenetration), Pct(Mathf.Min(s.penetrationCap, pc.DefensePenetration + s.penetrationPerStack)));
+            case StatOfferKind.InventorySlotPlus1:
+                return Arrow($"{RunInventoryState.SlotCount}칸", $"{RunInventoryState.SlotCount + 1}칸 (최대 {RunInventoryState.SlotCap}칸)");
         }
         return "";
     }
@@ -646,6 +664,7 @@ public class WaveBonusManager : MonoBehaviour
                 StatOfferKind.CritChancePlus5Pct => "치명 확률 +5%",
                 StatOfferKind.CritDamagePlus20Pct => "치명 피해 +20%",
                 StatOfferKind.PenetrationPlus8Pct => "방어 관통 +8%",
+                StatOfferKind.InventorySlotPlus1 => "인벤토리 칸 +1",
                 _ => offer.stat.ToString()
             };
         }
@@ -670,6 +689,13 @@ public class WaveBonusManager : MonoBehaviour
         if (offer.isSkill)
         {
             ApplySkillOffer(offer);
+            return;
+        }
+
+        // 인벤 칸은 플레이어와 무관한 런 상태(플레이어 참조가 없어도 적용).
+        if (offer.stat == StatOfferKind.InventorySlotPlus1)
+        {
+            RunInventoryState.TryAddBonusSlot();
             return;
         }
 
@@ -794,6 +820,9 @@ public class WaveBonusManager : MonoBehaviour
                 gates.UnlockOrUpgradeBladeStorm(offer.skillTier);
                 break;
         }
+
+        // 다음 스테이지에서 새 플레이어에 복원할 수 있게 저장(RunCarryState).
+        RunCarryState.SaveSkills(gates);
     }
 
     void PopulateUi()

@@ -51,6 +51,16 @@ public class StageSelectController : MonoBehaviour
         if (stages == null || stages.Length == 0)
             return;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // 테스트용: F9 = 모든 스테이지 해금 켜기/끄기. 줄 라벨이 처음에 한 번만 만들어지므로 씬을 다시 불러 갱신.
+        if (Input.GetKeyDown(KeyCode.F9))
+        {
+            RunSessionState.DebugUnlockAllStages = !RunSessionState.DebugUnlockAllStages;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            return;
+        }
+#endif
+
         if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) Select(0);
         if (stages.Length > 1 && (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))) Select(1);
         if (stages.Length > 2 && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))) Select(2);
@@ -137,10 +147,14 @@ public class StageSelectController : MonoBehaviour
         if (detailText != null)
             detailText.text = BuildDetailText(stage);
         if (footerText != null)
-            footerText.text = FooterHint;
+            footerText.text = FooterHintText;
     }
 
     const string FooterHint = "1·2·3 또는 ↑↓ 선택   ·   Enter 시작   ·   Esc 타이틀";
+
+    static string FooterHintText => RunSessionState.DebugUnlockAllStages
+        ? FooterHint + "   ·   <color=#FFD27A>[테스트] 전체 해금 중 — F9 끄기</color>"
+        : FooterHint;
 
     static string StatusSuffix(int index) =>
         RunSessionState.IsStageClearedThisRun(index) ? "  <size=70%><color=#8FD18F>클리어</color></size>"
@@ -231,7 +245,7 @@ public class StageSelectController : MonoBehaviour
         detailText.overflowMode = TextOverflowModes.Overflow;
 
         footerText = CreateTmp(root, "Footer", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 18f), new Vector2(-24f, footerH),
-            24f, FooterHint,
+            24f, FooterHintText,
             TextAlignmentOptions.Right);
 
         CreateFooterButton(root, "타이틀로", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 60f),

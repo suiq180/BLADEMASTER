@@ -82,6 +82,9 @@ public class CombatBalanceConfig : ScriptableObject
         [Header("공격 속도")] public float attackSpeedPerStack = 5f; public float attackSpeedCap = 60f;
         [Header("이동 속도")] public float moveSpeedPerStack = 5f; public float moveSpeedCap = 40f;
         [Header("스태미나 소모(곱연산 0.9^n)")] public float staminaCostMultPerStack = 0.9f;
+        [Header("인벤토리 칸 +1(칸을 차지하지 않음, 런 단위)")]
+        [Tooltip("최대 칸 수(기본 5칸 포함). 코드 최대치 RunInventoryState.MaxSlotCount(8)를 넘으면 8로 잘림")]
+        public int inventorySlotCap = 7; public int inventorySlotUnlockLevel = 4;
         [Header("3택 가중치")] public int weightAttack = 3; public int weightSurvival = 2; public int weightUtility = 1;
     }
 

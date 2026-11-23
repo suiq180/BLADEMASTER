@@ -18,6 +18,8 @@ public static class CampaignBackgroundSwitcher
         SetDefaultMapRootsActive(useDefault);
         DarkForestParallaxBackground.SetActive(campaignStageIndex == DarkForestCampaignIndex);
         DarkForestGroundVisual.SetActive(campaignStageIndex == DarkForestCampaignIndex);
+        // 맵 3(사신의 숲)은 전용 바닥 그림이 없어 씬의 흰 Ground 네모가 그대로 보였음(2026-11-23).
+        HqForestGroundVisual.SetActive(campaignStageIndex == ForestHqCampaignIndex);
         HqForestParallaxBackground.SetActive(campaignStageIndex == ForestHqCampaignIndex);
 
         if (Camera.main != null)

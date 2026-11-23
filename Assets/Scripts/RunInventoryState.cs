@@ -1,13 +1,60 @@
 using System;
 
-/// <summary>한 판 동안 획득한 웨이브 보상 5칸. RunSessionState와 함께 초기화.</summary>
+/// <summary>한 판 동안 획득한 스탯 보상(기본 5칸, "인벤토리 칸 +1" 보상으로 늘어남). RunSessionState와 함께 초기화.
+/// 2026-11-23: 스킬은 더 이상 칸에 넣지 않는다(배우면 계속 사용, WaveBonusManager.Pick 참고).</summary>
 public static class RunInventoryState
 {
     public static event Action Changed;
 
-    public const int SlotCount = 5;
+    /// <summary>런 시작 시 칸 수.</summary>
+    public const int BaseSlotCount = 5;
 
-    static readonly InventoryEntry[] slots = new InventoryEntry[SlotCount];
+    /// <summary>코드상 절대 최대 칸 수(배열·UI를 이 크기로 미리 만든다). 실제 상한은
+    /// CombatBalanceConfig.stats.inventorySlotCap이고, 이 값보다 클 수 없다.</summary>
+    public const int MaxSlotCount = 8;
+
+    /// <summary>지금 쓸 수 있는 칸 수(기본 + "인벤토리 칸 +1"로 늘린 만큼). 2026-11-23.</summary>
+    public static int SlotCount => BaseSlotCount + bonusSlots;
+
+    static int bonusSlots;
+
+    static readonly InventoryEntry[] slots = new InventoryEntry[MaxSlotCount];
+
+    /// <summary>설정 상한(inventorySlotCap)을 코드 최대치 안으로 자른 값.</summary>
+    public static int SlotCap =>
+        Math.Clamp(CombatBalanceConfig.Active.stats.inventorySlotCap, BaseSlotCount, MaxSlotCount);
+
+    public static bool IsSlotCapacityCapped => SlotCount >= SlotCap;
+
+    /// <summary>"인벤토리 칸 +1" 보상. 상한이면 false(칸 수 그대로).</summary>
+    public static bool TryAddBonusSlot()
+    {
+        if (IsSlotCapacityCapped) return false;
+        bonusSlots++;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>테스트 치트용: 늘린 칸 1개 회수. 그 칸에 든 보상은 버린다(효과 되돌림은 호출부 책임 — 치트는 신경 안 씀).</summary>
+    public static bool TryRemoveBonusSlot()
+    {
+        if (bonusSlots <= 0) return false;
+        bonusSlots--;
+        slots[SlotCount] = default;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>칸 수를 기본(5칸)으로. 새 런·사망(RunSessionState.MarkDied) 때 호출.
+    /// 늘어난 칸에 남은 보상은 다음 GameScene 진입 때 <see cref="Clear"/>가 지운다(그 사이엔 안 보일 뿐 무해).</summary>
+    public static void ResetSlotCapacity()
+    {
+        if (bonusSlots == 0) return;
+        for (int i = BaseSlotCount; i < MaxSlotCount; i++)
+            slots[i] = default;
+        bonusSlots = 0;
+        Changed?.Invoke();
+    }
 
     public struct InventoryEntry
     {
@@ -16,7 +63,7 @@ public static class RunInventoryState
 
         /// <summary>스탯 칸 중복 선택 횟수(2026-10-28, M-3c). 같은 스탯을 또 고르면 새 칸 대신 여기만 +1,
         /// 효과는 기본효과 x stacks. 칸을 버리면(교체) 칸과 함께 사라지므로 다시 집으면 1부터.
-        /// 스킬 칸은 강화가 스킬 레벨로 따로 관리되므로 항상 1.</summary>
+        /// (스킬은 2026-11-23부터 칸에 안 들어감)</summary>
         public int stacks;
 
         public int EffectiveStacks => occupied ? Math.Max(1, stacks) : 0;
@@ -24,8 +71,9 @@ public static class RunInventoryState
 
     public static void Clear()
     {
-        for (int i = 0; i < SlotCount; i++)
+        for (int i = 0; i < MaxSlotCount; i++)
             slots[i] = default;
+        bonusSlots = 0;
         Changed?.Invoke();
     }
 
@@ -83,22 +131,6 @@ public static class RunInventoryState
         return slots[index];
     }
 
-    /// <summary>이미 같은 스킬 종류를 담고 있는 칸을 찾는다(같은 스킬 재선택 시 새 칸 대신 이 칸을 갱신하기 위함).</summary>
-    public static bool TryFindSkillSlot(SkillOfferKind kind, out int slotIndex)
-    {
-        for (int i = 0; i < SlotCount; i++)
-        {
-            if (slots[i].occupied && slots[i].offer.isSkill && slots[i].offer.skill == kind)
-            {
-                slotIndex = i;
-                return true;
-            }
-        }
-
-        slotIndex = -1;
-        return false;
-    }
-
     /// <summary>이미 같은 스탯을 담고 있는 칸을 찾는다(같은 스탯 재선택 시 새 칸 대신 스택 증폭).</summary>
     public static bool TryFindStatSlot(StatOfferKind kind, out int slotIndex)
     {
@@ -122,25 +154,6 @@ public static class RunInventoryState
         if (!slots[index].occupied) return;
 
         slots[index].stacks = slots[index].EffectiveStacks + 1;
-        Changed?.Invoke();
-    }
-
-    /// <summary>같은 스킬 재선택(강화) 시 칸에 표시된 등급을 최고 등급으로 갱신.</summary>
-    public static void UpdateSkillTierAt(int index, SkillTier newTier)
-    {
-        index = Math.Clamp(index, 0, SlotCount - 1);
-        if (!slots[index].occupied) return;
-
-        // 2026-10-07 버그수정(코드 리뷰): 호출부(WaveBonusManager.Pick)는 등급표시와 무관하게
-        // 매번 실제 스킬 레벨을 올린다. 등급 뱃지가 안 오를 때(이미 최고 등급 재선택 등)도
-        // 레벨은 올라갔으니 HUD/인벤토리 갱신 이벤트는 매번 쏴야 한다.
-        if (SkillTierUtil.TierRank(newTier) > SkillTierUtil.TierRank(slots[index].offer.skillTier))
-        {
-            WaveBonusOffer updated = slots[index].offer;
-            updated.skillTier = newTier;
-            slots[index].offer = updated;
-        }
-
         Changed?.Invoke();
     }
 

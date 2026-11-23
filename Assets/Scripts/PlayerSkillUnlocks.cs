@@ -62,6 +62,13 @@ public class PlayerSkillUnlocks : MonoBehaviour
             slashCache.ApplyProgressionFromUnlocks();
     }
 
+    /// <summary>스테이지 이어받기(RunCarryState): 저장해 둔 해금·레벨·등급을 덮어쓰고 E 진행도를 다시 맞춘다.</summary>
+    public void RestoreFromJson(string json)
+    {
+        JsonUtility.FromJsonOverwrite(json, this);
+        OnEnable();
+    }
+
     public void UnlockOrUpgradeBladeBolt() => UnlockOrUpgradeBladeBolt(SkillTier.Common);
 
     public void UnlockOrUpgradeBladeBolt(SkillTier offeredTier)

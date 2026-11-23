@@ -2,7 +2,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>우상단 5칸 인벤토리 바. 웨이브 보상이 <see cref="RunInventoryState"/>에 들어가면 아이콘 표시.</summary>
+/// <summary>우상단 인벤토리 바(스탯 전용, 기본 5칸·최대 8칸) + 그 아래 스킬 바(Q/W/E/R).
+/// 2026-11-23: 스킬은 인벤토리에 안 들어가므로(배우면 계속 사용) 쿨타임 오버레이는 스킬 바에서 보여 준다.</summary>
 [DisallowMultipleComponent]
 public class RunInventoryHud : MonoBehaviour
 {
@@ -23,7 +24,11 @@ public class RunInventoryHud : MonoBehaviour
     }
 
     GameObject barRoot;
-    SlotView[] slots = new SlotView[RunInventoryState.SlotCount];
+    // 칸은 코드 최대치(8)만큼 미리 만들어 두고, 지금 칸 수만큼만 켠다(2026-11-23 인벤토리 칸 +1).
+    SlotView[] slots = new SlotView[RunInventoryState.MaxSlotCount];
+    readonly GameObject[] slotRoots = new GameObject[RunInventoryState.MaxSlotCount];
+    RectTransform barRect;
+    int shownSlotCount = -1;
     Sprite emptyFrameSprite;
     static Sprite s_whiteSprite;
 
@@ -33,11 +38,24 @@ public class RunInventoryHud : MonoBehaviour
     PlayerBladeBoltSkill cachedBladeBolt;
     PlayerSlashDashSkill cachedSlashDash;
     PlayerDualSkillsGH cachedBladeStorm;
+    PlayerSkillUnlocks cachedGates;
+
+    // ── 스킬 바(배운 스킬만 표시, 오른쪽 정렬) ──
+    static readonly SkillOfferKind[] SkillOrder =
+        { SkillOfferKind.CrossSlash, SkillOfferKind.BladeBolt, SkillOfferKind.SlashDash, SkillOfferKind.BladeStorm };
+    static readonly string[] SkillKeys = { "Q", "W", "E", "R" };
+    GameObject skillBarRoot;
+    RectTransform skillBarRect;
+    readonly SlotView[] skillSlots = new SlotView[4];
+    readonly GameObject[] skillSlotRoots = new GameObject[4];
+    readonly int[] shownSkillState = { -1, -1, -1, -1 };   // 등급*1000 + 레벨, 0 = 미습득
 
     public void Rebuild(Transform hudRoot, TMP_FontAsset font)
     {
         if (barRoot != null)
             Destroy(barRoot);
+        if (skillBarRoot != null)
+            Destroy(skillBarRoot);
 
         emptyFrameSprite = InventoryOfferIcons.GetEmptySlotFrame();
 
@@ -48,8 +66,9 @@ public class RunInventoryHud : MonoBehaviour
         barRt.anchorMin = new Vector2(1f, 1f);
         barRt.anchorMax = new Vector2(1f, 1f);
         barRt.pivot = new Vector2(1f, 1f);
-        float totalW = RunInventoryState.SlotCount * SlotSize + (RunInventoryState.SlotCount - 1) * SlotGap;
-        barRt.sizeDelta = new Vector2(totalW, SlotSize + 8f);
+        barRect = barRt;
+        shownSlotCount = -1;
+        ApplyBarWidth(RunInventoryState.SlotCount);
         barRt.anchoredPosition = new Vector2(-RightInset, -TopInset);
 
         var hlg = barRoot.AddComponent<HorizontalLayoutGroup>();
@@ -59,15 +78,41 @@ public class RunInventoryHud : MonoBehaviour
         hlg.childControlHeight = false;
         hlg.padding = new RectOffset(0, 0, 4, 0);
 
-        for (int i = 0; i < RunInventoryState.SlotCount; i++)
-            slots[i] = CreateSlot(barRoot.transform, i, font);
+        for (int i = 0; i < RunInventoryState.MaxSlotCount; i++)
+            slots[i] = CreateSlot(barRoot.transform, $"InvSlot_{i + 1}", (i + 1).ToString(), font, out slotRoots[i]);
 
+        BuildSkillBar(hudRoot, font);
         RefreshAllSlots();
     }
 
-    SlotView CreateSlot(Transform parent, int index, TMP_FontAsset font)
+    void BuildSkillBar(Transform hudRoot, TMP_FontAsset font)
     {
-        var root = new GameObject($"InvSlot_{index + 1}", typeof(RectTransform));
+        skillBarRoot = new GameObject("SkillBar", typeof(RectTransform));
+        skillBarRoot.transform.SetParent(hudRoot, false);
+        skillBarRect = skillBarRoot.GetComponent<RectTransform>();
+        skillBarRect.anchorMin = skillBarRect.anchorMax = new Vector2(1f, 1f);
+        skillBarRect.pivot = new Vector2(1f, 1f);
+        skillBarRect.anchoredPosition = new Vector2(-RightInset, -(TopInset + SlotSize + 8f + 10f));
+        skillBarRect.sizeDelta = new Vector2(SlotSize, SlotSize + 8f);
+
+        var hlg = skillBarRoot.AddComponent<HorizontalLayoutGroup>();
+        hlg.spacing = SlotGap;
+        hlg.childAlignment = TextAnchor.UpperRight;
+        hlg.childControlWidth = false;
+        hlg.childControlHeight = false;
+        hlg.padding = new RectOffset(0, 0, 4, 0);
+
+        for (int i = 0; i < SkillOrder.Length; i++)
+        {
+            skillSlots[i] = CreateSlot(skillBarRoot.transform, $"SkillSlot_{SkillKeys[i]}", SkillKeys[i], font, out skillSlotRoots[i]);
+            skillSlotRoots[i].SetActive(false);
+            shownSkillState[i] = -1;
+        }
+    }
+
+    SlotView CreateSlot(Transform parent, string name, string cornerLabel, TMP_FontAsset font, out GameObject root)
+    {
+        root = new GameObject(name, typeof(RectTransform));
         root.transform.SetParent(parent, false);
 
         var le = root.AddComponent<LayoutElement>();
@@ -155,7 +200,7 @@ public class RunInventoryHud : MonoBehaviour
         numText.fontStyle = FontStyles.Bold;
         numText.alignment = TextAlignmentOptions.BottomRight;
         numText.color = new Color(0.65f, 0.75f, 0.88f, 0.9f);
-        numText.text = (index + 1).ToString();
+        numText.text = cornerLabel;
         numText.raycastTarget = false;
         RectTransform numRt = num.GetComponent<RectTransform>();
         numRt.anchorMin = new Vector2(1f, 0f);
@@ -207,11 +252,30 @@ public class RunInventoryHud : MonoBehaviour
         bool hide = SkillTestSession.FreezeWaveProgression;
         if (barRoot != null)
             barRoot.SetActive(!hide);
+        if (skillBarRoot != null)
+            skillBarRoot.SetActive(!hide);   // 스킬 테스트 샌드박스는 자체 쿨타임 표시가 있음
 
         if (hide) return;
 
-        for (int i = 0; i < RunInventoryState.SlotCount; i++)
+        int count = RunInventoryState.SlotCount;
+        if (count != shownSlotCount)
+        {
+            shownSlotCount = count;
+            for (int i = 0; i < slotRoots.Length; i++)
+                if (slotRoots[i] != null) slotRoots[i].SetActive(i < count);
+            ApplyBarWidth(count);
+        }
+
+        for (int i = 0; i < count; i++)
             RefreshSlot(i);
+    }
+
+    /// 바는 오른쪽 끝(pivot 1,1)에 붙어 있으므로 폭을 늘리면 바가 왼쪽으로 자라며 칸이 하나 더 보인다.
+    void ApplyBarWidth(int count)
+    {
+        if (barRect == null) return;
+        float totalW = count * SlotSize + (count - 1) * SlotGap;
+        barRect.sizeDelta = new Vector2(totalW, SlotSize + 8f);
     }
 
     void RefreshSlot(int index)
@@ -265,46 +329,79 @@ public class RunInventoryHud : MonoBehaviour
         cachedBladeBolt = pc != null ? pc.GetComponent<PlayerBladeBoltSkill>() : null;
         cachedSlashDash = pc != null ? pc.GetComponent<PlayerSlashDashSkill>() : null;
         cachedBladeStorm = pc != null ? pc.GetComponent<PlayerDualSkillsGH>() : null;
+        cachedGates = pc != null ? pc.GetComponent<PlayerSkillUnlocks>() : null;
+        for (int i = 0; i < shownSkillState.Length; i++) shownSkillState[i] = -1;
     }
 
-    /// <summary>F2 스킬 패널을 안 열어도 인벤 슬롯 위에서 바로 쿨타임을 확인할 수 있게 매 프레임 갱신.</summary>
-    readonly int[] shownCooldownTenths = { -1, -1, -1, -1, -1, -1, -1, -1 };
+    /// <summary>F2 스킬 패널을 안 열어도 스킬 바에서 바로 쿨타임을 확인할 수 있게 매 프레임 갱신.
+    /// 배운 스킬이 생기거나 레벨·등급이 바뀌면 칸을 켜고 아이콘·Lv을 갱신한다.</summary>
+    readonly int[] shownCooldownTenths = { -1, -1, -1, -1 };
 
     public void UpdateCooldowns()
     {
-        if (slots == null || slots.Length == 0 || barRoot == null || !barRoot.activeSelf) return;
+        if (skillBarRoot == null || !skillBarRoot.activeSelf) return;
+        if (cachedGates == null && cooldownPlayer != null) cachedGates = cooldownPlayer.GetComponent<PlayerSkillUnlocks>();
 
-        for (int i = 0; i < RunInventoryState.SlotCount; i++)
+        int visible = 0;
+        for (int i = 0; i < SkillOrder.Length; i++)
         {
-            SlotView slot = slots[i];
-            if (slot.cooldownFill == null) continue;
-
-            RunInventoryState.InventoryEntry entry = RunInventoryState.GetSlot(i);
-            float remaining = 0f;
-            float max = 0f;
-            if (entry.occupied && entry.offer.isSkill)
-                SkillCooldown(entry.offer.skill, out remaining, out max);
-
-            float frac = max > 0f ? Mathf.Clamp01(remaining / max) : 0f;
-            slot.cooldownFill.fillAmount = frac;
-
-            if (slot.cooldownText != null)
+            SkillInfo(SkillOrder[i], out bool unlocked, out SkillTier tier, out int level);
+            int state = unlocked ? (int)tier * 1000 + Mathf.Max(1, level) : 0;
+            if (state != shownSkillState[i])
             {
-                // 0.05초 미만은 거의 다 된 것으로 보고 숫자를 감춰 깜빡임 방지.
-                bool showNumber = remaining > 0.05f;
-                if (slot.cooldownText.enabled != showNumber) slot.cooldownText.enabled = showNumber;
-                if (showNumber)
-                {
-                    // UI 최적화: 보이는 숫자(0.1초 단위)가 바뀔 때만 문자열을 만들어 대입
-                    int shown = remaining >= 9.95f ? Mathf.CeilToInt(remaining) * 10 : Mathf.RoundToInt(remaining * 10f);
-                    if (shownCooldownTenths[i] != shown)
-                    {
-                        shownCooldownTenths[i] = shown;
-                        slot.cooldownText.text = remaining >= 9.95f ? (shown / 10).ToString() : (shown / 10f).ToString("0.0");
-                    }
-                }
-                else shownCooldownTenths[i] = -1;
+                shownSkillState[i] = state;
+                skillSlotRoots[i].SetActive(unlocked);
+                if (unlocked) RefreshSkillSlot(i, tier, level);
             }
+            if (!unlocked) continue;
+            visible++;
+
+            SlotView slot = skillSlots[i];
+            SkillCooldown(SkillOrder[i], out float remaining, out float max);
+            slot.cooldownFill.fillAmount = max > 0f ? Mathf.Clamp01(remaining / max) : 0f;
+
+            // 0.05초 미만은 거의 다 된 것으로 보고 숫자를 감춰 깜빡임 방지.
+            bool showNumber = remaining > 0.05f;
+            if (slot.cooldownText.enabled != showNumber) slot.cooldownText.enabled = showNumber;
+            if (showNumber)
+            {
+                // UI 최적화: 보이는 숫자(0.1초 단위)가 바뀔 때만 문자열을 만들어 대입
+                int shown = remaining >= 9.95f ? Mathf.CeilToInt(remaining) * 10 : Mathf.RoundToInt(remaining * 10f);
+                if (shownCooldownTenths[i] != shown)
+                {
+                    shownCooldownTenths[i] = shown;
+                    slot.cooldownText.text = remaining >= 9.95f ? (shown / 10).ToString() : (shown / 10f).ToString("0.0");
+                }
+            }
+            else shownCooldownTenths[i] = -1;
+        }
+
+        float w = visible <= 0 ? SlotSize : visible * SlotSize + (visible - 1) * SlotGap;
+        if (!Mathf.Approximately(skillBarRect.sizeDelta.x, w))
+            skillBarRect.sizeDelta = new Vector2(w, SlotSize + 8f);
+    }
+
+    void RefreshSkillSlot(int i, SkillTier tier, int level)
+    {
+        SlotView slot = skillSlots[i];
+        slot.icon.sprite = InventoryOfferIcons.Get(WaveBonusOffer.Skill(SkillOrder[i], tier));
+        slot.icon.enabled = true;
+        Color c = SkillTierUtil.GetColor(tier);
+        slot.tierAccent.color = new Color(c.r, c.g, c.b, 0.42f);
+        slot.stackText.enabled = true;
+        slot.stackText.text = $"Lv{Mathf.Max(1, level)}";
+    }
+
+    void SkillInfo(SkillOfferKind kind, out bool unlocked, out SkillTier tier, out int level)
+    {
+        unlocked = false; tier = SkillTier.Common; level = 0;
+        if (cachedGates == null) return;
+        switch (kind)
+        {
+            case SkillOfferKind.CrossSlash: unlocked = cachedGates.crossSlashUnlocked; tier = cachedGates.crossSlashTier; level = cachedGates.crossSlashSkillLevel; break;
+            case SkillOfferKind.BladeBolt: unlocked = cachedGates.bladeBoltUnlocked; tier = cachedGates.bladeBoltTier; level = cachedGates.bladeBoltSkillLevel; break;
+            case SkillOfferKind.SlashDash: unlocked = cachedGates.slashDashUnlocked; tier = cachedGates.slashDashTier; level = cachedGates.slashDashSkillLevel; break;
+            case SkillOfferKind.BladeStorm: unlocked = cachedGates.bladeStormUnlocked; tier = SkillTier.Legendary; level = cachedGates.bladeStormSkillLevel; break;
         }
     }
 

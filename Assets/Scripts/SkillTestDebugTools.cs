@@ -291,6 +291,11 @@ public class SkillTestDebugTools : MonoBehaviour
         GUILayout.Label($"스태미나 소모 감소 {player.StaminaCostReductionBonusPercent:0.#}%", labelStyle);
         StatRow("소모감소 1스택", () => player.AddStaminaCostReductionPercent(10f), () => player.AddStaminaCostReductionPercent(-10f));
 
+        // 2026-11-23 인벤토리 칸 +1. 샌드박스는 인벤 바를 숨기므로 숫자만 확인용(실제 칸 UI는 일반 게임에서 보임).
+        GUILayout.Space(6f);
+        GUILayout.Label($"인벤토리 칸 {RunInventoryState.SlotCount} / 최대 {RunInventoryState.SlotCap}", labelStyle);
+        StatRow("인벤 칸 1", () => RunInventoryState.TryAddBonusSlot(), () => RunInventoryState.TryRemoveBonusSlot());
+
         GUILayout.EndScrollView();
         GUILayout.EndArea();
     }
