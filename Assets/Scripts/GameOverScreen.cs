@@ -19,6 +19,12 @@ public class GameOverScreen : MonoBehaviour
     float cachedTimeScale = 1f;
     CanvasGroup buttonGroup;
 
+    // 씬이 바뀌어도 남는 오브젝트라, 버튼 말고 다른 경로(부스 모드 자동 복귀)로 지워져도 다음 게임오버가 뜨게
+    void OnDestroy()
+    {
+        if (instance == this) instance = null;
+    }
+
     public static void Show()
     {
         if (instance != null)
@@ -97,6 +103,8 @@ public class GameOverScreen : MonoBehaviour
             SceneManager.LoadScene(TitleSceneName);
             Destroy(gameObject);
         });
+
+        BoothMode.AttachAutoReturn(gameObject, panel, font, new Vector2(0f, -205f));   // 부스 모드: 10초 뒤 타이틀
     }
 
     void Update()
@@ -158,6 +166,7 @@ public class GameOverScreen : MonoBehaviour
         colors.pressedColor = new Color(0.8f, 0.8f, 0.85f, 1f);
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
+        go.AddComponent<ButtonHoverScale>();
 
         TMP_Text text = TmpLabel(go.transform, font, label, 28, FontStyles.Bold, TextAlignmentOptions.Center,
             Color.white, Vector2.zero, new Vector2(260f, 64f));

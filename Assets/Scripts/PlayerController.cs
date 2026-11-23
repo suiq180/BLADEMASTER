@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections;
@@ -187,6 +187,10 @@ public class PlayerController : MonoBehaviour
     bool attackBuffered;
     float attackBufferExpireTime;
     const float AttackBufferWindow = 0.15f;
+    const float JumpBufferWindow = 0.1f;          // 보완목록 CT-2
+    const float DashCancelFromProgress = 0.5f;    // 보완목록 CT-1: 평타 모션 이 비율 이후 대시 캔슬 허용
+    float jumpBufferedUntil = -1f;
+    float attackStartTime;
 
     SpriteRenderer[] hitFlashRenderers;
     Color[] hitFlashBaseColors;
@@ -499,16 +503,16 @@ public class PlayerController : MonoBehaviour
 
     void HandleInput()
     {
-        if (Input.GetKeyDown(KeyCode.X))
+        if (PlayerInputSource.Down(KeyCode.X))
         {
             TryUsePotion();
         }
 
         if (debugInput)
         {
-            if (Input.GetKeyDown(dashKey)) Debug.Log($"[Input] Dash key down. isAttacking={isAttacking} isDashing={isDashing}");
-            if (Input.GetKeyDown(jumpKey)) Debug.Log($"[Input] Jump key down. jumpCount={jumpCount}/{maxJumpCount} isGrounded={isGrounded} isAttacking={isAttacking} isDashing={isDashing}");
-            if (Input.GetKeyDown(attackKey)) Debug.Log($"[Input] Attack key down. isAttacking={isAttacking} isDashing={isDashing}");
+            if (PlayerInputSource.Down(dashKey)) Debug.Log($"[Input] Dash key down. isAttacking={isAttacking} isDashing={isDashing}");
+            if (PlayerInputSource.Down(jumpKey)) Debug.Log($"[Input] Jump key down. jumpCount={jumpCount}/{maxJumpCount} isGrounded={isGrounded} isAttacking={isAttacking} isDashing={isDashing}");
+            if (PlayerInputSource.Down(attackKey)) Debug.Log($"[Input] Attack key down. isAttacking={isAttacking} isDashing={isDashing}");
         }
 
         if (bladeStormPresentationLock) return;
@@ -518,37 +522,45 @@ public class PlayerController : MonoBehaviour
         // 2026-10-15 조작감 개선: 평타 중이라도 좌우 이동 입력은 계속 읽는다(완전 고정 금지).
         // 적에게 둘러싸인 상태에서 평타를 누를 때마다 그 자리에 얼어붙는 게 "조작감이 둔하다"는
         // 피드백의 핵심 원인이었음 — 대시/점프/재공격만 평타가 끝날 때까지 막는다.
-        horizontalInput = 0f;
-        if (Input.GetKey(KeyCode.LeftArrow))
-            horizontalInput = -1f;
-        else if (Input.GetKey(KeyCode.RightArrow))
-            horizontalInput = 1f;
+        horizontalInput = PlayerInputSource.Horizontal;   // 키보드(데모 중엔 어트랙트 봇)
 
         if (horizontalInput != 0)
             sprite.flipX = horizontalInput < 0;
 
+        // 보완목록 CT-2: 점프 입력 버퍼 — 착지 직전(2단 점프를 다 쓴 상태)이나 평타 중에 누른 점프를 잠깐 기억
+        if (PlayerInputSource.Down(jumpKey))
+            jumpBufferedUntil = Time.time + JumpBufferWindow;
+
         if (isAttacking)
         {
             // 평타 모션 중 재입력은 버리지 않고 버퍼링했다가 모션이 끝나자마자 바로 이어서 발동.
-            if (Input.GetKeyDown(attackKey))
+            if (PlayerInputSource.Down(attackKey))
             {
                 attackBuffered = true;
                 attackBufferExpireTime = Time.time + AttackBufferWindow;
             }
+
+            // 보완목록 CT-1: 평타 후반(판정이 끝난 뒤, 모션 50% 이후)에는 대시로 끊을 수 있음
+            if (PlayerInputSource.Down(dashKey) && AttackProgress() >= DashCancelFromProgress)
+            {
+                CancelAttackForDash();
+                TryDash();
+            }
             return;
         }
 
-        if (Input.GetKeyDown(dashKey))
+        if (PlayerInputSource.Down(dashKey))
         {
             TryDash();
         }
 
-        if (Input.GetKeyDown(jumpKey) && jumpCount < maxJumpCount)
+        if (Time.time <= jumpBufferedUntil && jumpCount < maxJumpCount)
         {
+            jumpBufferedUntil = -1f;
             Jump();
         }
 
-        if (Input.GetKeyDown(attackKey) || (attackBuffered && Time.time <= attackBufferExpireTime))
+        if (PlayerInputSource.Down(attackKey) || (attackBuffered && Time.time <= attackBufferExpireTime))
         {
             attackBuffered = false;
             Attack();
@@ -694,15 +706,33 @@ public class PlayerController : MonoBehaviour
 
         if (attackRoutine != null)
             StopCoroutine(attackRoutine);
+        // 휘두르기 시작 이펙트는 코루틴 밖에서 바로 — 코루틴 첫 구간도 동기 실행이라 플레이 타이밍은 같고,
+        // 코루틴이 돌지 않는 EditMode 테스트(PlayerAttackVfxTests)에서도 검증됨.
+        SpawnAttackVfx();
         attackRoutine = StartCoroutine(AttackRoutine());
+    }
+
+    /// 평타 모션 진행도(0~1, 공속 반영).
+    float AttackProgress()
+    {
+        float atkSpd = Mathf.Max(0.2f, 1f + attackSpeedBonusPercent / 100f);
+        return Mathf.Clamp01((Time.time - attackStartTime) / Mathf.Max(0.05f, attackDuration / atkSpd));
+    }
+
+    /// 대시 캔슬: 판정은 이미 끝난 구간이므로 남은 모션만 끊는다(버퍼된 평타도 버림).
+    void CancelAttackForDash()
+    {
+        if (attackRoutine != null) { StopCoroutine(attackRoutine); attackRoutine = null; }
+        attackBuffered = false;
+        EndAttack();
     }
 
     IEnumerator AttackRoutine()
     {
         isAttacking = true;
+        attackStartTime = Time.time;
         anim.SetTrigger("isAttacking");
         if (AudioManager.Instance != null) AudioManager.Instance.PlayPlayerAttack();
-        SpawnAttackVfx();
 
         float atkSpd = Mathf.Max(0.2f, 1f + attackSpeedBonusPercent / 100f);
         yield return new WaitForSeconds(0.1f / atkSpd);
@@ -807,6 +837,8 @@ public class PlayerController : MonoBehaviour
         hitstopRoutine = StartCoroutine(HitstopRoutine(duration));
     }
 
+    PauseManager cachedPause;
+
     IEnumerator HitstopRoutine(float duration)
     {
         Time.timeScale = 0f;
@@ -817,9 +849,12 @@ public class PlayerController : MonoBehaviour
         // timeScale=1로 되돌려 WaveBonusManager/RunInventoryManager가 걸어둔 일시정지를
         // 풀어버려서 선택하는 동안 몬스터에게 계속 맞을 수 있었음. 다른 모달이 여전히
         // 일시정지를 원하면 복원하지 않는다.
+        // 2026-11-11: 타격 직후(0.07초 안) ESC로 일시정지하면 여기서 시간을 되돌려 일시정지 뒤에서 게임이 계속 돌던 문제도 막음
+        if (cachedPause == null) cachedPause = FindAnyObjectByType<PauseManager>();
         bool otherModalWantsPause =
             (WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting) ||
-            (RunInventoryManager.Instance != null && RunInventoryManager.Instance.IsSwapModeActive);
+            (RunInventoryManager.Instance != null && RunInventoryManager.Instance.IsSwapModeActive) ||
+            (cachedPause != null && cachedPause.IsPaused);
 
         if (!otherModalWantsPause)
             Time.timeScale = 1f;
@@ -838,6 +873,7 @@ public class PlayerController : MonoBehaviour
         if (currentHealth <= 0) return;
         if (Time.time < nextDamageAllowedTime) return;
         if (damage <= 0) return;
+        if (AttractMode.Active) return;   // 어트랙트 데모 중엔 무적(보완목록 BT-1)
 
         int dealt = ApplyIncomingDamageMitigation(damage);
         if (dealt <= 0) return;

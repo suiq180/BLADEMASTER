@@ -1,3 +1,5 @@
+﻿// 보완목록 CD-2: 원격 조작 HTTP 서버(스태미나 회복 등)는 개발용 — 배포 빌드에 들어가지 않게 에디터에서만 컴파일.
+#if UNITY_EDITOR
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -293,4 +295,4 @@ public sealed class RemoteCommandServer : MonoBehaviour
         public string error;
     }
 }
-
+#endif

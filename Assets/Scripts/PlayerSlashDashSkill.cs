@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -243,7 +243,7 @@ public class PlayerSlashDashSkill : MonoBehaviour
 
         UpdateSkillUI();
 
-        if (!Input.GetKeyDown(skillKey)) return;
+        if (!PlayerInputSource.Down(skillKey)) return;
         TryCast();
     }
 

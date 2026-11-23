@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -115,7 +115,7 @@ public class PlayerDualSkillsGH : MonoBehaviour
         EnsureGates();
         if (gates != null && !gates.bladeStormUnlocked) return;
 
-        if (Input.GetKeyDown(stormSkillKey))
+        if (PlayerInputSource.Down(stormSkillKey))
             TryCastStormSkill();
     }
 

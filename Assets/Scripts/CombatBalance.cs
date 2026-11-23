@@ -77,6 +77,7 @@ public static class CombatBalance
         }
         CombatBalanceConfig.EliteRule rule = !isElite ? null
             : marker.kind == EliteMarker.Kind.Crimson ? Cfg.crimson : Cfg.elite;
+        if (isElite) EliteAura.Attach(g, marker.kind);   // 보완목록 FX-3: 발밑 오라
 
         float hp = baseStat.health * WaveHealthMult(wave) * StageHealthMult(stage) * flavorHealth * (rule != null ? rule.healthMult : 1f);
         float atk = baseStat.attack * WaveAttackMult(wave) * StageAttackMult(stage) * flavorAttack * (rule != null ? rule.attackMult : 1f);
@@ -112,6 +113,14 @@ public static class CombatBalance
     {
         var s = BossForStage(stage); if (b == null || s == null) return;
         b.SetMaxHealth(s.health, true); b.attack1Damage = s.attackA; b.attack2Damage = s.attackB; b.defense = s.defense; b.xpReward = s.xp;
+    }
+
+    /// 맵 보스(강령술사·그림자 마법사·대악마): 체력·방어·XP만. 패턴 피해는 기획서 §7 표 값을 각 AI가 가짐.
+    public static void ApplyToBoss(MapBossBase b, int stage)
+    {
+        var s = BossForStage(stage); if (b == null || s == null) return;
+        b.SetMaxHealth(s.health, true); b.defense = s.defense; b.xpReward = s.xp;
+        b.damageMul = StageAttackMult(stage);
     }
 
     public static void ApplyToBoss(BringerOfDeathBossAI b, int stage)

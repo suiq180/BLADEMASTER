@@ -31,6 +31,7 @@ public class FinalClearScreen : MonoBehaviour
             }
             SetY(titleButton, -240f);
             Select(titleButton);
+            BoothMode.AttachAutoReturn(gameObject, panel, HudFontResolver.GetFont(), new Vector2(0f, -285f));   // 부스 모드: 10초 뒤 타이틀
         }
         else
         {

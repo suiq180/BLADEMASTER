@@ -109,6 +109,9 @@ public static class EnemyDeathAnimUtil
     /// <summary>플래시/사운드용으로 짧게 남기고 Hierarchy에서 제거합니다.</summary>
     public const float DespawnResidualSeconds = 0.06f;
 
+    /// <summary>보완목록 FX-5: 사망 애니가 끝난 뒤 시체를 바로 지우지 않고 이만큼 서서히 투명하게.</summary>
+    public const float DeathFadeSeconds = 0.3f;
+
     /// <summary>사망 애니 대기 후 <see cref="Object.Destroy(UnityEngine.Object,float)"/>.</summary>
     public static IEnumerator RunDeathThenVanish(
         MonoBehaviour host,
@@ -124,6 +127,22 @@ public static class EnemyDeathAnimUtil
             yield break;
 
         SnapUprightFacingScale(host.transform);
+
+        // 보완목록 FX-5: 0.3초 페이드아웃 후 제거(갑자기 사라지지 않게)
+        var renderers = host.GetComponentsInChildren<SpriteRenderer>();
+        var startColors = new Color[renderers.Length];
+        for (int i = 0; i < renderers.Length; i++) startColors[i] = renderers[i].color;
+        for (float t = 0f; t < DeathFadeSeconds; t += Time.deltaTime)
+        {
+            if (host == null) yield break;
+            float a = 1f - t / DeathFadeSeconds;
+            for (int i = 0; i < renderers.Length; i++)
+                if (renderers[i] != null) renderers[i].color = new Color(startColors[i].r, startColors[i].g, startColors[i].b, startColors[i].a * a);
+            yield return null;
+        }
+
+        if (host == null || host.gameObject == null)
+            yield break;
         Object.Destroy(host.gameObject, Mathf.Max(0f, residualDestroyDelay));
     }
 }

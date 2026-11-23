@@ -22,6 +22,10 @@ public class PlayerAttackVfxTests
         var pc = playerGo.AddComponent<PlayerController>();
         pc.attackPoint = attackPoint.transform;
         pc.attackEffectPrefab = vfxTemplate;
+        // EditMode에선 Awake가 돌지 않아 체력이 0 → IsDead로 Attack()이 바로 빠져나감. 살아 있는 상태로 맞춤.
+        const System.Reflection.BindingFlags Priv = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        typeof(PlayerController).GetField("currentHealth", Priv).SetValue(pc, 100);
+        typeof(PlayerController).GetField("anim", Priv).SetValue(pc, playerGo.GetComponent<Animator>());
 
         int before = Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include).Length;
 
@@ -39,5 +43,7 @@ public class PlayerAttackVfxTests
 
         Object.DestroyImmediate(vfxTemplate);
         Object.DestroyImmediate(playerGo);
+        var pool = Object.FindAnyObjectByType<VfxPool>(FindObjectsInactive.Include);
+        if (pool != null) Object.DestroyImmediate(pool.gameObject);
     }
 }

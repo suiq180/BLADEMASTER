@@ -76,6 +76,9 @@ public class StageManager : MonoBehaviour
 
     public int CurrentKillCount => currentKillCount;
     public string CampaignDisplayName => campaignDisplayName;
+    /// 지금 웨이브 번호(0부터). 일시정지 런 정보 표시용.
+    public int CurrentWaveIndex => currentStageIndex;
+    public bool IsBossWaveNow => stages != null && IsBossWaveIndex(currentStageIndex);
     GameObject sceneBossRoot;
     BossAI sceneBossAi;
     EnragedSkeletonBossAI sceneEnragedBossAi;
@@ -388,6 +391,9 @@ public class StageManager : MonoBehaviour
 
         foreach (BringerOfDeathBossAI bringer in FindObjectsByType<BringerOfDeathBossAI>())
             TryDestroyFieldEnemy(bringer != null ? bringer.gameObject : null);
+
+        foreach (MapBossBase mapBoss in FindObjectsByType<MapBossBase>())
+            TryDestroyFieldEnemy(mapBoss != null ? mapBoss.gameObject : null);
     }
 
     static void TryDestroyFieldEnemy(GameObject go)
@@ -430,9 +436,32 @@ public class StageManager : MonoBehaviour
         };
     }
 
+    /// 맵별 몬스터·보스 기획서 §3: 맵 1 강령술사 · 맵 2 그림자 마법사 · 맵 3 대악마.
+    static readonly string[] MapBossPrefabs = { "Bosses/Boss_Necromancer", "Bosses/Boss_ShadowWizard", "Bosses/Boss_Demon" };
+
+    /// 맵 보스 프리팹을 플레이어 오른쪽에 스폰. 프리팹이 없으면 false(기존 예비 보스로 대체, 기획서 §6).
+    bool TrySpawnMapBoss(int campaign)
+    {
+        if (campaign < 0 || campaign >= MapBossPrefabs.Length) return false;
+        var prefab = Resources.Load<GameObject>(MapBossPrefabs[campaign]);
+        if (prefab == null) return false;
+
+        DeactivateSceneBoss();
+        float groundY = MonsterSpawner.ResolvePlayfieldGroundY(-2.92f);
+        Transform p = GameRefs.GetPlayerTransform();
+        float x = p != null ? p.position.x + 6f : 6f;
+        GameObject instance = Instantiate(prefab, new Vector3(x, groundY, 0f), Quaternion.identity);
+        var boss = instance.GetComponent<MapBossBase>();
+        CombatBalance.ApplyToBoss(boss, CombatBalance.CurrentStage);
+        return true;
+    }
+
     void PrepareBossWave()
     {
         int campaign = RunSessionState.SelectedCampaignStageIndex;
+        if (TrySpawnMapBoss(campaign))
+            return;
+
         if (campaign == CampaignBackgroundSwitcher.ForestHqCampaignIndex)
         {
             DeactivateSceneBoss();
@@ -616,6 +645,12 @@ public class StageManager : MonoBehaviour
                 return true;
         }
 
+        foreach (MapBossBase mapBoss in FindObjectsByType<MapBossBase>())
+        {
+            if (mapBoss != null && mapBoss.IsAliveForSpawner)
+                return true;
+        }
+
         return false;
     }
 
@@ -645,7 +680,8 @@ public class StageManager : MonoBehaviour
             bool runComplete = false;
             if (!RunSessionState.TutorialRun)
                 runComplete = RunSessionState.RecordStageCleared(RunSessionState.SelectedCampaignStageIndex,
-                    StageSelectController.CreateDefaultStages().Length, currentKillCount, Time.timeSinceLevelLoad);
+                    BoothMode.Enabled ? 1 : StageSelectController.CreateDefaultStages().Length,   // 부스 모드는 스테이지 1 = 런 완료
+                    currentKillCount, Time.timeSinceLevelLoad);
             else
                 RunSessionState.MarkCleared();
 
@@ -699,6 +735,10 @@ public class StageManager : MonoBehaviour
             clearPanel.SetActive(false);
 
         currentStageIndex++;
+        // 보완목록 BT-3: 부스 모드는 웨이브 5개 뒤 바로 보스
+        if (BoothMode.Enabled && !RunSessionState.TutorialRun && stages.Length >= 9
+            && currentStageIndex == BoothMode.NormalWaves)
+            currentStageIndex = stages.Length - 1;
         if (currentStageIndex < stages.Length)
         {
             StartStage(currentStageIndex);
@@ -709,12 +749,32 @@ public class StageManager : MonoBehaviour
         SceneManager.LoadScene("TitleScene");
     }
 
-    public void RefreshWaveHudTexts() => UpdateUI();
+    public void RefreshWaveHudTexts() { lastUiKey = long.MinValue; UpdateUI(); }
+
+    // UI 최적화(2026-11-11): 매 프레임 문자열을 새로 만들고 처치 문구를 두 번 대입해 TMP가 매 프레임
+    // 다시 레이아웃되던 것 → 표시 값이 바뀐 프레임에만 한 번에 갱신.
+    long lastUiKey = long.MinValue;
+    TMP_Text lastUiStageText, lastUiKillText;
 
     void UpdateUI()
     {
         if (stages == null || stages.Length == 0)
             return;
+
+        int alive = activeWaveSpawner != null ? activeWaveSpawner.GetTotalAliveCount() : 0;
+        int spawned = activeWaveSpawner != null ? activeWaveSpawner.GetTotalSpawnedCount() : 0;
+        long key = currentStageIndex
+                   | ((long)(currentKillCount & 0xFFF) << 8)
+                   | ((long)(alive & 0xFF) << 20)
+                   | ((long)(spawned & 0xFFF) << 28)
+                   | ((long)(stages[currentStageIndex].requiredKills & 0xFFF) << 40)
+                   | ((tutorialWaveActive ? 1L : 0L) << 52)
+                   | ((RunSessionState.TutorialRun ? 1L : 0L) << 53);
+        // HUD가 텍스트 칸을 나중에 연결·교체하면(GameHudRoot) 키가 같아도 다시 써야 함
+        if (key == lastUiKey && stageText == lastUiStageText && killText == lastUiKillText) return;
+        lastUiKey = key;
+        lastUiStageText = stageText;
+        lastUiKillText = killText;
 
         bool bossWave = IsBossWaveIndex(currentStageIndex);
         string waveLabel = bossWave
@@ -745,14 +805,13 @@ public class StageManager : MonoBehaviour
                 return;
             }
 
-            int aliveOnField = activeWaveSpawner != null ? activeWaveSpawner.GetTotalAliveCount() : 0;
             int spawnLeft = activeWaveSpawner != null
-                ? Mathf.Max(0, activeWaveSpawner.GetTotalMaxSpawnCount() - activeWaveSpawner.GetTotalSpawnedCount())
+                ? Mathf.Max(0, activeWaveSpawner.GetTotalMaxSpawnCount() - spawned)
                 : 0;
 
-            killText.text = $"처치 {currentKillCount}/{req}  ·  필드 {aliveOnField}  ·  목표까지 {killsToGoal}";
-            if (spawnLeft > 0)
-                killText.text += $"  ·  출현대기 {spawnLeft}";
+            killText.text = spawnLeft > 0
+                ? $"처치 {currentKillCount}/{req}  ·  필드 {alive}  ·  목표까지 {killsToGoal}  ·  출현대기 {spawnLeft}"
+                : $"처치 {currentKillCount}/{req}  ·  필드 {alive}  ·  목표까지 {killsToGoal}";
         }
     }
 }

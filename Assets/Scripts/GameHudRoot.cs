@@ -138,16 +138,18 @@ public class GameHudRoot : MonoBehaviour
                 hpFill.fillAmount = Mathf.Clamp01(wiredPlayer.CurrentHealth / Mathf.Max(1f, wiredPlayer.maxHealth));
             if (staminaFill != null)
                 staminaFill.fillAmount = Mathf.Clamp01(wiredPlayer.CurrentStamina / Mathf.Max(1f, wiredPlayer.MaxStamina));
-            if (statsSkillPanel != null && statsSkillPanel.activeSelf)
+            // UI 최적화(2026-11-11): F2 패널은 매 프레임 글자·레이아웃을 강제 재계산하던 것 → 0.1초마다, 글자가 바뀔 때만
+            bool panelTick = Time.unscaledTime >= nextPanelRefresh;
+            if (panelTick) nextPanelRefresh = Time.unscaledTime + PanelRefreshInterval;
+            if (panelTick && statsSkillPanel != null && statsSkillPanel.activeSelf)
             {
-                if (statsPanelText != null)
-                    statsPanelText.text = BuildStatsText(wiredPlayer);
-                if (skillPanelText != null)
-                    skillPanelText.text = BuildSkillPanelText(wiredPlayer);
-                RebuildStatsSkillPanelLayout();
+                bool changed = false;
+                changed |= SetIfChanged(statsPanelText, BuildStatsText(wiredPlayer));
+                changed |= SetIfChanged(skillPanelText, BuildSkillPanelText(wiredPlayer));
+                if (changed) RebuildStatsSkillPanelLayout();
             }
-            if (skillSandboxReadoutText != null && skillSandboxHudRoot != null && skillSandboxHudRoot.activeSelf)
-                skillSandboxReadoutText.text = BuildSkillSandboxReadout(wiredPlayer);
+            if (panelTick && skillSandboxReadoutText != null && skillSandboxHudRoot != null && skillSandboxHudRoot.activeSelf)
+                SetIfChanged(skillSandboxReadoutText, BuildSkillSandboxReadout(wiredPlayer));
         }
         else if (SkillTestSession.FreezeWaveProgression && skillSandboxReadoutText != null && skillSandboxHudRoot != null &&
                  skillSandboxHudRoot.activeSelf)
@@ -158,8 +160,11 @@ public class GameHudRoot : MonoBehaviour
         // 레벨/경험치는 RunLevelState(정적) 직접 참조 — 플레이어 연결과 무관하게 갱신.
         if (xpFill != null)
             xpFill.fillAmount = RunLevelState.Progress01;
-        if (levelText != null)
-            levelText.text = $"Lv.{RunLevelState.Level}";
+        if (levelText != null && shownLevel != RunLevelState.Level)
+        {
+            shownLevel = RunLevelState.Level;
+            levelText.text = $"Lv.{shownLevel}";   // 레벨이 바뀔 때만(매 프레임 문자열 생성 방지)
+        }
 
         // F2 안 눌러도 인벤 슬롯에서 바로 쿨타임이 보이도록(사용자 요청, 2026-09-30).
         if (runInventoryHud != null)
@@ -875,6 +880,18 @@ public class GameHudRoot : MonoBehaviour
         }
     }
 
+    const float PanelRefreshInterval = 0.1f;
+    float nextPanelRefresh;
+    int shownLevel = -1;
+
+    /// 글자가 실제로 바뀔 때만 대입(같은 문자열 대입도 비교 비용은 들지만 레이아웃 강제 재계산은 피함). 바뀌었으면 true.
+    static bool SetIfChanged(TMP_Text t, string s)
+    {
+        if (t == null || t.text == s) return false;
+        t.text = s;
+        return true;
+    }
+
     void RebuildStatsSkillPanelLayout()
     {
         if (statsSkillPanel == null || !statsSkillPanel.activeSelf)
@@ -968,16 +985,27 @@ public class GameHudRoot : MonoBehaviour
         titleRt.anchorMin = new Vector2(0.5f, 0.5f);
         titleRt.anchorMax = new Vector2(0.5f, 0.5f);
         titleRt.pivot = new Vector2(0.5f, 0.5f);
-        titleRt.anchoredPosition = new Vector2(0f, 140f);
+        titleRt.anchoredPosition = new Vector2(0f, 155f);
         titleRt.sizeDelta = new Vector2(500f, 60f);
 
+        // 보완목록 UI-10: 지금 런 정보(스테이지·웨이브·레벨·플레이 시간) — 메뉴가 열릴 때마다 갱신
+        var info = TmpBlock(root.transform, "PauseRunInfo", font, 24, FontStyles.Normal,
+            TextAlignmentOptions.Center, new Color(0.75f, 0.82f, 0.92f), wrap: false);
+        RectTransform infoRt = info.rectTransform;
+        infoRt.anchorMin = infoRt.anchorMax = new Vector2(0.5f, 0.5f);
+        infoRt.pivot = new Vector2(0.5f, 0.5f);
+        infoRt.anchoredPosition = new Vector2(0f, 102f);
+        infoRt.sizeDelta = new Vector2(900f, 36f);
+        root.AddComponent<PauseRunInfo>().label = info;
+
         Transform canvasTf = transform;
-        MakeMenuButton(root.transform, font, "재개", 60f, pm.Resume);
-        MakeMenuButton(root.transform, font, "설정", -10f, () => SettingsPanelFactory.Build(canvasTf, font, null));
-        MakeMenuButton(root.transform, font, "재시작", -80f, pm.RestartStage);
-        MakeMenuButton(root.transform, font, "타이틀로", -150f, pm.QuitToTitle);
+        MakeMenuButton(root.transform, font, "재개", 50f, pm.Resume);
+        MakeMenuButton(root.transform, font, "설정", -20f, () => SettingsPanelFactory.Build(canvasTf, font, null));
+        MakeMenuButton(root.transform, font, "조작법", -90f, ToggleControlsPanel);   // F3 패널과 같음
+        MakeMenuButton(root.transform, font, "재시작", -160f, pm.RestartStage);
+        MakeMenuButton(root.transform, font, "타이틀로", -230f, pm.QuitToTitle);
         if (RunSessionState.TutorialRun)
-            MakeMenuButton(root.transform, font, "튜토리얼 건너뛰기", -220f, pm.SkipTutorial);
+            MakeMenuButton(root.transform, font, "튜토리얼 건너뛰기", -300f, pm.SkipTutorial);
 
         root.SetActive(false);
         return root;
@@ -1005,6 +1033,7 @@ public class GameHudRoot : MonoBehaviour
         colors.pressedColor = new Color(0.8f, 0.8f, 0.85f, 1f);
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
+        go.AddComponent<ButtonHoverScale>();
 
         var text = TmpBlock(go.transform, "Label", font, 28, FontStyles.Bold,
             TextAlignmentOptions.Center, Color.white, wrap: false);

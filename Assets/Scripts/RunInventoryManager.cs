@@ -48,6 +48,7 @@ public class RunInventoryManager : MonoBehaviour
     {
         if (swapMode)
         {
+            if (AttractMode.Active) { ConfirmSwap(4); return; }   // 어트랙트 데모: 마지막 칸과 바로 교체
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ConfirmSwap(0);
             else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) ConfirmSwap(1);
             else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) ConfirmSwap(2);

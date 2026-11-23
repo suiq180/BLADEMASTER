@@ -324,6 +324,17 @@ HP·DEF는 밸런스 기획서 §6.4 값을 그대로 쓴다(스테이지 배율
 > - 표의 칸은 몹 종류(`CampaignWaveComposition.Kind`)로 적고, 프리팹이 없는 종류는 `StandInFor`가 대체: 방패병·창병 → 해골, 정예 방패병·창병 → 정예 해골, 투척병 → 플라잉아이, 정예 투척병 → 정예 플라잉아이, 버섯·독버섯 → 정예 해골(HP 80). **단계 2에서 프리팹이 생기면 `StandInFor`에서 그 줄을 빼고 `Resolve`에 템플릿을 추가하면 된다.**
 > - 스폰 간격·동시 최대는 기존 규칙을 따름: 첫 칸 동시 3(단일 구성이면 4), 나머지 2, 칸마다 0 → 1.2 → 2.2 → 3.2초 늦게 시작. 맵 1 W3(Swarm)은 동시 +1·간격 ×0.75.
 > - 확인(플레이 모드): 맵 1 웨이브 처치 수 13·13·13·15·16·18·18·20 + 보스.
+> - **단계 2 일부 (2026-11-11 저녁)**: 버섯 괴물·독버섯 실제 몹으로 교체 — `StandInFor`에서 버섯 줄 제거, `Resolve`에 `CampaignSpawnTemplates.Mushroom`/`PoisonMushroom`. 개구리 3종은 다운로드 에셋이 이 PC에 없어 아직 대체 몹(보완목록 §4.1 진행 현황 참고).
+
+> **진행 현황 (2026-11-23) — 단계 2·3 완료, 단계 4 일부**
+>
+> - 에셋: itch.io에서 다시 받음 → 프로젝트 밖 `E:\개발\UnityProject\_다운로드에셋\`(zips·extracted). PVFX는 **1.2.0**(1.0 이펙트 그대로 포함). Pixel Magic Effects는 받았지만 쓰는 곳이 없어 임포트 안 함.
+> - 임포트 도구(메뉴 `BLADEMASTER/에셋 임포트/…`, 다시 실행 가능): `BMSheetImporter`(시트 자르기·클립·불투명 영역 측정), `FrogTribeImport`, `BossVfxImport`, `MapBossImport`.
+> - **단계 2**: 개구리 3종 프리팹 `Resources/Enemies/FrogGrunt·FrogGuardian·FrogPotion`. 방패병 = `EnemyAI` + `FrogShieldBlock`(6초마다 2초 막기, 정면 −70%, 회색 윤곽 깜빡임 — `IIncomingDamageModifier`로 `EnemyDamageBridge`에서 적용), 창병 = `EnemyAI`(사거리 2.0), 투척병 = `EnemyRangedAI` 확장(포물선 물약 `PotionLob` → 독 장판 `PoisonPool` 2초·초당 공격×0.4, 1.2 안 혀 공격). `StandInFor`는 프리팹이 없을 때만 대체. 설정 `monsters`에 FrogGrunt 70/12/30/12 · FrogGuardian 60/15/15/12 · FrogPotion 40/10/5/12. F6 소환 패널에 추가.
+> - **단계 3**: `PixelVfx.Play(이름, 위치, 크기, 색)` + 풀링(`PixelVfxClip`, `Resources/BM/Vfx/`). §7.0 이펙트 24종 strict + lit 5종 + Lucifer 파동 2종. 보스 공통 `MapBossBase`(체력·피격 hit-spark/crit-hit·분노·사망·보상), `NecromancerBossAI`·`ShadowWizardBossAI`·`DemonBossAI`. `StageManager.TrySpawnMapBoss`가 맵 번호로 `Resources/Bosses/Boss_*` 스폰(없으면 기존 예비 보스). 보스 체력바 이름·분노 눈금 연결. 보스 이름·설정 `bosses` 이름 변경(수치는 그대로).
+> - **단계 4 중 넣은 것**: 강령술사 분노 마탄 3발·소환 2~3, 그림자 마법사 그림자탄·순간이동·분노 촉수 5곳, 대악마 분노 오라·충격파·화염 기둥 5곳, 세 보스 등장·사망 연출.
+> - **넣지 않은 것**: 영혼 흡수, 운석, 그림자 마법사 분노 양끝 손·비네트, 강령술사 분노 슬로모션(일시정지·레벨업 화면과 timeScale이 겹침), 투척병·독버섯 독 장판 외 §7.5 일반 몹 이펙트.
+> - 확인(플레이 모드): 개구리 3종 공격·막기·투척·독 장판, 보스 3종 등장·패턴·분노·사망·소환 해골 정리, 맵 2 보스 웨이브 → 그림자 마법사(4500/DEF 60) → 처치 시 클리어 판정. **실제 판 플레이·밸런스(처치 시간)는 아직 안 잼.**
 
 **일정이 부족할 때 빼는 순서**: 분노 전용 패턴(영혼 흡수 → 운석) → 등장·사망 연출의 lit 이펙트(기본 페이드로) → 그림자탄 → 투척병 독 장판 → 방패병 막기(그냥 단단한 근접 몹으로) → 늦어진 보스는 예비 보스로 대체(§6: 데스 브링어, 큰 해골). **예고 이펙트는 빼지 않는다**(예고 없는 공격은 억울함).
 

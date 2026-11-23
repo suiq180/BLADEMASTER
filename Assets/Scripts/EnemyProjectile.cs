@@ -38,6 +38,8 @@ public class EnemyProjectile : MonoBehaviour
     public float speed = 9f;
     public float lifeTime = 3f;
     public LayerMask playerLayer;
+    /// <summary>true면 Init에서 공용 크기·색(EnemyProjectileVisual)을 덮어쓰지 않는다. 직접 그림을 만든 투사체용.</summary>
+    public bool keepOwnVisual;
 
     Vector2 direction = Vector2.right;
     bool usePooling = false;
@@ -49,7 +51,8 @@ public class EnemyProjectile : MonoBehaviour
         speed = Mathf.Max(1.5f, projectileSpeed * EnemyProjectileVisual.SpeedScale);
         playerLayer = hitLayer;
         usePooling = false;
-        EnemyProjectileVisual.ApplyPresentation(gameObject);
+        if (!keepOwnVisual)
+            EnemyProjectileVisual.ApplyPresentation(gameObject);
     }
 
     public void InitPooled(Vector2 dir, int projectileDamage, float projectileSpeed, LayerMask hitLayer, float pooledLifetime)
@@ -62,7 +65,8 @@ public class EnemyProjectile : MonoBehaviour
         usePooling = true;
         CancelInvoke();
         Invoke(nameof(ReleaseOrDestroy), Mathf.Max(0.01f, lifeTime));
-        EnemyProjectileVisual.ApplyPresentation(gameObject);
+        if (!keepOwnVisual)
+            EnemyProjectileVisual.ApplyPresentation(gameObject);
     }
 
     void Start()

@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>볼륨 설정 패널(마스터/배경음/효과음 슬라이더) — 타이틀·일시정지 메뉴에서 공용으로 재사용.
+/// <summary>설정 패널(볼륨 3개 + 데미지 숫자 + 해상도·화면 모드) — 타이틀·일시정지 메뉴에서 공용으로 재사용.
 /// AudioManager.masterVolume/bgmVolume/sfxVolume을 직접 읽고 쓰며 PlayerPrefs로 영구 저장.</summary>
 public static class SettingsPanelFactory
 {
@@ -32,28 +32,39 @@ public static class SettingsPanelFactory
         panelRt.anchorMin = new Vector2(0.5f, 0.5f);
         panelRt.anchorMax = new Vector2(0.5f, 0.5f);
         panelRt.pivot = new Vector2(0.5f, 0.5f);
-        panelRt.sizeDelta = new Vector2(580f, 470f);
+        panelRt.sizeDelta = new Vector2(580f, 680f);
         Image panelBg = panel.GetComponent<Image>();
         panelBg.sprite = WhiteSprite();
         panelBg.color = new Color(0.08f, 0.1f, 0.15f, 0.97f);
 
         TmpLabel(panel.transform, font, "설정", 34, FontStyles.Bold, TextAlignmentOptions.Center,
-            new Color(0.9f, 0.95f, 1f), new Vector2(0f, 190f), new Vector2(400f, 50f));
+            new Color(0.9f, 0.95f, 1f), new Vector2(0f, 295f), new Vector2(400f, 50f));
 
         float initMaster = am != null ? am.masterVolume : 1f;
         float initBgm = am != null ? am.bgmVolume : 0.75f;
         float initSfx = am != null ? am.sfxVolume : 1f;
 
-        TMP_Text masterLabel = BuildVolumeRow(panel.transform, font, "마스터", initMaster, 105f,
+        TMP_Text masterLabel = BuildVolumeRow(panel.transform, font, "마스터", initMaster, 210f,
             v => { if (am != null) am.SetMasterVolume(v); });
-        TMP_Text bgmLabel = BuildVolumeRow(panel.transform, font, "배경음", initBgm, 35f,
+        TMP_Text bgmLabel = BuildVolumeRow(panel.transform, font, "배경음", initBgm, 140f,
             v => { if (am != null) am.SetBgmVolume(v); });
-        TMP_Text sfxLabel = BuildVolumeRow(panel.transform, font, "효과음", initSfx, -35f,
+        TMP_Text sfxLabel = BuildVolumeRow(panel.transform, font, "효과음", initSfx, 70f,
             v => { if (am != null) am.SetSfxVolume(v); });
 
-        BuildToggleRow(panel.transform, font, "데미지 숫자 표시", -100f,
+        BuildToggleRow(panel.transform, font, "데미지 숫자 표시", 5f,
             () => CombatFeedbackSettings.DamageNumbersEnabled,
             v => CombatFeedbackSettings.DamageNumbersEnabled = v);
+
+        // 보완목록 BD-2: 해상도·화면 모드(빌드에서만 실제로 바뀜)
+        BuildCycleRow(panel.transform, font, "해상도", -55f,
+            () => DisplaySettings.ResolutionLabel, DisplaySettings.CycleResolution);
+        BuildCycleRow(panel.transform, font, "화면 모드", -115f,
+            () => DisplaySettings.ModeLabel, DisplaySettings.ToggleWindowed);
+
+        // 보완목록 BT-1: 타이틀·스테이지 선택에서 30초 무입력 시 데모(어트랙트 모드)
+        BuildToggleRow(panel.transform, font, "데모 자동 재생", -175f,
+            () => AttractMode.Enabled,
+            v => AttractMode.Enabled = v);
 
         var closeGo = new GameObject("CloseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
         closeGo.transform.SetParent(panel.transform, false);
@@ -61,11 +72,12 @@ public static class SettingsPanelFactory
         closeRt.anchorMin = new Vector2(0.5f, 0.5f);
         closeRt.anchorMax = new Vector2(0.5f, 0.5f);
         closeRt.pivot = new Vector2(0.5f, 0.5f);
-        closeRt.anchoredPosition = new Vector2(0f, -180f);
+        closeRt.anchoredPosition = new Vector2(0f, -270f);
         closeRt.sizeDelta = new Vector2(200f, 56f);
         Image closeBg = closeGo.GetComponent<Image>();
         closeBg.sprite = WhiteSprite();
         closeBg.color = new Color(0.1f, 0.14f, 0.2f, 1f);
+        closeGo.AddComponent<ButtonHoverScale>();
         Button closeBtn = closeGo.GetComponent<Button>();
         closeBtn.onClick.AddListener(() =>
         {
@@ -81,8 +93,9 @@ public static class SettingsPanelFactory
     static TMP_Text BuildVolumeRow(Transform parent, TMP_FontAsset font, string label, float initValue, float yOffset,
         System.Action<float> onChanged)
     {
+        // 2026-11-11: 글자 칸이 패널(폭 580) 왼쪽 밖으로 나가던 것 → 슬라이더 왼쪽 끝(-200)에 맞춰 패널 안쪽에서 시작
         TMP_Text valueLabel = TmpLabel(parent, font, $"{label} {Mathf.RoundToInt(initValue * 100f)}%", 22, FontStyles.Normal,
-            TextAlignmentOptions.Left, Color.white, new Vector2(-230f, yOffset + 22f), new Vector2(200f, 32f));
+            TextAlignmentOptions.Left, Color.white, new Vector2(-100f, yOffset + 26f), new Vector2(200f, 32f));
 
         Slider slider = MakeSlider(parent, new Vector2(20f, yOffset), new Vector2(440f, 24f));
         slider.value = initValue;
@@ -122,7 +135,32 @@ public static class SettingsPanelFactory
         }
 
         go.GetComponent<Button>().onClick.AddListener(() => { set(!get()); Refresh(); });
+        go.AddComponent<ButtonHoverScale>();
         Refresh();
+    }
+
+    /// 값 하나를 보여 주고 누를 때마다 다음 값으로 넘기는 버튼 한 줄(해상도·화면 모드).
+    static void BuildCycleRow(Transform parent, TMP_FontAsset font, string label, float yOffset,
+        System.Func<string> get, System.Action next)
+    {
+        TmpLabel(parent, font, label, 22, FontStyles.Normal, TextAlignmentOptions.Left, Color.white,
+            new Vector2(-130f, yOffset), new Vector2(300f, 32f));
+
+        var go = new GameObject("Cycle", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(150f, yOffset);
+        rt.sizeDelta = new Vector2(170f, 40f);
+        Image bg = go.GetComponent<Image>();
+        bg.sprite = WhiteSprite();
+        bg.color = new Color(0.2f, 0.55f, 0.85f, 1f);
+        TMP_Text value = TmpLabel(go.transform, font, get(), 20, FontStyles.Bold, TextAlignmentOptions.Center,
+            Color.white, Vector2.zero, new Vector2(170f, 40f));
+
+        go.GetComponent<Button>().onClick.AddListener(() => { next(); value.text = get(); });
+        go.AddComponent<ButtonHoverScale>();
     }
 
     static Slider MakeSlider(Transform parent, Vector2 anchoredPos, Vector2 size)

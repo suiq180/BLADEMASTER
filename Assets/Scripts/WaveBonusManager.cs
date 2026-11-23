@@ -121,7 +121,8 @@ public class WaveBonusManager : MonoBehaviour
     /// 2026-10-07 버그수정(코드 리뷰): 첫 스킬 보장 레벨이 2→3으로 바뀐 뒤 이 임계값이
     /// 안 따라와서, 정작 늘어난 시간을 줘야 할 레벨3 화면이 짧은 기본 시간을 쓰고 있었음.</summary>
     float EffectiveAutoPickSeconds =>
-        Mathf.Max(1f, clearedWaveContext <= 3 ? Mathf.Max(autoPickSeconds, 12f) : autoPickSeconds);
+        AttractMode.Active ? 1f   // 어트랙트 데모: 1초 만에 자동 선택
+        : Mathf.Max(1f, clearedWaveContext <= 3 ? Mathf.Max(autoPickSeconds, 12f) : autoPickSeconds);
 
     public static WaveBonusManager Ensure()
     {
@@ -526,15 +527,103 @@ public class WaveBonusManager : MonoBehaviour
             if (!SkillTestSession.FreezeWaveProgression && RunInventoryState.TryFindStatSlot(offer.stat, out int slot))
             {
                 int stacks = RunInventoryState.GetSlot(slot).EffectiveStacks;
-                return $"{FormatOfferLabelFallback(offer)}  <color=#FFD27A>[중첩 x{stacks} → x{stacks + 1}]</color>" + CappedTag(offer.stat);
+                return $"{FormatOfferLabelFallback(offer)}  <color=#FFD27A>[중첩 x{stacks} → x{stacks + 1}]</color>" + CappedTag(offer.stat) + PreviewLine(StatPreview(offer.stat));
             }
 
-            return FormatOfferLabelFallback(offer) + CappedTag(offer.stat);
+            return FormatOfferLabelFallback(offer) + CappedTag(offer.stat) + PreviewLine(StatPreview(offer.stat));
         }
 
         bool up = SkillAlreadyHeld(offer);
         string upTag = up ? "강화" : "습득";
-        return $"{FormatOfferLabelFallback(offer)} [{upTag}]";
+        return $"{FormatOfferLabelFallback(offer)} [{upTag}]" + PreviewLine(SkillPreview(offer, up));
+    }
+
+    // ───────── 보완목록 UI-1: 3택 버튼 둘째 줄 "현재값 → 바뀐 값" ─────────
+
+    static string PreviewLine(string text) =>
+        string.IsNullOrEmpty(text) ? "" : $"\n<size=72%><color=#9FD3FF>{text}</color></size>";
+
+    static string Arrow(string now, string next) => $"현재 {now} → {next}";
+    static string Pct(float fraction) => $"{fraction * 100f:0.#}%";
+    static string Minus(float percent) => percent < 0.05f ? "0%" : $"-{percent:0.#}%";
+
+    /// 고르면 한 단위가 더해진 값(스택 증폭도 한 번 고를 때 한 단위씩 적용됨). 상한이면 "[최대]"만 보이므로 빈 문자열.
+    string StatPreview(StatOfferKind k)
+    {
+        PlayerController pc = cachedPlayer != null ? cachedPlayer : FindAnyObjectByType<PlayerController>();
+        if (pc == null || IsStatCapped(k)) return "";
+        var s = CombatBalanceConfig.Active.stats;
+
+        switch (k)
+        {
+            case StatOfferKind.MaxHealthPlus20: return Arrow($"{pc.maxHealth}", $"{pc.maxHealth + 20}");
+            case StatOfferKind.MaxStaminaPlus15: return Arrow($"{pc.MaxStamina:0}", $"{pc.MaxStamina + 15f:0}");
+            case StatOfferKind.MoveSpeedPlus5Pct:
+                return Arrow($"+{pc.MoveSpeedBonusPercent:0}%", $"+{Mathf.Min(s.moveSpeedCap, pc.MoveSpeedBonusPercent + s.moveSpeedPerStack):0}%");
+            case StatOfferKind.AttackSpeedPlus5Pct:
+                return Arrow($"+{pc.AttackSpeedBonusPercent:0}%", $"+{Mathf.Min(s.attackSpeedCap, pc.AttackSpeedBonusPercent + s.attackSpeedPerStack):0}%");
+            case StatOfferKind.HpRegenPlus1PerSec: return Arrow($"초당 {pc.HpRegenPerSecond:0.#}", $"{pc.HpRegenPerSecond + 1f:0.#}");
+            case StatOfferKind.DamageAbsorbPlus3: return Arrow($"{pc.FlatDamageAbsorb}", $"{pc.FlatDamageAbsorb + s.absorbPerStack}");
+            case StatOfferKind.IncomingDamageDown5Pct:
+            {
+                float now = pc.IncomingDamageReductionBonusPercent;
+                return Arrow(Minus(now), Minus(100f - (100f - now) * s.damageTakenMultPerStack));   // 곱연산
+            }
+            case StatOfferKind.StaminaCostDown10Pct:
+            {
+                float now = pc.StaminaCostReductionBonusPercent;
+                return Arrow(Minus(now), Minus(100f - (100f - now) * s.staminaCostMultPerStack));    // 곱연산
+            }
+            case StatOfferKind.AttackDamagePlus4: return Arrow($"공격력 {pc.AttackPower}", $"{pc.AttackPower + s.attackPerStack}");
+            case StatOfferKind.CritChancePlus5Pct:
+                return Arrow(Pct(pc.CritChance), Pct(Mathf.Min(s.critChanceCap, pc.CritChance + s.critChancePerStack)));
+            case StatOfferKind.CritDamagePlus20Pct: return Arrow(Pct(pc.CritDamage), Pct(pc.CritDamage + s.critDamagePerStack));
+            case StatOfferKind.PenetrationPlus8Pct:
+                return Arrow(Pct(pc.DefensePenetration), Pct(Mathf.Min(s.penetrationCap, pc.DefensePenetration + s.penetrationPerStack)));
+        }
+        return "";
+    }
+
+    /// 스킬: 데미지 계수(공격력 대비 %, 등급·레벨 배율 포함). 처음 얻으면 한 줄 설명.
+    string SkillPreview(WaveBonusOffer offer, bool held)
+    {
+        var sk = CombatBalanceConfig.Active.skills;
+        (float coef, string unit, string desc) = offer.skill switch
+        {
+            SkillOfferKind.CrossSlash => (sk.qCoef, "/축", "주변을 X자로 두 번 베는 근거리 광역"),
+            SkillOfferKind.BladeBolt => (sk.wCoef, "", "적을 꿰뚫고 날아가는 원거리 검기"),
+            SkillOfferKind.SlashDash => (sk.eCoef, "/타", "앞으로 돌진하며 베고 출혈을 남김"),
+            SkillOfferKind.BladeStorm => (sk.rCoef, "/틱", "주변에 검기를 5번 몰아침"),
+            _ => (0f, "", "")
+        };
+        if (coef <= 0f) return "";
+
+        // R은 늘 전설로 계산(PlayerSkillUnlocks.UnlockOrUpgradeBladeStorm)
+        SkillTier offered = offer.skill == SkillOfferKind.BladeStorm ? SkillTier.Legendary : offer.skillTier;
+        if (!held)
+            return $"{desc} · 데미지 {coef * CombatBalance.TierMultiplier(offered) * 100f:0}%{unit}";
+
+        int level = CurrentSkillLevel(offer.skill);
+        SkillTier now = CurrentSkillTier(offer.skill);
+        SkillTier next = SkillTierUtil.TierRank(offered) > SkillTierUtil.TierRank(now) ? offered : now;
+        float nowPct = coef * CombatBalance.TierMultiplier(now) * CombatBalance.LevelMultiplier(level) * 100f;
+        float nextPct = coef * CombatBalance.TierMultiplier(next) * CombatBalance.LevelMultiplier(level + 1) * 100f;
+        return $"데미지 {nowPct:0}% → {nextPct:0}%{unit} · Lv.{level} → {level + 1}";
+    }
+
+    SkillTier CurrentSkillTier(SkillOfferKind kind)
+    {
+        PlayerController pc = cachedPlayer != null ? cachedPlayer : FindAnyObjectByType<PlayerController>();
+        PlayerSkillUnlocks gates = pc != null ? pc.GetComponent<PlayerSkillUnlocks>() : null;
+        if (gates == null) return SkillTier.Common;
+        return kind switch
+        {
+            SkillOfferKind.SlashDash => gates.slashDashTier,
+            SkillOfferKind.BladeBolt => gates.bladeBoltTier,
+            SkillOfferKind.CrossSlash => gates.crossSlashTier,
+            SkillOfferKind.BladeStorm => SkillTier.Legendary,
+            _ => SkillTier.Common
+        };
     }
 
     string CappedTag(StatOfferKind k) => IsStatCapped(k) ? "  <color=#9AA4B2>[최대]</color>" : "";
@@ -733,11 +822,17 @@ public class WaveBonusManager : MonoBehaviour
         RefreshSubText();
     }
 
+    int shownSubTextKey = -1;
+
     void RefreshSubText()
     {
         if (uiSubText == null) return;
 
         float left = Mathf.Max(0f, EffectiveAutoPickSeconds - (Time.unscaledTime - selectionStartedAt));
+        // UI 최적화: 남은 초·인벤 수가 바뀔 때만 다시 씀(선택 중 매 프레임 문자열 생성 방지)
+        int key = Mathf.CeilToInt(left) * 100 + RunInventoryState.OccupiedCount;
+        if (key == shownSubTextKey && uiSubText.text.Length > 0) return;
+        shownSubTextKey = key;
         string inv = SkillTestSession.FreezeWaveProgression
             ? ""
             : $"   ·   인벤 {RunInventoryState.OccupiedCount}/{RunInventoryState.SlotCount}";
@@ -869,6 +964,7 @@ public class WaveBonusManager : MonoBehaviour
         btn.colors = colors;
         int captured = index;
         btn.onClick.AddListener(() => Pick(captured));
+        go.AddComponent<ButtonHoverScale>().hoverScale = 1.02f;   // 보완목록 UI-11 (가로로 넓어 살짝만)
 
         // 좌측 등급 색 띠
         var accent = NewUiChild(go.transform, "Accent", out RectTransform accRt);

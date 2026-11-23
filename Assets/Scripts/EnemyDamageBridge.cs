@@ -39,11 +39,16 @@ public static class EnemyDamageBridge
 
         float pen = info.source == DamageSource.Bleed || pc == null ? 0f : pc.DefensePenetration;
         result.final = DamageCalc.Compute(info, h.Defense, pen, pc != null ? pc.CritDamage : 1.5f);
+        // 개구리 방패병 정면 막기 등 — 최종 피해에 한 번 곱함(최소 1)
+        if ((h as Component).TryGetComponent<IIncomingDamageModifier>(out var mod))
+            result.final = Mathf.Max(1, Mathf.RoundToInt(result.final * mod.IncomingDamageMultiplier(info)));
         result.isCrit = info.isCrit;
         result.wasBoss = h.IsBoss;
 
         h.TakeDamage(result.final);
         result.killed = h.IsDead;
+        if (!result.killed)
+            EnemyKnockback.Apply(h, (h as Component).gameObject, info.source);   // 보완목록 FX-1
 
         if (result.isCrit)
         {

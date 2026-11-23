@@ -6,7 +6,8 @@ using UnityEngine.UI;
 /// 등장 시 0.5초 동안 차오름. 지연 바. 분노 해골은 50% 눈금 + 분노 진입 시 채움색 진홍.
 public class BossHealthBarHud : MonoBehaviour
 {
-    const float BarWidth = 960f, BarHeight = 18f, TopMargin = 64f;
+    // 2026-11-11: 화면 위쪽은 웨이브·처치 HUD와 겹쳐서(이름 글자가 뭉개짐) 화면 아래쪽 가운데로 옮김
+    const float BarWidth = 960f, BarHeight = 18f, BottomMargin = 56f;
     const float IntroSeconds = 0.5f, DelayedShrinkSeconds = 0.4f, ScanInterval = 0.25f, FadeOutSeconds = 0.6f;
     static readonly Color FillColor = new Color32(0xE0, 0x40, 0x40, 0xFF);
     static readonly Color EnragedFill = new Color32(0xA0, 0x10, 0x30, 0xFF);
@@ -61,7 +62,7 @@ public class BossHealthBarHud : MonoBehaviour
         SetFill(ratio, Mathf.Max(ratio, CurrentDelayed() * intro));
         hpText.text = $"{Mathf.Max(0, boss.CurrentHealth)} / {boss.MaxHealth}";
 
-        bool enraged = boss is EnragedSkeletonBossAI e && e.IsEnraged;
+        bool enraged = (boss is EnragedSkeletonBossAI e && e.IsEnraged) || (boss is MapBossBase mb && mb.IsEnraged);
         fillImg.color = enraged ? EnragedFill : FillColor;
     }
 
@@ -71,18 +72,35 @@ public class BossHealthBarHud : MonoBehaviour
         delayedRt.sizeDelta = new Vector2(BarWidth * delayed, BarHeight);
     }
 
+    /// 보스 종류로 이름을 정함(스테이지 선택 화면 이름과 동일). 스테이지 이름은 스킬 테스트에서 늘 1스테이지라 쓰지 않음.
+    public static string DisplayName(IEnemyHealth target) =>
+        target is MapBossBase mb ? mb.displayName
+        : target is BringerOfDeathBossAI ? "데스 브링어"
+        : target is EnragedSkeletonBossAI ? "스켈레톤 보스"
+        : "해골 군주";
+
+    /// 지금 필드에서 싸우는 보스(켜진 AI, 살아 있음, 오프스크린 템플릿 아님). 없으면 null.
+    public static IEnemyHealth FindLiveBoss()
+    {
+        foreach (var t in FindObjectsByType<MapBossBase>(FindObjectsSortMode.None))
+            if (IsLiveBoss(t, t)) return t;
+        foreach (var t in FindObjectsByType<BringerOfDeathBossAI>(FindObjectsSortMode.None))
+            if (IsLiveBoss(t, t)) return t;
+        foreach (var t in FindObjectsByType<EnragedSkeletonBossAI>(FindObjectsSortMode.None))
+            if (IsLiveBoss(t, t)) return t;
+        foreach (var t in FindObjectsByType<BossAI>(FindObjectsSortMode.None))
+            if (IsLiveBoss(t, t)) return t;
+        return null;
+    }
+
     static bool IsLiveBoss(Component c, IEnemyHealth h) =>
         c != null && h != null && !h.IsDead && c.gameObject.activeInHierarchy && h is Behaviour b && b.enabled
         && !CampaignSpawnTemplates.IsOffscreenTemplate(c.transform);
 
     void TryFindBoss()
     {
-        foreach (var t in FindObjectsByType<BringerOfDeathBossAI>(FindObjectsSortMode.None))
-            if (IsLiveBoss(t, t)) { Show(t); return; }
-        foreach (var t in FindObjectsByType<EnragedSkeletonBossAI>(FindObjectsSortMode.None))
-            if (IsLiveBoss(t, t)) { Show(t); return; }
-        foreach (var t in FindObjectsByType<BossAI>(FindObjectsSortMode.None))
-            if (IsLiveBoss(t, t)) { Show(t); return; }
+        IEnemyHealth live = FindLiveBoss();
+        if (live != null) Show(live);
     }
 
     void Show(IEnemyHealth target)
@@ -97,16 +115,18 @@ public class BossHealthBarHud : MonoBehaviour
         group.alpha = 1f;
         canvas.gameObject.SetActive(true);
 
-        // 보스 종류로 이름을 정함(스테이지 선택 화면 이름과 동일). 스테이지 이름은 스킬 테스트에서 늘 1스테이지라 쓰지 않음.
-        nameText.text = target is BringerOfDeathBossAI ? "데스 브링어"
-            : target is EnragedSkeletonBossAI ? "스켈레톤 보스"
-            : "해골 군주";
+        nameText.text = DisplayName(target);
 
         // 분노 해골: 분노가 시작되는 체력 지점에 눈금
         if (target is EnragedSkeletonBossAI enr)
         {
             enrageTick.enabled = true;
             enrageTick.rectTransform.anchoredPosition = new Vector2(BarWidth * enr.enrageHealthRatio, 0f);
+        }
+        else if (target is MapBossBase mapBoss)
+        {
+            enrageTick.enabled = true;
+            enrageTick.rectTransform.anchoredPosition = new Vector2(BarWidth * mapBoss.enrageHealthRatio, 0f);
         }
         else enrageTick.enabled = false;
     }
@@ -130,8 +150,8 @@ public class BossHealthBarHud : MonoBehaviour
 
         TMP_FontAsset font = HudFontResolver.GetFont();
 
-        var frame = Rect("Frame", canvasGo.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -TopMargin), new Vector2(BarWidth + 6f, BarHeight + 6f), new Color(0f, 0f, 0f, 0.75f)).transform;
+        var frame = Rect("Frame", canvasGo.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, BottomMargin), new Vector2(BarWidth + 6f, BarHeight + 6f), new Color(0f, 0f, 0f, 0.75f)).transform;
         var bg = Rect("Bg", frame, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
             new Vector2(BarWidth, BarHeight), new Color(0.15f, 0.04f, 0.05f, 1f)).transform;
         delayedRt = Rect("Delayed", bg, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero,

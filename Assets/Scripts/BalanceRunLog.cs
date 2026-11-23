@@ -36,7 +36,7 @@ public class BalanceRunLog : MonoBehaviour
         PlayerController.Died -= OnDied;
     }
 
-    static bool Sandbox => SkillTestSession.FreezeWaveProgression;
+    static bool Sandbox => SkillTestSession.FreezeWaveProgression || AttractMode.Active;   // 어트랙트 데모도 기록 안 함
 
     void OnWaveStarted(int index, bool boss)
     {

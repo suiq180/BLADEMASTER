@@ -42,6 +42,11 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
     private float nextPlayerLookupTime = 0f;
     private float hurtStunUntil = -999f;
     private Coroutine hitFlashRoutine;
+    private Color baseColor = Color.white;
+
+    /// 다른 컴포넌트(개구리 방패병 막기 등)가 잠시 이동·공격을 멈추게 할 때 켬. 바라보는 방향은 계속 갱신.
+    [System.NonSerialized] public bool holdPosition;
+    public bool IsAttacking => isAttacking;
 
     void Awake()
     {
@@ -50,6 +55,7 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
         animator = GetComponent<Animator>();
         sr = GetComponent<SpriteRenderer>();
         if (sr == null) sr = GetComponentInChildren<SpriteRenderer>();
+        if (sr != null) baseColor = sr.color;
         selfCollider = GetComponent<Collider2D>();
         currentHealth = maxHealth;
         playerLayer = LayerMask.GetMask("PlayerLayers");
@@ -102,6 +108,14 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
             return;
         }
 
+        if (holdPosition)
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            SetAnim("isWalking", false);
+            FlipSprite();
+            return;
+        }
+
         float distanceX = Mathf.Abs(player.position.x - transform.position.x);
 
         if (distanceX <= attackRange)
@@ -111,10 +125,11 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
 
             if (Time.time >= lastAttackTime + attackCooldown)
             {
-                TriggerAnim("isAttacking");
+                // 보완목록 FX-2: 바로 휘두르지 않고 "!" 예고 후 공격 모션
                 isAttacking = true;
                 attackStartedAt = Time.time;
                 lastAttackTime = Time.time;
+                StartCoroutine(TelegraphThenAttack());
             }
         }
         else
@@ -123,6 +138,14 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
         }
 
         FlipSprite();
+    }
+
+    IEnumerator TelegraphThenAttack()
+    {
+        EnemyAttackTelegraph.Show(gameObject, EnemyAttackTelegraph.DefaultDuration);
+        yield return new WaitForSeconds(EnemyAttackTelegraph.DefaultDuration);
+        if (isDead) yield break;
+        TriggerAnim("isAttacking");   // 판정은 애니메이션 이벤트 AttackHit
     }
 
     void MoveTowardsPlayerX()
@@ -187,7 +210,7 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
         currentHealth -= damage;
         hurtStunUntil = Time.time + Mathf.Max(0.02f, hurtStunDuration);
 
-        if (!isAttacking) TriggerAnim("isHurt");
+        if (!isAttacking && !holdPosition) TriggerAnim("isHurt");   // 막기 중엔 막기 모션 유지
 
         BeginHitFlash();
 
@@ -202,6 +225,8 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
     void BeginHitFlash()
     {
         if (sr == null) return;
+        // 깜빡이는 중이 아니면 지금 색을 원래 색으로 기억 — 런타임 정예는 Awake 뒤에 금색이 칠해짐(MonsterSpawner)
+        if (hitFlashRoutine == null) baseColor = sr.color;
         if (hitFlashRoutine != null) StopCoroutine(hitFlashRoutine);
         hitFlashRoutine = StartCoroutine(HitFlashRoutine());
     }
@@ -210,7 +235,7 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
     {
         sr.color = new Color(1f, 0.3f, 0.3f, 1f);
         yield return new WaitForSecondsRealtime(hitFlashDuration);
-        sr.color = Color.white;
+        sr.color = baseColor;   // 흰색으로 돌리면 정예 금색 틴트가 첫 피격에 사라졌음
         hitFlashRoutine = null;
     }
 
@@ -220,7 +245,7 @@ public class EnemyAI : MonoBehaviour, IEnemyHealth
         isDead = true;
 
         if (hitFlashRoutine != null) { StopCoroutine(hitFlashRoutine); hitFlashRoutine = null; }
-        if (sr != null) sr.color = Color.white;
+        if (sr != null) sr.color = baseColor;
 
         TriggerAnim("isDead");
         if (rb != null)

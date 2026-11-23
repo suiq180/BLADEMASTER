@@ -8,12 +8,22 @@ public static class CampaignSpawnTemplates
     static GameObject skeletonPrefab;
     static GameObject flyingEye;
     static GameObject goblin;
+    static GameObject mushroom;
+    static GameObject frogGrunt, frogGuardian, frogPotion;
+
+    // 보완목록 PF-1: 정예 복제본은 접근할 때마다 새로 만들어 비활성 복제본이 쌓였음 → 종류별로 한 번만 만들고 재사용
+    static readonly System.Collections.Generic.Dictionary<string, GameObject> eliteVariants = new();
 
     public static void ResetCache()
     {
         skeletonPrefab = null;
         flyingEye = null;
         goblin = null;
+        mushroom = null;
+        frogGrunt = frogGuardian = frogPotion = null;
+        foreach (var v in eliteVariants.Values)
+            if (v != null) Object.Destroy(v);
+        eliteVariants.Clear();
     }
 
     // 2026-10-07: 전엔 씬 오프스크린(y≈36)에 놓인 "Skeleton" 오브젝트를 찾아 템플릿으로 썼음 —
@@ -21,11 +31,34 @@ public static class CampaignSpawnTemplates
     public static GameObject Skeleton => skeletonPrefab ??= Resources.Load<GameObject>("Enemies/Skeleton");
     public static GameObject FlyingEye => flyingEye ??= FindOrCreateFlyingEye();
     public static GameObject Goblin => goblin ??= FindOrCreateGoblin();
+    /// 버섯 괴물(보완목록 §4.1). EnemyDashAI + 들이받기, 수치는 EnemyBalanceId "Mushroom".
+    public static GameObject Mushroom => mushroom ??= Resources.Load<GameObject>("Enemies/Mushroom");
 
-    public static GameObject EliteSkeleton => CreateEliteVariant(Skeleton, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
-    public static GameObject EliteFlyingEye => CreateEliteVariant(FlyingEye, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
-    public static GameObject EliteGoblin => CreateEliteVariant(Goblin, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
-    public static GameObject CrimsonGoblin => CreateEliteVariant(Goblin, new Color(1f, 0.35f, 0.35f), EliteMarker.Kind.Crimson);
+    /// 개구리 부족(맵별 몬스터·보스 기획서 §5). 방패병 = EnemyAI + FrogShieldBlock, 창병 = EnemyAI(사거리 2.0),
+    /// 투척병 = EnemyRangedAI(포물선 물약 + 독 장판 + 혀). 수치는 EnemyBalanceId "FrogGrunt"/"FrogGuardian"/"FrogPotion".
+    public static GameObject FrogGrunt => frogGrunt ??= Resources.Load<GameObject>("Enemies/FrogGrunt");
+    public static GameObject FrogGuardian => frogGuardian ??= Resources.Load<GameObject>("Enemies/FrogGuardian");
+    public static GameObject FrogPotion => frogPotion ??= Resources.Load<GameObject>("Enemies/FrogPotion");
+    public static GameObject EliteFrogGrunt => CachedElite("EliteFrogGrunt", FrogGrunt, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject EliteFrogGuardian => CachedElite("EliteFrogGuardian", FrogGuardian, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject EliteFrogPotion => CachedElite("EliteFrogPotion", FrogPotion, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+
+    public static GameObject EliteSkeleton => CachedElite("EliteSkeleton", Skeleton, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject EliteFlyingEye => CachedElite("EliteFlyingEye", FlyingEye, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject EliteGoblin => CachedElite("EliteGoblin", Goblin, new Color(1f, 0.86f, 0.42f), EliteMarker.Kind.Elite);
+    public static GameObject CrimsonGoblin => CachedElite("CrimsonGoblin", Goblin, new Color(1f, 0.35f, 0.35f), EliteMarker.Kind.Crimson);
+    /// 독버섯 = 버섯의 정예(보라 틴트, 정예 규칙 §6.2). 사망 시 독 장판은 아직 없음(보완목록 "시간이 남을 때만").
+    public static GameObject PoisonMushroom => CachedElite("PoisonMushroom", Mushroom, new Color(0.78f, 0.55f, 1f), EliteMarker.Kind.Elite);
+
+    static GameObject CachedElite(string key, GameObject source, Color tint, EliteMarker.Kind kind)
+    {
+        // Unity 객체는 씬이 바뀌면 파괴되므로 == null(Unity 오버로드)로 확인 — ??=는 파괴된 객체를 못 거름
+        if (eliteVariants.TryGetValue(key, out var cached) && cached != null)
+            return cached;
+        var created = CreateEliteVariant(source, tint, kind);
+        if (created != null) eliteVariants[key] = created;
+        return created;
+    }
 
     static GameObject FindTemplate(string objectName)
     {

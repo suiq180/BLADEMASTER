@@ -25,6 +25,29 @@ public class EnemyRangedAI : MonoBehaviour, IEnemyHealth
     public LayerMask playerLayer;
     public string attackTriggerName = "isAttacking";
 
+    [Header("포물선 투척 (개구리 투척병, 비우면 기존 즉발 판정)")]
+    [Tooltip("물약 스프라이트(여러 개면 무작위). 있으면 즉발 판정 대신 포물선 투척 + 독 장판")]
+    public Sprite[] lobSprites;
+    [Tooltip("투척 트리거 후 물약이 손을 떠나는 시점(초)")] public float lobReleaseDelay = 0.4f;
+    public float lobFlightTime = 0.8f;
+    public float lobArcHeight = 2.2f;
+    public float lobSpriteScale = 3f;
+    public Sprite[] poolFrames;
+    public float poolDuration = 2f;
+    [Tooltip("장판 초당 피해 = 투척 피해(projectileDamage) × 이 값. 기본 10 × 0.4 = 초당 4")] public float poolDpsPerDamage = 0.4f;
+    public float poolRadius = 0.8f;
+    public float poolScale = 3f;
+
+    [Header("근접 혀 공격 (개구리 투척병)")]
+    [Tooltip("0이면 끔. 이 거리 안으로 붙으면 혀 공격")] public float tongueRange = 0f;
+    [Tooltip("혀 공격 피해 = projectileDamage × 이 값")] public float tongueDamageMul = 0.8f;
+    public float tongueCooldown = 1.6f;
+    public float tongueHitDelay = 0.45f;
+    public float tongueReach = 1.5f;
+    public string tongueTriggerName = "Tongue";
+
+    float lastTongueTime = -999f;
+
     Rigidbody2D rb;
     Animator animator;
     Transform player;
@@ -84,6 +107,14 @@ public class EnemyRangedAI : MonoBehaviour, IEnemyHealth
             return;
         }
 
+        if (tongueRange > 0f && distance <= tongueRange && Time.time - lastTongueTime >= tongueCooldown)
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            SetWalkAnim(false);
+            StartCoroutine(TongueRoutine(dir));
+            return;
+        }
+
         if (distance < preferredMinRange)
         {
             rb.linearVelocity = new Vector2(-dir * moveSpeed, rb.linearVelocity.y);
@@ -112,7 +143,27 @@ public class EnemyRangedAI : MonoBehaviour, IEnemyHealth
     {
         isAttacking = true;
         lastShotTime = Time.time;
+        // 보완목록 FX-2: 쏘기 전 "!" 예고
+        EnemyAttackTelegraph.Show(gameObject, EnemyAttackTelegraph.DefaultDuration);
+        yield return new WaitForSeconds(EnemyAttackTelegraph.DefaultDuration);
         PlayAttackAnimation();
+
+        if (lobSprites != null && lobSprites.Length > 0)
+        {
+            yield return new WaitForSeconds(lobReleaseDelay);
+            if (!isDead && player != null)
+            {
+                Transform hand = shotPoint != null ? shotPoint : transform;
+                // 던지는 순간의 플레이어 발밑을 노림(이후 움직이면 피할 수 있음)
+                Vector3 target = new Vector3(player.position.x, transform.position.y, 0f);
+                PotionLob.Throw(hand.position, target, lobSprites[Random.Range(0, lobSprites.Length)], lobSpriteScale,
+                    lobFlightTime, lobArcHeight, poolFrames, poolDuration, projectileDamage * poolDpsPerDamage, poolRadius, poolScale);
+            }
+            yield return new WaitForSeconds(0.25f);
+            isAttacking = false;
+            yield break;
+        }
+
         yield return new WaitForSeconds(0.08f);
 
         Transform origin = shotPoint != null ? shotPoint : transform;
@@ -120,6 +171,25 @@ public class EnemyRangedAI : MonoBehaviour, IEnemyHealth
         if (hit != null && hit.TryGetComponent<PlayerController>(out var pc))
             pc.TakeDamage(projectileDamage);
         yield return new WaitForSeconds(0.12f);
+        isAttacking = false;
+    }
+
+    IEnumerator TongueRoutine(float dir)
+    {
+        isAttacking = true;
+        lastTongueTime = Time.time;
+        EnemyAttackTelegraph.Show(gameObject, EnemyAttackTelegraph.DefaultDuration * 0.7f);
+        yield return new WaitForSeconds(EnemyAttackTelegraph.DefaultDuration * 0.7f);
+        if (!SetTriggerIfExistsAndReturn(tongueTriggerName)) PlayAttackAnimation();
+        yield return new WaitForSeconds(tongueHitDelay);
+        if (!isDead)
+        {
+            Vector2 center = (Vector2)transform.position + new Vector2(dir * tongueReach * 0.5f, 0.5f);
+            Collider2D hit = Physics2D.OverlapBox(center, new Vector2(tongueReach, 1.0f), 0f, playerLayer);
+            if (hit != null && hit.TryGetComponent<PlayerController>(out var pc))
+                pc.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(projectileDamage * tongueDamageMul)));
+        }
+        yield return new WaitForSeconds(0.3f);
         isAttacking = false;
     }
 

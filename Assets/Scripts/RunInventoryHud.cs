@@ -268,6 +268,8 @@ public class RunInventoryHud : MonoBehaviour
     }
 
     /// <summary>F2 스킬 패널을 안 열어도 인벤 슬롯 위에서 바로 쿨타임을 확인할 수 있게 매 프레임 갱신.</summary>
+    readonly int[] shownCooldownTenths = { -1, -1, -1, -1, -1, -1, -1, -1 };
+
     public void UpdateCooldowns()
     {
         if (slots == null || slots.Length == 0 || barRoot == null || !barRoot.activeSelf) return;
@@ -290,9 +292,18 @@ public class RunInventoryHud : MonoBehaviour
             {
                 // 0.05초 미만은 거의 다 된 것으로 보고 숫자를 감춰 깜빡임 방지.
                 bool showNumber = remaining > 0.05f;
-                slot.cooldownText.enabled = showNumber;
+                if (slot.cooldownText.enabled != showNumber) slot.cooldownText.enabled = showNumber;
                 if (showNumber)
-                    slot.cooldownText.text = remaining >= 9.95f ? Mathf.CeilToInt(remaining).ToString() : remaining.ToString("0.0");
+                {
+                    // UI 최적화: 보이는 숫자(0.1초 단위)가 바뀔 때만 문자열을 만들어 대입
+                    int shown = remaining >= 9.95f ? Mathf.CeilToInt(remaining) * 10 : Mathf.RoundToInt(remaining * 10f);
+                    if (shownCooldownTenths[i] != shown)
+                    {
+                        shownCooldownTenths[i] = shown;
+                        slot.cooldownText.text = remaining >= 9.95f ? (shown / 10).ToString() : (shown / 10f).ToString("0.0");
+                    }
+                }
+                else shownCooldownTenths[i] = -1;
             }
         }
     }

@@ -15,7 +15,7 @@ public class VfxPool : MonoBehaviour
             if (instance != null) return instance;
 
             GameObject root = new GameObject("[VfxPool]");
-            DontDestroyOnLoad(root);
+            if (Application.isPlaying) DontDestroyOnLoad(root);   // EditMode 테스트에선 호출 불가
             instance = root.AddComponent<VfxPool>();
             return instance;
         }

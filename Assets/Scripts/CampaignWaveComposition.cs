@@ -73,14 +73,22 @@ public static class CampaignWaveComposition
     /// <summary>표의 웨이브 중 "빠르게 몰려옴"(Swarm) 웨이브 — 스폰 간격을 줄이고 동시 최대를 늘림.</summary>
     static bool IsSwarm(int campaignIndex, int waveIndex) => campaignIndex == 0 && waveIndex == 2;
 
-    /// <summary>프리팹이 없는 종류를 역할이 비슷한 기존 몹 종류로 바꿈(프리팹 생기면 여기서 빼면 됨).</summary>
+    /// <summary>표의 ★ 정예 웨이브(맵 1 W7, 맵 2·3 W6).</summary>
+    static bool IsEliteWave(int campaignIndex, int waveIndex) => waveIndex == (campaignIndex == 0 ? 6 : 5);
+
+    /// <summary>웨이브 시작 배너에 붙일 성향 문구(보완목록 ST-3). 없으면 null.</summary>
+    public static string WaveTag(int campaignIndex, int waveIndex) =>
+        IsEliteWave(campaignIndex, waveIndex) ? "정예 웨이브"
+        : IsSwarm(campaignIndex, waveIndex) ? "떼거리 — 빠르게 몰려온다"
+        : null;
+
+    /// <summary>프리팹을 못 찾은 종류만 역할이 비슷한 기존 몹 종류로 바꿈(2026-11-23 개구리 3종 프리팹 추가 —
+    /// Resources/Enemies/Frog*.prefab이 빠졌을 때만 대체가 동작).</summary>
     public static Kind StandInFor(Kind k) => k switch
     {
-        Kind.Mushroom or Kind.PoisonMushroom => Kind.EliteSkeleton,   // 단단한 근접 → 정예 해골(HP 80, 버섯 기본 HP와 같음)
-        Kind.FrogShield or Kind.FrogSpear => Kind.Skeleton,            // 근접 → 해골
-        Kind.EliteFrogShield or Kind.EliteFrogSpear => Kind.EliteSkeleton,
-        Kind.FrogThrower => Kind.FlyingEye,                            // 원거리 투척 → 플라잉아이(투사체)
-        Kind.EliteFrogThrower => Kind.EliteFlyingEye,
+        Kind.FrogShield or Kind.EliteFrogShield when CampaignSpawnTemplates.FrogGrunt == null => k == Kind.FrogShield ? Kind.Skeleton : Kind.EliteSkeleton,
+        Kind.FrogSpear or Kind.EliteFrogSpear when CampaignSpawnTemplates.FrogGuardian == null => k == Kind.FrogSpear ? Kind.Skeleton : Kind.EliteSkeleton,
+        Kind.FrogThrower or Kind.EliteFrogThrower when CampaignSpawnTemplates.FrogPotion == null => k == Kind.FrogThrower ? Kind.FlyingEye : Kind.EliteFlyingEye,
         _ => k,
     };
 
@@ -97,6 +105,14 @@ public static class CampaignWaveComposition
             Kind.Goblin => CampaignSpawnTemplates.Goblin,
             Kind.EliteGoblin => CampaignSpawnTemplates.EliteGoblin,
             Kind.Crimson => CampaignSpawnTemplates.CrimsonGoblin,
+            Kind.Mushroom => CampaignSpawnTemplates.Mushroom,
+            Kind.PoisonMushroom => CampaignSpawnTemplates.PoisonMushroom,
+            Kind.FrogShield => CampaignSpawnTemplates.FrogGrunt,
+            Kind.EliteFrogShield => CampaignSpawnTemplates.EliteFrogGrunt,
+            Kind.FrogSpear => CampaignSpawnTemplates.FrogGuardian,
+            Kind.EliteFrogSpear => CampaignSpawnTemplates.EliteFrogGuardian,
+            Kind.FrogThrower => CampaignSpawnTemplates.FrogPotion,
+            Kind.EliteFrogThrower => CampaignSpawnTemplates.EliteFrogPotion,
             _ => CampaignSpawnTemplates.Skeleton,
         };
         cache[k] = g;
@@ -104,7 +120,7 @@ public static class CampaignWaveComposition
     }
 
     /// <summary>프리팹이 없어 다른 몹으로 대신 나오는 종류인지(스킬 테스트·로그 확인용).</summary>
-    public static bool IsStandIn(Kind k) => k >= Kind.Mushroom;
+    public static bool IsStandIn(Kind k) => StandInFor(k) != k;
 
     static float IntervalFor(Kind k) => k switch
     {

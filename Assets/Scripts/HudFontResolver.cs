@@ -69,8 +69,9 @@ public static class HudFontResolver
         // 각각 StreamingAssets 동기 파일 읽기, OS 폰트 열람인데 둘 다 WebGL에서 동작하지 않음(브라우저
         // 샌드박스 제약). 에디터에서 미리 구워둔 정적 TMP_FontAsset(Assets/Resources/Fonts/BM_Korean_SDF,
         // 실제 사용 중인 한글 584자 전부 포함)을 최우선으로 써서 런타임 파일 I/O 자체를 없앰 — 텍스처
-        // 샘플링만 하므로 플랫폼 무관하게 동일하게 동작. 새 한글 문자열을 추가했는데 안 보이면 이 폰트를
-        // 재생성해야 함(script-execute로 TMP_FontAsset.CreateFontAsset 재실행, WORK_LOG 참고).
+        // 샘플링만 하므로 플랫폼 무관하게 동일하게 동작. 새 한글 문자열을 추가했는데 □로 나오면
+        // 에디터 메뉴 "BLADEMASTER/한글 보충 폰트 다시 굽기"(KoreanFontExtBaker) → 빠진 글자만
+        // BM_Korean_SDF_Ext로 구워 대체 폰트로 붙음(2026-11-11, 기본 폰트는 GUID 보존을 위해 그대로 둠).
         TMP_FontAsset baked = Resources.Load<TMP_FontAsset>("Fonts/BM_Korean_SDF");
         if (baked != null)
         {
@@ -147,7 +148,16 @@ public static class HudFontResolver
         if (primary == null)
             return;
 
-        if (primary.fallbackFontAssetTable != null && primary.fallbackFontAssetTable.Count > 0)
+        // 보충 폰트(BM_Korean_SDF_Ext — 기본 584자 밖의 글자, 에디터 메뉴 "BLADEMASTER/한글 보충 폰트 다시 굽기")를 맨 앞에
+        TMP_FontAsset ext = Resources.Load<TMP_FontAsset>("Fonts/BM_Korean_SDF_Ext");
+        if (ext != null && ext != primary)
+        {
+            primary.fallbackFontAssetTable ??= new List<TMP_FontAsset>();
+            if (!primary.fallbackFontAssetTable.Contains(ext))
+                primary.fallbackFontAssetTable.Insert(0, ext);
+        }
+
+        if (primary.fallbackFontAssetTable != null && primary.fallbackFontAssetTable.Exists(f => f != null && f != ext))
             return;
 
         var def = TMP_Settings.defaultFontAsset;
@@ -166,6 +176,8 @@ public static class HudFontResolver
 
         if (!list.Contains(def))
             list.Insert(0, def);
+        if (ext != null && ext != primary)
+            list.Insert(0, ext);
 
         primary.fallbackFontAssetTable = list;
     }

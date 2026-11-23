@@ -61,7 +61,6 @@ public class EnragedSkeletonBossAI : MonoBehaviour, IEnemyHealth
 
     bool isEnraged;
 
-    public bool IsDead => isDead;
     Color baseColor;
     float nextSummonTime;
 

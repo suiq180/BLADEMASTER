@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -392,7 +392,7 @@ public class StageSelectController : MonoBehaviour
                 displayName = "무너진 성벽",
                 shortDescription = "해골 위주 · 입문용",
                 difficultyLabel = "쉬움",
-                bossDisplayName = "해골 군주",
+                bossDisplayName = "강령술사",
                 rewardPreviewLines = new[] { "체력 +20", "교차 베기(Q) 습득" },
                 previewResourcesPath = "BM/StageSelectPreviews/stage0_ruins"
             },
@@ -401,7 +401,7 @@ public class StageSelectController : MonoBehaviour
                 displayName = "어둠의 삼림",
                 shortDescription = "Dark Forest · 박쥐·정예",
                 difficultyLabel = "보통",
-                bossDisplayName = "스켈레톤 보스",
+                bossDisplayName = "그림자 마법사",
                 rewardPreviewLines = new[] { "원거리 검기(W)", "슬래시 대시(E)" },
                 previewResourcesPath = "BM/StageSelectPreviews/stage1_dark_forest"
             },
@@ -410,7 +410,7 @@ public class StageSelectController : MonoBehaviour
                 displayName = "사신의 숲",
                 shortDescription = "안개 숲 · 고블린·정예",
                 difficultyLabel = "어려움",
-                bossDisplayName = "데스 브링어",
+                bossDisplayName = "대악마",
                 rewardPreviewLines = new[] { "검기난무(R)", "공격 속도 +5%" },
                 previewResourcesPath = "BM/StageSelectPreviews/stage2_forest"
             }

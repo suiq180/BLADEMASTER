@@ -40,8 +40,24 @@ public class RunLevelController : MonoBehaviour
         return go.AddComponent<RunLevelController>();
     }
 
+    bool introPlaying;
+
     void OnLeveledUp(int newLevel)
     {
+        // 보완목록 FX-6: 패널을 바로 띄우지 않고 빛기둥·"LEVEL UP"을 0.55초 보여 준 뒤 3택.
+        // 연속 레벨업은 첫 번째에만 연출하고, 나머지는 기존처럼 선택 완료 콜백에서 이어 띄움.
+        if (SkillTestSession.FreezeWaveProgression || introPlaying) return;
+        if (WaveBonusManager.Instance != null && WaveBonusManager.Instance.IsSelecting) return;
+        StartCoroutine(IntroThenShow());
+    }
+
+    System.Collections.IEnumerator IntroThenShow()
+    {
+        introPlaying = true;
+        PlayerController pc = FindAnyObjectByType<PlayerController>();
+        if (pc != null) LevelUpFx.Play(pc.transform);
+        yield return new WaitForSecondsRealtime(LevelUpFx.Duration);
+        introPlaying = false;
         TryShowNext();
     }
 

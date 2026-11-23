@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0be69cb98e58b3840842180cbb6d5662, type: 3}
+  m_Name: shadow__soul-drain
+  m_EditorClassIdentifier: Assembly-CSharp::PixelVfxClip
+  effectName: shadow/soul-drain
+  frames:
+  - {fileID: 1084992534280750050, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 4358728142589298026, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -7758803374581790239, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -3723958119905311702, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 5996759581892386444, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 3810300099498362713, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -7668421195385259548, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 6198879184014777276, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 2822945125945092312, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -5887388646278380018, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 2727532608060317893, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -9153906124432081639, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -6054053627056633642, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -8735115695394461685, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -7577026765264733881, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -2305808811833417123, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -7275356900578333923, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 4980306227013719403, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 3841841296390104720, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -407666268391852324, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -6925519223612752474, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: -7454082879828854474, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  - {fileID: 994848878741875344, guid: ef60cb469c5062e45bf9895a0354344f, type: 3}
+  frameTime: 0.065
+  loop: 0

@@ -124,13 +124,68 @@ public class EnemyFlyingEyeAI : MonoBehaviour, IEnemyHealth
             spriteRenderer.flipX = dx < 0f;
 
         if (absDx <= attackRange && Time.time - lastAttackTime >= attackCooldown)
-            StartCoroutine(ShootRoutine());
+        {
+            // 보완목록 ST-8: 정예는 쿨이 돌면 쏘는 대신 급강하(Attack2)
+            if (IsElite && Time.time - lastDiveTime >= DiveCooldown)
+                StartCoroutine(DiveRoutine());
+            else
+                StartCoroutine(ShootRoutine());
+        }
+    }
+
+    const float DiveCooldown = 6f, DiveTelegraph = 0.5f, DiveSpeed = 11f, DiveDamageMul = 1.3f, DiveHitRadius = 0.35f;
+    float lastDiveTime = -999f;
+    bool? isEliteCached;
+    bool IsElite => isEliteCached ??= GetComponent<EliteMarker>() != null;
+
+    /// <summary>정예 급강하: 0.5초 "!" 예고(그 자리에 멈춤) → 예고 시작 때의 플레이어 위치로 사선 돌진, 닿으면 공격력 ×1.3.</summary>
+    IEnumerator DiveRoutine()
+    {
+        isAttacking = true;
+        lastAttackTime = Time.time;
+        lastDiveTime = Time.time;
+        rb.linearVelocity = Vector2.zero;
+
+        Vector2 target = player != null ? (Vector2)player.position : rb.position;
+        EnemyAttackTelegraph.Show(gameObject, DiveTelegraph);
+        yield return new WaitForSeconds(DiveTelegraph);
+
+        if (animator != null)
+        {
+            foreach (var p in animator.parameters)
+                if (p.name == "Attack2" && p.type == AnimatorControllerParameterType.Trigger) { animator.SetTrigger("Attack2"); break; }
+        }
+        if (spriteRenderer != null) spriteRenderer.flipX = target.x < rb.position.x;
+
+        bool hit = false;
+        int dmg = Mathf.Max(1, Mathf.RoundToInt(projectileDamage * DiveDamageMul));
+        // 몸통이 플레이어에 막혀 멈추므로 판정은 자기 콜라이더 반경 + 여유
+        float hitRadius = (selfCollider != null ? selfCollider.bounds.extents.x : 0f) + DiveHitRadius;
+        float endTime = Time.time + 0.7f;
+        while (Time.time < endTime && !isDead && Vector2.Distance(rb.position, target) > 0.2f)
+        {
+            rb.linearVelocity = (target - rb.position).normalized * DiveSpeed;
+            if (!hit)
+            {
+                Collider2D c = Physics2D.OverlapCircle(rb.position, hitRadius, playerLayer);
+                if (c != null && c.TryGetComponent<PlayerController>(out var pc)) { pc.TakeDamage(dmg); hit = true; }
+            }
+            yield return new WaitForFixedUpdate();
+        }
+
+        rb.linearVelocity = Vector2.zero;
+        yield return new WaitForSeconds(0.3f);   // 바닥 근처에 잠깐 머묾 = 반격 기회, 이후 FixedUpdate가 원래 높이로 되돌림
+        isAttacking = false;
     }
 
     IEnumerator ShootRoutine()
     {
         isAttacking = true;
         lastAttackTime = Time.time;
+        rb.linearVelocity = Vector2.zero;   // 공격 중엔 FixedUpdate가 속도를 안 건드려서, 직전 속도로 계속 떠가던 문제 방지
+        // 보완목록 FX-2: 쏘기 전 "!" 예고
+        EnemyAttackTelegraph.Show(gameObject, EnemyAttackTelegraph.DefaultDuration);
+        yield return new WaitForSeconds(EnemyAttackTelegraph.DefaultDuration);
         PlayAttackAnimation();
         yield return new WaitForSeconds(0.08f);
 
@@ -152,30 +207,73 @@ public class EnemyFlyingEyeAI : MonoBehaviour, IEnemyHealth
         }
         else
         {
+            // 2026-11-12 버그수정: 예전엔 4×4px 흰 텍스처에 공용 크기 0.2가 덮어씌워져 1px도 안 되는 점으로 보였다.
+            // 어두운 테두리 + 주황 빛무리 + 밝은 심으로 밝은 배경·어두운 배경(맵 2) 모두에서 보이게 한다.
             bullet = new GameObject("FlyingEyeProjectile");
             bullet.transform.position = pos;
-            var sr = bullet.AddComponent<SpriteRenderer>();
-            sr.sprite = CreateFallbackSprite();
-            sr.color = new Color(1f, 0.2f, 0.15f, 1f);
-            sr.sortingOrder = 220;
-            bullet.transform.localScale = new Vector3(0.35f, 0.35f, 1f);
-            bullet.AddComponent<CircleCollider2D>().isTrigger = true;
+            AddProjectileLayer(bullet.transform, "Glow", ProjectileGlowDiameter, new Color(1f, 0.45f, 0.1f, 0.55f), 219);
+            AddProjectileLayer(bullet.transform, "Rim", ProjectileRimDiameter, new Color(0.1f, 0.02f, 0.02f, 0.85f), 220);
+            AddProjectileLayer(bullet.transform, "Core", ProjectileCoreDiameter, new Color(1f, 0.93f, 0.55f, 1f), 221);
+            var col = bullet.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = ProjectileHitRadius;
         }
 
         EnemyProjectile projectile = bullet.GetComponent<EnemyProjectile>();
         if (projectile == null)
             projectile = bullet.AddComponent<EnemyProjectile>();
+        projectile.keepOwnVisual = !pooled;
         if (pooled)
             projectile.InitPooled(dir, projectileDamage, projectileSpeed, playerLayer, 3f);
         else
             projectile.Init(dir, projectileDamage, projectileSpeed, playerLayer);
     }
 
-    Sprite CreateFallbackSprite()
+    // 투사체 그림 크기(월드 단위 지름). 판정은 예전과 같은 반지름 0.1에 가깝게 둔다.
+    const float ProjectileCoreDiameter = 0.3f;
+    const float ProjectileRimDiameter = 0.42f;
+    const float ProjectileGlowDiameter = 0.8f;
+    const float ProjectileHitRadius = 0.12f;
+    const int DotTextureSize = 32;
+
+    static Sprite s_dotSprite;
+
+    static void AddProjectileLayer(Transform parent, string name, float diameter, Color color, int sortingOrder)
     {
-        Texture2D texture = Texture2D.whiteTexture;
-        Rect rect = new Rect(0f, 0f, texture.width, texture.height);
-        return Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), 100f);
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localScale = new Vector3(diameter, diameter, 1f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = GetDotSprite();
+        sr.color = color;
+        sr.sortingOrder = sortingOrder;
+    }
+
+    /// <summary>가장자리가 부드러운 원. 지름 1 월드 단위.</summary>
+    static Sprite GetDotSprite()
+    {
+        if (s_dotSprite != null) return s_dotSprite;
+
+        var texture = new Texture2D(DotTextureSize, DotTextureSize, TextureFormat.RGBA32, false);
+        texture.filterMode = FilterMode.Bilinear;
+        texture.wrapMode = TextureWrapMode.Clamp;
+        float half = DotTextureSize * 0.5f;
+        for (int y = 0; y < DotTextureSize; y++)
+        {
+            for (int x = 0; x < DotTextureSize; x++)
+            {
+                float dx = (x + 0.5f - half) / half;
+                float dy = (y + 0.5f - half) / half;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01((1f - d) / 0.25f);
+                texture.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        texture.Apply();
+
+        s_dotSprite = Sprite.Create(texture, new Rect(0f, 0f, DotTextureSize, DotTextureSize),
+            new Vector2(0.5f, 0.5f), DotTextureSize);
+        return s_dotSprite;
     }
 
     void SetTriggerIfExists(string triggerName)

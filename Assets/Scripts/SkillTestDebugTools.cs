@@ -319,10 +319,24 @@ public class SkillTestDebugTools : MonoBehaviour
         if (SpawnButton("크림슨 고블린")) Spawn(CampaignSpawnTemplates.CrimsonGoblin);
         if (SpawnButton("날개눈")) Spawn(CampaignSpawnTemplates.FlyingEye);
         if (SpawnButton("정예 날개눈")) Spawn(CampaignSpawnTemplates.EliteFlyingEye);
+        if (SpawnButton("버섯 괴물")) Spawn(CampaignSpawnTemplates.Mushroom);
+        if (SpawnButton("독버섯 (정예)")) Spawn(CampaignSpawnTemplates.PoisonMushroom);
+        // 패널 높이를 늘리지 않게 개구리 3종은 한 줄로
+        GUILayout.BeginHorizontal();
+        if (SpawnButton("개구리 방패")) Spawn(CampaignSpawnTemplates.FrogGrunt);
+        if (SpawnButton("창병")) Spawn(CampaignSpawnTemplates.FrogGuardian);
+        if (SpawnButton("투척병")) Spawn(CampaignSpawnTemplates.FrogPotion);
+        GUILayout.EndHorizontal();
 
         GUILayout.Space(8f);
         if (SpawnButton("보스 (데스 브링어)")) SpawnBoss();
         if (SpawnButton("스켈레톤 보스 (분노·소환)")) SpawnEnragedSkeletonBoss();
+        // 맵 보스(맵별 몬스터·보스 기획서 §7) — 수치는 해당 맵 스테이지 값
+        GUILayout.BeginHorizontal();
+        if (SpawnButton("강령술사")) SpawnMapBoss("Bosses/Boss_Necromancer", 1);
+        if (SpawnButton("그림자")) SpawnMapBoss("Bosses/Boss_ShadowWizard", 2);
+        if (SpawnButton("대악마")) SpawnMapBoss("Bosses/Boss_Demon", 3);
+        GUILayout.EndHorizontal();
 
         GUILayout.Space(10f);
         if (GUILayout.Button("필드 몬스터 전부 제거", buttonStyle))
@@ -441,6 +455,16 @@ public class SkillTestDebugTools : MonoBehaviour
 
     bool SpawnButton(string label) => GUILayout.Button(label, buttonStyle);
 
+    void SpawnMapBoss(string resourcePath, int stage)
+    {
+        var prefab = Resources.Load<GameObject>(resourcePath);
+        if (prefab == null) { Debug.LogWarning("[SkillTest] 맵 보스 프리팹 없음: " + resourcePath); return; }
+        Transform p = GameRefs.GetPlayerTransform();
+        float groundY = MonsterSpawner.ResolvePlayfieldGroundY(p != null ? p.position.y : -2.92f);
+        var go = Instantiate(prefab, new Vector3((p != null ? p.position.x : 0f) + 6f, groundY, 0f), Quaternion.identity);
+        CombatBalance.ApplyToBoss(go.GetComponent<MapBossBase>(), stage);
+    }
+
     void Spawn(GameObject template)
     {
         if (template == null)
@@ -460,6 +484,9 @@ public class SkillTestDebugTools : MonoBehaviour
         if (spawned.TryGetComponent<Collider2D>(out var col)) col.enabled = true;
         if (spawned.TryGetComponent<Rigidbody2D>(out var rb) && rb.bodyType != RigidbodyType2D.Dynamic) rb.bodyType = RigidbodyType2D.Dynamic;
         if (spawned.TryGetComponent<Animator>(out var anim)) anim.enabled = true;
+
+        // 실전과 같은 수치로 확인하도록 스테이지 1·웨이브 1 기준 밸런스 적용(정예는 EliteMarker로 한 번만)
+        CombatBalance.ApplyToSpawnedEnemy(spawned, 1, 1, 1f, 1f, false);
     }
 
     void SpawnBoss()

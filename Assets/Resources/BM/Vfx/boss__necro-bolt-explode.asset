@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0be69cb98e58b3840842180cbb6d5662, type: 3}
+  m_Name: boss__necro-bolt-explode
+  m_EditorClassIdentifier: Assembly-CSharp::PixelVfxClip
+  effectName: boss/necro-bolt-explode
+  frames:
+  - {fileID: 5344742742453680539, guid: 59461d6ed29dc30479b8da2654db5126, type: 3}
+  - {fileID: -3346606903689558485, guid: 59461d6ed29dc30479b8da2654db5126, type: 3}
+  - {fileID: -3379583729443265993, guid: 59461d6ed29dc30479b8da2654db5126, type: 3}
+  - {fileID: -5304003658233970465, guid: 59461d6ed29dc30479b8da2654db5126, type: 3}
+  - {fileID: 6158222822959592087, guid: 59461d6ed29dc30479b8da2654db5126, type: 3}
+  - {fileID: -4826948335384841312, guid: 59461d6ed29dc30479b8da2654db5126, type: 3}
+  - {fileID: 803015856277452911, guid: 59461d6ed29dc30479b8da2654db5126, type: 3}
+  frameTime: 0.06
+  loop: 0

@@ -21,6 +21,24 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
     public Transform strikeOrigin;
     public float strikeRadius = 0.72f;
     public float meleeAttackCooldown = 1.05f;
+    [Tooltip("공격 모션 시작 → 판정까지(초). 고블린 0.08. 버섯은 팔이 뻗는 7번째 프레임(0.5초) — 그 전까지가 예고")]
+    public float meleeHitDelay = 0.08f;
+    [Tooltip("보완목록 FX-2: 공격 모션 전에 머리 위 \"!\"를 띄우고 기다리는 시간. 버섯처럼 모션 자체가 느린 적은 0(모션 중에 \"!\")")]
+    public float meleeTelegraph = EnemyAttackTelegraph.DefaultDuration;
+
+    [Header("Charge (Attack2 들이받기 — 버섯 괴물, 보완목록 §4.1)")]
+    [Tooltip("켜면 거리 chargeMinRange~chargeMaxRange에서 예고 후 짧게 돌진하며 접촉 피해")]
+    public bool chargeEnabled = false;
+    public float chargeMinRange = 2.5f;
+    public float chargeMaxRange = 5f;
+    [Tooltip("돌진 거리(유닛)")]
+    public float chargeDistance = 2.5f;
+    public float chargeSpeed = 9f;
+    public float chargeCooldown = 4f;
+    [Tooltip("예고 시간: 몸을 낮춘 첫 프레임에서 멈추고 붉게 깜빡임")]
+    public float chargeTelegraph = 0.4f;
+    [Tooltip("돌진 피해 = contactDamage × 이 값(버섯 18/14). 웨이브·스테이지 배율이 contactDamage에 들어가므로 비율로 둠")]
+    public float chargeDamageMul = 18f / 14f;
 
     [Header("Dash")]
     public float dashRange = 3.8f;
@@ -46,6 +64,9 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
     bool isDead;
     bool isDashing;
     bool isAttacking;
+    bool isCharging;
+    Color chargeRestoreColor = Color.white;
+    float lastChargeTime = -999f;
     float lastDashTime = -999f;
     float nextPlayerLookupTime = 0f;
     float lastMeleeAttackTime = -999f;
@@ -90,6 +111,8 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
         if (animator.runtimeAnimatorController == sBmGoblinAnimator) return;
 
         var c = animator.runtimeAnimatorController;
+        // BM_ 전용 컨트롤러(버섯 괴물 BM_Mushroom 등)는 그대로 둠 — 고블린으로 바꾸면 그림이 고블린이 됨
+        if (c != null && c.name.StartsWith("BM_", System.StringComparison.Ordinal)) return;
         bool useBm =
             c == null
             || animator.parameterCount == 0
@@ -128,7 +151,7 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
             nextPlayerLookupTime = Time.time + 0.5f;
         }
         if (player == null) return;
-        if (isDashing) return;
+        if (isDashing || isCharging) return;
         if (isAttacking)
         {
             if (rb != null)
@@ -155,7 +178,11 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
                 SetWalkAnim(false);
                 if (Time.time - lastMeleeAttackTime >= meleeAttackCooldown)
                 {
-                    StartCoroutine(MeleeAttackRoutine());
+                    // 보완목록 ST-8: 정예·크림슨 고블린은 쿨이 돌면 2연타(Attack2). 버섯(돌진형)은 제외
+                    if (!chargeEnabled && IsElite && Time.time - lastEliteComboTime >= EliteComboCooldown)
+                        StartCoroutine(EliteComboRoutine());
+                    else
+                        StartCoroutine(MeleeAttackRoutine());
                 }
             }
             else
@@ -163,6 +190,13 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
                 rb.linearVelocity = new Vector2(dir * moveSpeed * 0.85f, rb.linearVelocity.y);
                 SetWalkAnim(true);
             }
+            return;
+        }
+
+        if (chargeEnabled && distanceX >= chargeMinRange && distanceX <= chargeMaxRange
+            && Time.time - lastChargeTime >= chargeCooldown && IsPlayerAtSameHeight())
+        {
+            StartCoroutine(ChargeRoutine(dir));
             return;
         }
 
@@ -211,12 +245,113 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
         if (rb != null)
             rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
         SetWalkAnim(false);
+        float hitDelay = Mathf.Max(0.02f, meleeHitDelay);
+        // 예고: 대기 시간이 있으면 "!" 후 모션, 없으면 모션 시작부터 판정까지 "!"
+        EnemyAttackTelegraph.Show(gameObject, meleeTelegraph > 0f ? meleeTelegraph : hitDelay);
+        if (meleeTelegraph > 0f)
+        {
+            yield return new WaitForSeconds(meleeTelegraph);
+            if (isDead) yield break;
+        }
         PlayAttackAnimation();
-        yield return new WaitForSeconds(0.08f);
+        yield return new WaitForSeconds(hitDelay);
         if (!isDead) TryHitPlayer();
-        yield return new WaitForSeconds(0.55f);
+        yield return new WaitForSeconds(Mathf.Max(0.15f, 0.63f - hitDelay));
         isAttacking = false;
     }
+
+    const float EliteComboCooldown = 5f, EliteComboDamageMul = 0.7f;
+    // Attack2 8프레임 중 3·7번째 베기. 플레이어 피격 무적(0.35초)보다 간격을 넓혀 두 번째도 들어가게
+    static readonly float[] EliteComboHitTimes = { 0.17f, 0.55f };
+    float lastEliteComboTime = -999f;
+    bool? isEliteCached;
+    bool IsElite => isEliteCached ??= GetComponent<EliteMarker>() != null;
+
+    /// <summary>정예 2연타: "!" 예고 → Attack2 모션, 베기마다 공격력의 70%.</summary>
+    IEnumerator EliteComboRoutine()
+    {
+        isAttacking = true;
+        lastMeleeAttackTime = Time.time;
+        lastEliteComboTime = Time.time;
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        SetWalkAnim(false);
+
+        EnemyAttackTelegraph.Show(gameObject, EnemyAttackTelegraph.DefaultDuration);
+        yield return new WaitForSeconds(EnemyAttackTelegraph.DefaultDuration);
+        if (isDead) yield break;
+
+        if (!SetTriggerIfExistsAndReturn("Attack2")) TryPlayState("Attack2");
+        int dmg = Mathf.Max(1, Mathf.RoundToInt(contactDamage * EliteComboDamageMul));
+        float elapsed = 0f;
+        foreach (float hitAt in EliteComboHitTimes)
+        {
+            yield return new WaitForSeconds(hitAt - elapsed);
+            elapsed = hitAt;
+            if (isDead) yield break;
+            TryHitPlayer(dmg);
+        }
+        yield return new WaitForSeconds(0.3f);
+        isAttacking = false;
+    }
+
+    /// <summary>들이받기: 예고(첫 프레임 정지 + 깜빡임) → chargeDistance만큼 돌진, 한 번만 피해. 막히면 거기서 멈춤.</summary>
+    IEnumerator ChargeRoutine(float dir)
+    {
+        isCharging = true;
+        lastChargeTime = Time.time;
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        SetWalkAnim(false);
+        SetTriggerIfExists("Attack2");
+
+        // 예고: 애니메이터를 멈춰 몸을 낮춘 첫 프레임을 유지하고 흰색으로 깜빡임
+        yield return null;
+        float savedSpeed = animator != null ? animator.speed : 1f;
+        if (animator != null) animator.speed = 0f;
+        Color baseColor = spriteRenderer != null ? spriteRenderer.color : Color.white;
+        chargeRestoreColor = baseColor;
+        EnemyAttackTelegraph.Show(gameObject, chargeTelegraph);
+        float telegraphEnd = Time.time + Mathf.Max(0f, chargeTelegraph);
+        while (Time.time < telegraphEnd && !isDead)
+        {
+            if (spriteRenderer != null)
+                spriteRenderer.color = Mathf.Repeat(Time.time, 0.12f) < 0.06f ? baseColor * new Color(1f, 0.45f, 0.45f, 1f) : baseColor;   // 기본 스프라이트 셰이더는 1 이상으로 밝아지지 않아 붉게 깜빡임
+            yield return null;
+        }
+        if (spriteRenderer != null) spriteRenderer.color = baseColor;
+        if (animator != null) animator.speed = savedSpeed;
+        if (isDead) yield break;
+
+        bool hit = false;
+        int chargeDamage = Mathf.Max(1, Mathf.RoundToInt(contactDamage * chargeDamageMul));
+        float startX = transform.position.x;
+        float maxTime = chargeDistance / Mathf.Max(0.1f, chargeSpeed) + 0.1f;
+        float endTime = Time.time + maxTime;
+        while (Time.time < endTime && !isDead && Mathf.Abs(transform.position.x - startX) < chargeDistance)
+        {
+            rb.linearVelocity = new Vector2(dir * chargeSpeed, rb.linearVelocity.y);
+            if (!hit) hit = TryHitPlayer(chargeDamage);
+            yield return new WaitForFixedUpdate();
+            // 벽·화면 끝에 막혀 거의 안 움직이면 멈춤
+            if (Mathf.Abs(rb.linearVelocity.x) < chargeSpeed * 0.2f) break;
+        }
+
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        yield return new WaitForSeconds(0.25f);
+        isCharging = false;
+    }
+
+    /// <summary>돌진 코루틴이 피격·사망으로 끊겼을 때 예고 중 멈춘 애니메이터·깜빡임 색을 되돌림.</summary>
+    void CancelCharge()
+    {
+        EnemyAttackTelegraph.Hide(gameObject);
+        if (!isCharging) return;
+        isCharging = false;
+        if (animator != null && animator.speed == 0f) animator.speed = 1f;
+        if (spriteRenderer != null) spriteRenderer.color = chargeRestoreColor;   // 독버섯 보라 틴트 유지
+    }
+
+    bool IsPlayerAtSameHeight() =>
+        player != null && Mathf.Abs(player.position.y - transform.position.y) <= 1.2f;
 
     Vector2 StrikeWorldPosition =>
         strikeOrigin != null ? (Vector2)strikeOrigin.position : (Vector2)transform.position;
@@ -239,14 +374,20 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
         return (targetPoint - origin).sqrMagnitude <= rad * rad;
     }
 
-    void TryHitPlayer()
+    void TryHitPlayer() => TryHitPlayer(contactDamage);
+
+    bool TryHitPlayer(int damage)
     {
         // 방어적 가드(2026-09-30): 호출부는 이미 !isDead를 체크하지만, 죽은 뒤에도 접근하면 맞는다는
         // 신고가 있어 이 메서드 자체에도 이중으로 걸어둠.
-        if (isDead) return;
+        if (isDead) return false;
         Collider2D hit = Physics2D.OverlapCircle(StrikeWorldPosition, Mathf.Max(0.05f, strikeRadius), playerLayer);
         if (hit != null && hit.TryGetComponent<PlayerController>(out var pc))
-            pc.TakeDamage(contactDamage);
+        {
+            pc.TakeDamage(damage);
+            return true;
+        }
+        return false;
     }
 
     void Flip(float dir)
@@ -351,6 +492,7 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
         StopAllCoroutines();
         isDashing = false;
         isAttacking = false;
+        CancelCharge();
         currentHealth -= damage;
         if (AudioManager.Instance != null) AudioManager.Instance.PlayEnemyHit();
         hurtStunUntil = Time.time + Mathf.Max(0.02f, hurtStunDuration);
@@ -368,6 +510,7 @@ public class EnemyDashAI : MonoBehaviour, IEnemyHealth
         StopAllCoroutines();
         isDashing = false;
         isAttacking = false;
+        CancelCharge();
 
         if (AudioManager.Instance != null) AudioManager.Instance.PlayEnemyDeath();
         DropManager.TrySpawnAt(transform.position);

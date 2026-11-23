@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -189,7 +189,7 @@ public class PlayerBladeBoltSkill : MonoBehaviour
 
         UpdateSkillUi();
 
-        if (!Input.GetKeyDown(skillKey)) return;
+        if (!PlayerInputSource.Down(skillKey)) return;
         TryCast();
     }
 

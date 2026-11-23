@@ -1,0 +1,2414 @@
+fileFormatVersion: 2
+guid: 235856ffd1989b74fb2cbb884ab5ae78
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 5783496956513246807
+    second: demon_slime_FREE_0
+  - first:
+      213: 3499388804252041692
+    second: demon_slime_FREE_1
+  - first:
+      213: -5768133897157285213
+    second: demon_slime_FREE_2
+  - first:
+      213: -3161838846185241622
+    second: demon_slime_FREE_3
+  - first:
+      213: 2753995055349278770
+    second: demon_slime_FREE_4
+  - first:
+      213: -7625173530263185822
+    second: demon_slime_FREE_5
+  - first:
+      213: 5178796089415562485
+    second: demon_slime_FREE_6
+  - first:
+      213: 4886329947199709389
+    second: demon_slime_FREE_7
+  - first:
+      213: 8915675771788947055
+    second: demon_slime_FREE_8
+  - first:
+      213: 2473183442959279732
+    second: demon_slime_FREE_9
+  - first:
+      213: 8304487532649840793
+    second: demon_slime_FREE_10
+  - first:
+      213: 849351402698145375
+    second: demon_slime_FREE_11
+  - first:
+      213: -7428969698997912648
+    second: demon_slime_FREE_12
+  - first:
+      213: -1760913576666562467
+    second: demon_slime_FREE_13
+  - first:
+      213: -2651211679269165264
+    second: demon_slime_FREE_14
+  - first:
+      213: -9174917890603490245
+    second: demon_slime_FREE_15
+  - first:
+      213: -6257898180989002580
+    second: demon_slime_FREE_16
+  - first:
+      213: -5575799416684934438
+    second: demon_slime_FREE_17
+  - first:
+      213: 3923642098281770904
+    second: demon_slime_FREE_18
+  - first:
+      213: -1015668764825345821
+    second: demon_slime_FREE_19
+  - first:
+      213: 2900348376335381070
+    second: demon_slime_FREE_20
+  - first:
+      213: -2810757712938034424
+    second: demon_slime_FREE_21
+  - first:
+      213: -1317595168703257015
+    second: demon_slime_FREE_22
+  - first:
+      213: 1780476125350617295
+    second: demon_slime_FREE_23
+  - first:
+      213: 572190823975056952
+    second: demon_slime_FREE_24
+  - first:
+      213: -694680535394879422
+    second: demon_slime_FREE_25
+  - first:
+      213: 6109157241331355077
+    second: demon_slime_FREE_26
+  - first:
+      213: -2854767771670594573
+    second: demon_slime_FREE_27
+  - first:
+      213: -4373929402426643495
+    second: demon_slime_FREE_28
+  - first:
+      213: 4580401497378440883
+    second: demon_slime_FREE_29
+  - first:
+      213: 882496021297344972
+    second: demon_slime_FREE_30
+  - first:
+      213: -6249097777398632330
+    second: demon_slime_FREE_31
+  - first:
+      213: -2592001480861471464
+    second: demon_slime_FREE_32
+  - first:
+      213: -2125918588319006670
+    second: demon_slime_FREE_33
+  - first:
+      213: 4648196842363230130
+    second: demon_slime_FREE_34
+  - first:
+      213: 6935896729703493226
+    second: demon_slime_FREE_35
+  - first:
+      213: 2301270557187966110
+    second: demon_slime_FREE_36
+  - first:
+      213: 4932384371907267951
+    second: demon_slime_FREE_37
+  - first:
+      213: 5193847012430680014
+    second: demon_slime_FREE_38
+  - first:
+      213: 3330844875263336915
+    second: demon_slime_FREE_39
+  - first:
+      213: -1495235415322725144
+    second: demon_slime_FREE_40
+  - first:
+      213: -5772564445692029616
+    second: demon_slime_FREE_41
+  - first:
+      213: -5753653181416755209
+    second: demon_slime_FREE_42
+  - first:
+      213: 4355625758833274038
+    second: demon_slime_FREE_43
+  - first:
+      213: -7452647601178414562
+    second: demon_slime_FREE_44
+  - first:
+      213: 5676753398441538175
+    second: demon_slime_FREE_45
+  - first:
+      213: -103647588249769688
+    second: demon_slime_FREE_46
+  - first:
+      213: -8981599058172064269
+    second: demon_slime_FREE_47
+  - first:
+      213: 984464460241551233
+    second: demon_slime_FREE_48
+  - first:
+      213: -5332467866019171348
+    second: demon_slime_FREE_49
+  - first:
+      213: -7800486121366045469
+    second: demon_slime_FREE_50
+  - first:
+      213: -5668310288578489518
+    second: demon_slime_FREE_51
+  - first:
+      213: -4744891261123293074
+    second: demon_slime_FREE_52
+  - first:
+      213: -6309594590163733679
+    second: demon_slime_FREE_53
+  - first:
+      213: 6776093305912938107
+    second: demon_slime_FREE_54
+  - first:
+      213: -8431506580846115200
+    second: demon_slime_FREE_55
+  - first:
+      213: 7223344480413764881
+    second: demon_slime_FREE_56
+  - first:
+      213: 1286377143637550272
+    second: demon_slime_FREE_57
+  - first:
+      213: -8433391332161628067
+    second: demon_slime_FREE_58
+  - first:
+      213: 2747587096317560147
+    second: demon_slime_FREE_59
+  - first:
+      213: -3527487061946235144
+    second: demon_slime_FREE_60
+  - first:
+      213: -3907272050143844626
+    second: demon_slime_FREE_61
+  - first:
+      213: 4101739283041234317
+    second: demon_slime_FREE_62
+  - first:
+      213: -4103680166913083877
+    second: demon_slime_FREE_63
+  - first:
+      213: 4459754928744829108
+    second: demon_slime_FREE_64
+  - first:
+      213: 307947748520560447
+    second: demon_slime_FREE_65
+  - first:
+      213: 5336902591985871681
+    second: demon_slime_FREE_66
+  - first:
+      213: -2157524380981231138
+    second: demon_slime_FREE_67
+  - first:
+      213: 5140024965596158187
+    second: demon_slime_FREE_68
+  - first:
+      213: -8649322989307141870
+    second: demon_slime_FREE_69
+  - first:
+      213: 1379159863896624366
+    second: demon_slime_FREE_70
+  - first:
+      213: 6521270638366944781
+    second: demon_slime_FREE_71
+  - first:
+      213: 6227041994242487717
+    second: demon_slime_FREE_72
+  - first:
+      213: 3242445229905649231
+    second: demon_slime_FREE_73
+  - first:
+      213: -7380637333174653296
+    second: demon_slime_FREE_74
+  - first:
+      213: -1745047988040878163
+    second: demon_slime_FREE_75
+  - first:
+      213: 928322849364216490
+    second: demon_slime_FREE_76
+  - first:
+      213: 3896119557381840428
+    second: demon_slime_FREE_77
+  - first:
+      213: -7175477852217012553
+    second: demon_slime_FREE_78
+  - first:
+      213: 6174313758538149744
+    second: demon_slime_FREE_79
+  - first:
+      213: -1653175965523235431
+    second: demon_slime_FREE_80
+  - first:
+      213: 4401973072664929856
+    second: demon_slime_FREE_81
+  - first:
+      213: -2567036676157062031
+    second: demon_slime_FREE_82
+  - first:
+      213: -4961156826612658117
+    second: demon_slime_FREE_83
+  - first:
+      213: 8121287879041852914
+    second: demon_slime_FREE_84
+  - first:
+      213: 1377302818349726439
+    second: demon_slime_FREE_85
+  - first:
+      213: -7689616627935358348
+    second: demon_slime_FREE_86
+  - first:
+      213: 5763422386687107957
+    second: demon_slime_FREE_87
+  - first:
+      213: 1278564935960397528
+    second: demon_slime_FREE_88
+  - first:
+      213: 8600903956148092875
+    second: demon_slime_FREE_89
+  - first:
+      213: -3217457641566218267
+    second: demon_slime_FREE_90
+  - first:
+      213: 8368136179432159964
+    second: demon_slime_FREE_91
+  - first:
+      213: -7781978589303904754
+    second: demon_slime_FREE_92
+  - first:
+      213: -3757969606032054585
+    second: demon_slime_FREE_93
+  - first:
+      213: 4258926519227941696
+    second: demon_slime_FREE_94
+  - first:
+      213: 1976504758682413496
+    second: demon_slime_FREE_95
+  - first:
+      213: 2335589453816523380
+    second: demon_slime_FREE_96
+  - first:
+      213: 3134463715182231021
+    second: demon_slime_FREE_97
+  - first:
+      213: 5269566974539091637
+    second: demon_slime_FREE_98
+  - first:
+      213: -7359663549007529729
+    second: demon_slime_FREE_99
+  - first:
+      213: 6545475652942616450
+    second: demon_slime_FREE_100
+  - first:
+      213: -820255353314392041
+    second: demon_slime_FREE_101
+  - first:
+      213: 3112450467829027461
+    second: demon_slime_FREE_102
+  - first:
+      213: -6617796728289874799
+    second: demon_slime_FREE_103
+  - first:
+      213: 5535463153616189571
+    second: demon_slime_FREE_104
+  - first:
+      213: 4806133809965212027
+    second: demon_slime_FREE_105
+  - first:
+      213: -4907150006312797260
+    second: demon_slime_FREE_106
+  - first:
+      213: -465956568693874167
+    second: demon_slime_FREE_107
+  - first:
+      213: 1542786062245764121
+    second: demon_slime_FREE_108
+  - first:
+      213: -7174759629353631473
+    second: demon_slime_FREE_109
+  - first:
+      213: -658818630245632763
+    second: demon_slime_FREE_110
+  - first:
+      213: -1667000626847150324
+    second: demon_slime_FREE_111
+  - first:
+      213: 7819164691405730156
+    second: demon_slime_FREE_112
+  - first:
+      213: -1411662052039807149
+    second: demon_slime_FREE_113
+  - first:
+      213: 5249859091566801772
+    second: demon_slime_FREE_114
+  - first:
+      213: -6642508642236378956
+    second: demon_slime_FREE_115
+  - first:
+      213: 3803612443370760288
+    second: demon_slime_FREE_116
+  - first:
+      213: 5543054373952353369
+    second: demon_slime_FREE_117
+  - first:
+      213: -689098181157675986
+    second: demon_slime_FREE_118
+  - first:
+      213: 4966208425818362966
+    second: demon_slime_FREE_119
+  - first:
+      213: 3837686024601209123
+    second: demon_slime_FREE_120
+  - first:
+      213: -1407252614351938090
+    second: demon_slime_FREE_121
+  - first:
+      213: 441102607164277650
+    second: demon_slime_FREE_122
+  - first:
+      213: 3128604138679759589
+    second: demon_slime_FREE_123
+  - first:
+      213: 8897576769353071978
+    second: demon_slime_FREE_124
+  - first:
+      213: 4886611969839060108
+    second: demon_slime_FREE_125
+  - first:
+      213: 3873756252721702180
+    second: demon_slime_FREE_126
+  - first:
+      213: 7535192884281971549
+    second: demon_slime_FREE_127
+  - first:
+      213: -8593204755102767051
+    second: demon_slime_FREE_128
+  - first:
+      213: -5789384753717515298
+    second: demon_slime_FREE_129
+  - first:
+      213: -1775179441219075951
+    second: demon_slime_FREE_130
+  - first:
+      213: -2153635907836387749
+    second: demon_slime_FREE_131
+  - first:
+      213: 3529413593171718728
+    second: demon_slime_FREE_132
+  - first:
+      213: 6918845140729844739
+    second: demon_slime_FREE_133
+  - first:
+      213: 5001916015343702738
+    second: demon_slime_FREE_134
+  - first:
+      213: 407780132387838978
+    second: demon_slime_FREE_135
+  - first:
+      213: -528688734145769470
+    second: demon_slime_FREE_136
+  - first:
+      213: -4679518465213597521
+    second: demon_slime_FREE_137
+  - first:
+      213: 3165353864677728517
+    second: demon_slime_FREE_138
+  - first:
+      213: 5290254824929670187
+    second: demon_slime_FREE_139
+  - first:
+      213: 2655619491587149102
+    second: demon_slime_FREE_140
+  - first:
+      213: -5228826175715391499
+    second: demon_slime_FREE_141
+  - first:
+      213: -8914440196494439520
+    second: demon_slime_FREE_142
+  - first:
+      213: -5736340867854088549
+    second: demon_slime_FREE_143
+  - first:
+      213: -8241817141106123041
+    second: demon_slime_FREE_144
+  - first:
+      213: -2160471018046041268
+    second: demon_slime_FREE_145
+  - first:
+      213: -3134539073912931548
+    second: demon_slime_FREE_146
+  - first:
+      213: -125501819627210527
+    second: demon_slime_FREE_147
+  - first:
+      213: 3739093554546452087
+    second: demon_slime_FREE_148
+  - first:
+      213: -8643989745458309595
+    second: demon_slime_FREE_149
+  - first:
+      213: -6495365226148790761
+    second: demon_slime_FREE_150
+  - first:
+      213: -180976845972531803
+    second: demon_slime_FREE_151
+  - first:
+      213: 1764040120827896950
+    second: demon_slime_FREE_152
+  - first:
+      213: -6767455008189692725
+    second: demon_slime_FREE_153
+  - first:
+      213: -1543578220492237185
+    second: demon_slime_FREE_154
+  - first:
+      213: -214077541952241658
+    second: demon_slime_FREE_155
+  - first:
+      213: -7407423835136029904
+    second: demon_slime_FREE_156
+  - first:
+      213: 28262746223365626
+    second: demon_slime_FREE_157
+  - first:
+      213: -7821258208393114090
+    second: demon_slime_FREE_158
+  - first:
+      213: 973800066365446721
+    second: demon_slime_FREE_159
+  - first:
+      213: -2391959116084315358
+    second: demon_slime_FREE_160
+  - first:
+      213: 5041912992905461161
+    second: demon_slime_FREE_161
+  - first:
+      213: 7175602618796610577
+    second: demon_slime_FREE_162
+  - first:
+      213: -2475006750986496836
+    second: demon_slime_FREE_163
+  - first:
+      213: 5986887523477756670
+    second: demon_slime_FREE_164
+  - first:
+      213: 3566176348838563739
+    second: demon_slime_FREE_165
+  - first:
+      213: 4375534425062052396
+    second: demon_slime_FREE_166
+  - first:
+      213: 7452846315274124782
+    second: demon_slime_FREE_167
+  - first:
+      213: 5516952419317048051
+    second: demon_slime_FREE_168
+  - first:
+      213: 8135953443664153788
+    second: demon_slime_FREE_169
+  - first:
+      213: 2703060240837369240
+    second: demon_slime_FREE_170
+  - first:
+      213: -6808308998438682661
+    second: demon_slime_FREE_171
+  - first:
+      213: -7306498106890921109
+    second: demon_slime_FREE_172
+  - first:
+      213: -3790719336847175401
+    second: demon_slime_FREE_173
+  - first:
+      213: -2619206495565272282
+    second: demon_slime_FREE_174
+  - first:
+      213: -9061217249136365941
+    second: demon_slime_FREE_175
+  - first:
+      213: -231287639846452385
+    second: demon_slime_FREE_176
+  - first:
+      213: 4060408307176421012
+    second: demon_slime_FREE_177
+  - first:
+      213: -8077326403129044563
+    second: demon_slime_FREE_178
+  - first:
+      213: 8093551316971660869
+    second: demon_slime_FREE_179
+  - first:
+      213: 6644913889858672913
+    second: demon_slime_FREE_180
+  - first:
+      213: -798134470223373757
+    second: demon_slime_FREE_181
+  - first:
+      213: -6670113643375983095
+    second: demon_slime_FREE_182
+  - first:
+      213: -3767469519935092839
+    second: demon_slime_FREE_183
+  - first:
+      213: 2386075088042583970
+    second: demon_slime_FREE_184
+  - first:
+      213: 6612996164236668069
+    second: demon_slime_FREE_185
+  - first:
+      213: -8101283123459946492
+    second: demon_slime_FREE_186
+  - first:
+      213: -4119454674244100542
+    second: demon_slime_FREE_187
+  - first:
+      213: -722982380358781912
+    second: demon_slime_FREE_188
+  - first:
+      213: -3302183385261580063
+    second: demon_slime_FREE_189
+  - first:
+      213: -5544331065183024082
+    second: demon_slime_FREE_190
+  - first:
+      213: 5784352656543011181
+    second: demon_slime_FREE_191
+  - first:
+      213: -7658314027362528473
+    second: demon_slime_FREE_192
+  - first:
+      213: -62530953630498773
+    second: demon_slime_FREE_193
+  - first:
+      213: 2980169227272769478
+    second: demon_slime_FREE_194
+  - first:
+      213: 2401001256417066360
+    second: demon_slime_FREE_195
+  - first:
+      213: -312432206587589333
+    second: demon_slime_FREE_196
+  - first:
+      213: 578142366923785014
+    second: demon_slime_FREE_197
+  - first:
+      213: -4961201445763961617
+    second: demon_slime_FREE_198
+  - first:
+      213: -631814770734861745
+    second: demon_slime_FREE_199
+  - first:
+      213: 2677593298727709659
+    second: demon_slime_FREE_200
+  - first:
+      213: -1300177737408414565
+    second: demon_slime_FREE_201
+  - first:
+      213: 4383614511387438490
+    second: demon_slime_FREE_202
+  - first:
+      213: -8184986914201002347
+    second: demon_slime_FREE_203
+  - first:
+      213: 5747589871273405658
+    second: demon_slime_FREE_204
+  - first:
+      213: -8729270659552394966
+    second: demon_slime_FREE_205
+  - first:
+      213: -3441888883449217315
+    second: demon_slime_FREE_206
+  - first:
+      213: 4683819251301134189
+    second: demon_slime_FREE_207
+  - first:
+      213: 4087865444857123800
+    second: demon_slime_FREE_208
+  - first:
+      213: 8808789799352813707
+    second: demon_slime_FREE_209
+  - first:
+      213: 4188206280625553829
+    second: demon_slime_FREE_210
+  - first:
+      213: -178115675620340115
+    second: demon_slime_FREE_211
+  - first:
+      213: 4359787999368386520
+    second: demon_slime_FREE_212
+  - first:
+      213: -5642708957734781069
+    second: demon_slime_FREE_213
+  - first:
+      213: -213543747845122682
+    second: demon_slime_FREE_214
+  - first:
+      213: 6339835432153035782
+    second: demon_slime_FREE_215
+  - first:
+      213: 5135524980212612359
+    second: demon_slime_FREE_216
+  - first:
+      213: -844861508317218418
+    second: demon_slime_FREE_217
+  - first:
+      213: 4425635887461720837
+    second: demon_slime_FREE_218
+  - first:
+      213: 4889417891084712302
+    second: demon_slime_FREE_219
+  - first:
+      213: -461042885498081515
+    second: demon_slime_FREE_220
+  - first:
+      213: 3516495920687355871
+    second: demon_slime_FREE_221
+  - first:
+      213: 5535586108625998767
+    second: demon_slime_FREE_222
+  - first:
+      213: 8743896932021638539
+    second: demon_slime_FREE_223
+  - first:
+      213: 7938052688824643982
+    second: demon_slime_FREE_224
+  - first:
+      213: 6753171633841792072
+    second: demon_slime_FREE_225
+  - first:
+      213: 6537019223316277434
+    second: demon_slime_FREE_226
+  - first:
+      213: 8354787711310742608
+    second: demon_slime_FREE_227
+  - first:
+      213: -3942425948471289585
+    second: demon_slime_FREE_228
+  - first:
+      213: 2463762344285324069
+    second: demon_slime_FREE_229
+  - first:
+      213: -6287322622132525625
+    second: demon_slime_FREE_230
+  - first:
+      213: 1618997589362972643
+    second: demon_slime_FREE_231
+  - first:
+      213: 3516139437935248062
+    second: demon_slime_FREE_232
+  - first:
+      213: 7538188037420113646
+    second: demon_slime_FREE_233
+  - first:
+      213: -4110242383130916190
+    second: demon_slime_FREE_234
+  - first:
+      213: 990863502605807599
+    second: demon_slime_FREE_235
+  - first:
+      213: 2029491202783301643
+    second: demon_slime_FREE_236
+  - first:
+      213: 2393761394425090044
+    second: demon_slime_FREE_237
+  - first:
+      213: -5845210539311811091
+    second: demon_slime_FREE_238
+  - first:
+      213: 3101837490278274839
+    second: demon_slime_FREE_239
+  - first:
+      213: -2875980294242759937
+    second: demon_slime_FREE_240
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 8192
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: demon_slime_FREE_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 640
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 75e5684f6db134050800000000000000
+      internalID: 5783496956513246807
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_1
+      rect:
+        serializedVersion: 2
+        x: 288
+        y: 640
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cd10c60b393509030800000000000000
+      internalID: 3499388804252041692
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_2
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 640
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3aaec0b08c873ffa0800000000000000
+      internalID: -5768133897157285213
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_3
+      rect:
+        serializedVersion: 2
+        x: 864
+        y: 640
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ae309105254ee14d0800000000000000
+      internalID: -3161838846185241622
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_4
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 640
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 238a64b59e7283620800000000000000
+      internalID: 2753995055349278770
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_5
+      rect:
+        serializedVersion: 2
+        x: 1440
+        y: 640
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 26693f9f211fd2690800000000000000
+      internalID: -7625173530263185822
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_6
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5f4fbc9da97ced740800000000000000
+      internalID: 5178796089415562485
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_7
+      rect:
+        serializedVersion: 2
+        x: 288
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dc02136b23bbfc340800000000000000
+      internalID: 4886329947199709389
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_8
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f6e690e80e7dabb70800000000000000
+      internalID: 8915675771788947055
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_9
+      rect:
+        serializedVersion: 2
+        x: 864
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 47627f5ec33825220800000000000000
+      internalID: 2473183442959279732
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_10
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 990014179677f3370800000000000000
+      internalID: 8304487532649840793
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_11
+      rect:
+        serializedVersion: 2
+        x: 1440
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f5e7d47c99089cb00800000000000000
+      internalID: 849351402698145375
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_12
+      rect:
+        serializedVersion: 2
+        x: 1728
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8bbb61c4b6ff6e890800000000000000
+      internalID: -7428969698997912648
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_13
+      rect:
+        serializedVersion: 2
+        x: 2016
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d5080a68e6aff87e0800000000000000
+      internalID: -1760913576666562467
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_14
+      rect:
+        serializedVersion: 2
+        x: 2304
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0376bc04601053bd0800000000000000
+      internalID: -2651211679269165264
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_15
+      rect:
+        serializedVersion: 2
+        x: 2592
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b34e33f0ac42ca080800000000000000
+      internalID: -9174917890603490245
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_16
+      rect:
+        serializedVersion: 2
+        x: 2880
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cac569992ca7729a0800000000000000
+      internalID: -6257898180989002580
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_17
+      rect:
+        serializedVersion: 2
+        x: 3168
+        y: 480
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ada0aade8f7ce92b0800000000000000
+      internalID: -5575799416684934438
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_18
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89f6ad533b3937630800000000000000
+      internalID: 3923642098281770904
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_19
+      rect:
+        serializedVersion: 2
+        x: 288
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3e0202fb3ae97e1f0800000000000000
+      internalID: -1015668764825345821
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_20
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e42f9584b7b104820800000000000000
+      internalID: 2900348376335381070
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_21
+      rect:
+        serializedVersion: 2
+        x: 864
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 80b93aa80ce2ef8d0800000000000000
+      internalID: -2810757712938034424
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_22
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 946ebabcc26f6bde0800000000000000
+      internalID: -1317595168703257015
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_23
+      rect:
+        serializedVersion: 2
+        x: 1440
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fc066964a9585b810800000000000000
+      internalID: 1780476125350617295
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_24
+      rect:
+        serializedVersion: 2
+        x: 1728
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 83675c6d584d0f700800000000000000
+      internalID: 572190823975056952
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_25
+      rect:
+        serializedVersion: 2
+        x: 2016
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 248f86fcbbffb56f0800000000000000
+      internalID: -694680535394879422
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_26
+      rect:
+        serializedVersion: 2
+        x: 2304
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5cd8f8ea42618c450800000000000000
+      internalID: 6109157241331355077
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_27
+      rect:
+        serializedVersion: 2
+        x: 2592
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3fb375d36d3d168d0800000000000000
+      internalID: -2854767771670594573
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_28
+      rect:
+        serializedVersion: 2
+        x: 2880
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9db29bfe16eac43c0800000000000000
+      internalID: -4373929402426643495
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_29
+      rect:
+        serializedVersion: 2
+        x: 3168
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3b6c8e3d4ead09f30800000000000000
+      internalID: 4580401497378440883
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_30
+      rect:
+        serializedVersion: 2
+        x: 3456
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cc1bf19a4714f3c00800000000000000
+      internalID: 882496021297344972
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_31
+      rect:
+        serializedVersion: 2
+        x: 3744
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 670b87b3eaeb649a0800000000000000
+      internalID: -6249097777398632330
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_32
+      rect:
+        serializedVersion: 2
+        x: 4032
+        y: 320
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 81d27fbd26c570cd0800000000000000
+      internalID: -2592001480861471464
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_33
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 160
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 23088d9be483f72e0800000000000000
+      internalID: -2125918588319006670
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_34
+      rect:
+        serializedVersion: 2
+        x: 288
+        y: 160
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2b71723a666b18040800000000000000
+      internalID: 4648196842363230130
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_35
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 160
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a6e25c4e351414060800000000000000
+      internalID: 6935896729703493226
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_36
+      rect:
+        serializedVersion: 2
+        x: 864
+        y: 160
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e94014d0161cfef10800000000000000
+      internalID: 2301270557187966110
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_37
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 160
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f6d883f0479537440800000000000000
+      internalID: 4932384371907267951
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_38
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ecf87a1f650441840800000000000000
+      internalID: 5193847012430680014
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_39
+      rect:
+        serializedVersion: 2
+        x: 288
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3d1600834c9893e20800000000000000
+      internalID: 3330844875263336915
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_40
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8e4fa16df4bdf3be0800000000000000
+      internalID: -1495235415322725144
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_41
+      rect:
+        serializedVersion: 2
+        x: 864
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0551a73983bb3efa0800000000000000
+      internalID: -5772564445692029616
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_42
+      rect:
+        serializedVersion: 2
+        x: 1152
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7ffabd86aeae620b0800000000000000
+      internalID: -5753653181416755209
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_43
+      rect:
+        serializedVersion: 2
+        x: 1440
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6bc6cc1fc8a427c30800000000000000
+      internalID: 4355625758833274038
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_44
+      rect:
+        serializedVersion: 2
+        x: 1728
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e12f7971e70e29890800000000000000
+      internalID: -7452647601178414562
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_45
+      rect:
+        serializedVersion: 2
+        x: 2016
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f72799f9321e7ce40800000000000000
+      internalID: 5676753398441538175
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_46
+      rect:
+        serializedVersion: 2
+        x: 2304
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 829eb805115cf8ef0800000000000000
+      internalID: -103647588249769688
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_47
+      rect:
+        serializedVersion: 2
+        x: 2592
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3fdcbae3e33fa5380800000000000000
+      internalID: -8981599058172064269
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_48
+      rect:
+        serializedVersion: 2
+        x: 2880
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 18fb1bee53589ad00800000000000000
+      internalID: 984464460241551233
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_49
+      rect:
+        serializedVersion: 2
+        x: 3168
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ce3fdbd7ab44ff5b0800000000000000
+      internalID: -5332467866019171348
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_50
+      rect:
+        serializedVersion: 2
+        x: 3456
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3ecbc9c833b1fb390800000000000000
+      internalID: -7800486121366045469
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_51
+      rect:
+        serializedVersion: 2
+        x: 3744
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 253569413dd1651b0800000000000000
+      internalID: -5668310288578489518
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_52
+      rect:
+        serializedVersion: 2
+        x: 4032
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e6014ea9982c62eb0800000000000000
+      internalID: -4744891261123293074
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_53
+      rect:
+        serializedVersion: 2
+        x: 4320
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 15370906621df68a0800000000000000
+      internalID: -6309594590163733679
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_54
+      rect:
+        serializedVersion: 2
+        x: 4608
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b7ec7dfd5f4890e50800000000000000
+      internalID: 6776093305912938107
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_55
+      rect:
+        serializedVersion: 2
+        x: 4896
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0868c4fcf654dfa80800000000000000
+      internalID: -8431506580846115200
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_56
+      rect:
+        serializedVersion: 2
+        x: 5184
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 11d4755b8897e3460800000000000000
+      internalID: 7223344480413764881
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_57
+      rect:
+        serializedVersion: 2
+        x: 5472
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0c4a2b552312ad110800000000000000
+      internalID: 1286377143637550272
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_58
+      rect:
+        serializedVersion: 2
+        x: 5760
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d58d5a2f34396fa80800000000000000
+      internalID: -8433391332161628067
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: demon_slime_FREE_59
+      rect:
+        serializedVersion: 2
+        x: 6048
+        y: 0
+        width: 288
+        height: 160
+      alignment: 9
+      pivot: {x: 0.5069444, y: 0.00625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 355847128e3612620800000000000000
+      internalID: 2747587096317560147
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      demon_slime_FREE_0: 5783496956513246807
+      demon_slime_FREE_1: 3499388804252041692
+      demon_slime_FREE_10: 8304487532649840793
+      demon_slime_FREE_100: 6545475652942616450
+      demon_slime_FREE_101: -820255353314392041
+      demon_slime_FREE_102: 3112450467829027461
+      demon_slime_FREE_103: -6617796728289874799
+      demon_slime_FREE_104: 5535463153616189571
+      demon_slime_FREE_105: 4806133809965212027
+      demon_slime_FREE_106: -4907150006312797260
+      demon_slime_FREE_107: -465956568693874167
+      demon_slime_FREE_108: 1542786062245764121
+      demon_slime_FREE_109: -7174759629353631473
+      demon_slime_FREE_11: 849351402698145375
+      demon_slime_FREE_110: -658818630245632763
+      demon_slime_FREE_111: -1667000626847150324
+      demon_slime_FREE_112: 7819164691405730156
+      demon_slime_FREE_113: -1411662052039807149
+      demon_slime_FREE_114: 5249859091566801772
+      demon_slime_FREE_115: -6642508642236378956
+      demon_slime_FREE_116: 3803612443370760288
+      demon_slime_FREE_117: 5543054373952353369
+      demon_slime_FREE_118: -689098181157675986
+      demon_slime_FREE_119: 4966208425818362966
+      demon_slime_FREE_12: -7428969698997912648
+      demon_slime_FREE_120: 3837686024601209123
+      demon_slime_FREE_121: -1407252614351938090
+      demon_slime_FREE_122: 441102607164277650
+      demon_slime_FREE_123: 3128604138679759589
+      demon_slime_FREE_124: 8897576769353071978
+      demon_slime_FREE_125: 4886611969839060108
+      demon_slime_FREE_126: 3873756252721702180
+      demon_slime_FREE_127: 7535192884281971549
+      demon_slime_FREE_128: -8593204755102767051
+      demon_slime_FREE_129: -5789384753717515298
+      demon_slime_FREE_13: -1760913576666562467
+      demon_slime_FREE_130: -1775179441219075951
+      demon_slime_FREE_131: -2153635907836387749
+      demon_slime_FREE_132: 3529413593171718728
+      demon_slime_FREE_133: 6918845140729844739
+      demon_slime_FREE_134: 5001916015343702738
+      demon_slime_FREE_135: 407780132387838978
+      demon_slime_FREE_136: -528688734145769470
+      demon_slime_FREE_137: -4679518465213597521
+      demon_slime_FREE_138: 3165353864677728517
+      demon_slime_FREE_139: 5290254824929670187
+      demon_slime_FREE_14: -2651211679269165264
+      demon_slime_FREE_140: 2655619491587149102
+      demon_slime_FREE_141: -5228826175715391499
+      demon_slime_FREE_142: -8914440196494439520
+      demon_slime_FREE_143: -5736340867854088549
+      demon_slime_FREE_144: -8241817141106123041
+      demon_slime_FREE_145: -2160471018046041268
+      demon_slime_FREE_146: -3134539073912931548
+      demon_slime_FREE_147: -125501819627210527
+      demon_slime_FREE_148: 3739093554546452087
+      demon_slime_FREE_149: -8643989745458309595
+      demon_slime_FREE_15: -9174917890603490245
+      demon_slime_FREE_150: -6495365226148790761
+      demon_slime_FREE_151: -180976845972531803
+      demon_slime_FREE_152: 1764040120827896950
+      demon_slime_FREE_153: -6767455008189692725
+      demon_slime_FREE_154: -1543578220492237185
+      demon_slime_FREE_155: -214077541952241658
+      demon_slime_FREE_156: -7407423835136029904
+      demon_slime_FREE_157: 28262746223365626
+      demon_slime_FREE_158: -7821258208393114090
+      demon_slime_FREE_159: 973800066365446721
+      demon_slime_FREE_16: -6257898180989002580
+      demon_slime_FREE_160: -2391959116084315358
+      demon_slime_FREE_161: 5041912992905461161
+      demon_slime_FREE_162: 7175602618796610577
+      demon_slime_FREE_163: -2475006750986496836
+      demon_slime_FREE_164: 5986887523477756670
+      demon_slime_FREE_165: 3566176348838563739
+      demon_slime_FREE_166: 4375534425062052396
+      demon_slime_FREE_167: 7452846315274124782
+      demon_slime_FREE_168: 5516952419317048051
+      demon_slime_FREE_169: 8135953443664153788
+      demon_slime_FREE_17: -5575799416684934438
+      demon_slime_FREE_170: 2703060240837369240
+      demon_slime_FREE_171: -6808308998438682661
+      demon_slime_FREE_172: -7306498106890921109
+      demon_slime_FREE_173: -3790719336847175401
+      demon_slime_FREE_174: -2619206495565272282
+      demon_slime_FREE_175: -9061217249136365941
+      demon_slime_FREE_176: -231287639846452385
+      demon_slime_FREE_177: 4060408307176421012
+      demon_slime_FREE_178: -8077326403129044563
+      demon_slime_FREE_179: 8093551316971660869
+      demon_slime_FREE_18: 3923642098281770904
+      demon_slime_FREE_180: 6644913889858672913
+      demon_slime_FREE_181: -798134470223373757
+      demon_slime_FREE_182: -6670113643375983095
+      demon_slime_FREE_183: -3767469519935092839
+      demon_slime_FREE_184: 2386075088042583970
+      demon_slime_FREE_185: 6612996164236668069
+      demon_slime_FREE_186: -8101283123459946492
+      demon_slime_FREE_187: -4119454674244100542
+      demon_slime_FREE_188: -722982380358781912
+      demon_slime_FREE_189: -3302183385261580063
+      demon_slime_FREE_19: -1015668764825345821
+      demon_slime_FREE_190: -5544331065183024082
+      demon_slime_FREE_191: 5784352656543011181
+      demon_slime_FREE_192: -7658314027362528473
+      demon_slime_FREE_193: -62530953630498773
+      demon_slime_FREE_194: 2980169227272769478
+      demon_slime_FREE_195: 2401001256417066360
+      demon_slime_FREE_196: -312432206587589333
+      demon_slime_FREE_197: 578142366923785014
+      demon_slime_FREE_198: -4961201445763961617
+      demon_slime_FREE_199: -631814770734861745
+      demon_slime_FREE_2: -5768133897157285213
+      demon_slime_FREE_20: 2900348376335381070
+      demon_slime_FREE_200: 2677593298727709659
+      demon_slime_FREE_201: -1300177737408414565
+      demon_slime_FREE_202: 4383614511387438490
+      demon_slime_FREE_203: -8184986914201002347
+      demon_slime_FREE_204: 5747589871273405658
+      demon_slime_FREE_205: -8729270659552394966
+      demon_slime_FREE_206: -3441888883449217315
+      demon_slime_FREE_207: 4683819251301134189
+      demon_slime_FREE_208: 4087865444857123800
+      demon_slime_FREE_209: 8808789799352813707
+      demon_slime_FREE_21: -2810757712938034424
+      demon_slime_FREE_210: 4188206280625553829
+      demon_slime_FREE_211: -178115675620340115
+      demon_slime_FREE_212: 4359787999368386520
+      demon_slime_FREE_213: -5642708957734781069
+      demon_slime_FREE_214: -213543747845122682
+      demon_slime_FREE_215: 6339835432153035782
+      demon_slime_FREE_216: 5135524980212612359
+      demon_slime_FREE_217: -844861508317218418
+      demon_slime_FREE_218: 4425635887461720837
+      demon_slime_FREE_219: 4889417891084712302
+      demon_slime_FREE_22: -1317595168703257015
+      demon_slime_FREE_220: -461042885498081515
+      demon_slime_FREE_221: 3516495920687355871
+      demon_slime_FREE_222: 5535586108625998767
+      demon_slime_FREE_223: 8743896932021638539
+      demon_slime_FREE_224: 7938052688824643982
+      demon_slime_FREE_225: 6753171633841792072
+      demon_slime_FREE_226: 6537019223316277434
+      demon_slime_FREE_227: 8354787711310742608
+      demon_slime_FREE_228: -3942425948471289585
+      demon_slime_FREE_229: 2463762344285324069
+      demon_slime_FREE_23: 1780476125350617295
+      demon_slime_FREE_230: -6287322622132525625
+      demon_slime_FREE_231: 1618997589362972643
+      demon_slime_FREE_232: 3516139437935248062
+      demon_slime_FREE_233: 7538188037420113646
+      demon_slime_FREE_234: -4110242383130916190
+      demon_slime_FREE_235: 990863502605807599
+      demon_slime_FREE_236: 2029491202783301643
+      demon_slime_FREE_237: 2393761394425090044
+      demon_slime_FREE_238: -5845210539311811091
+      demon_slime_FREE_239: 3101837490278274839
+      demon_slime_FREE_24: 572190823975056952
+      demon_slime_FREE_240: -2875980294242759937
+      demon_slime_FREE_25: -694680535394879422
+      demon_slime_FREE_26: 6109157241331355077
+      demon_slime_FREE_27: -2854767771670594573
+      demon_slime_FREE_28: -4373929402426643495
+      demon_slime_FREE_29: 4580401497378440883
+      demon_slime_FREE_3: -3161838846185241622
+      demon_slime_FREE_30: 882496021297344972
+      demon_slime_FREE_31: -6249097777398632330
+      demon_slime_FREE_32: -2592001480861471464
+      demon_slime_FREE_33: -2125918588319006670
+      demon_slime_FREE_34: 4648196842363230130
+      demon_slime_FREE_35: 6935896729703493226
+      demon_slime_FREE_36: 2301270557187966110
+      demon_slime_FREE_37: 4932384371907267951
+      demon_slime_FREE_38: 5193847012430680014
+      demon_slime_FREE_39: 3330844875263336915
+      demon_slime_FREE_4: 2753995055349278770
+      demon_slime_FREE_40: -1495235415322725144
+      demon_slime_FREE_41: -5772564445692029616
+      demon_slime_FREE_42: -5753653181416755209
+      demon_slime_FREE_43: 4355625758833274038
+      demon_slime_FREE_44: -7452647601178414562
+      demon_slime_FREE_45: 5676753398441538175
+      demon_slime_FREE_46: -103647588249769688
+      demon_slime_FREE_47: -8981599058172064269
+      demon_slime_FREE_48: 984464460241551233
+      demon_slime_FREE_49: -5332467866019171348
+      demon_slime_FREE_5: -7625173530263185822
+      demon_slime_FREE_50: -7800486121366045469
+      demon_slime_FREE_51: -5668310288578489518
+      demon_slime_FREE_52: -4744891261123293074
+      demon_slime_FREE_53: -6309594590163733679
+      demon_slime_FREE_54: 6776093305912938107
+      demon_slime_FREE_55: -8431506580846115200
+      demon_slime_FREE_56: 7223344480413764881
+      demon_slime_FREE_57: 1286377143637550272
+      demon_slime_FREE_58: -8433391332161628067
+      demon_slime_FREE_59: 2747587096317560147
+      demon_slime_FREE_6: 5178796089415562485
+      demon_slime_FREE_60: -3527487061946235144
+      demon_slime_FREE_61: -3907272050143844626
+      demon_slime_FREE_62: 4101739283041234317
+      demon_slime_FREE_63: -4103680166913083877
+      demon_slime_FREE_64: 4459754928744829108
+      demon_slime_FREE_65: 307947748520560447
+      demon_slime_FREE_66: 5336902591985871681
+      demon_slime_FREE_67: -2157524380981231138
+      demon_slime_FREE_68: 5140024965596158187
+      demon_slime_FREE_69: -8649322989307141870
+      demon_slime_FREE_7: 4886329947199709389
+      demon_slime_FREE_70: 1379159863896624366
+      demon_slime_FREE_71: 6521270638366944781
+      demon_slime_FREE_72: 6227041994242487717
+      demon_slime_FREE_73: 3242445229905649231
+      demon_slime_FREE_74: -7380637333174653296
+      demon_slime_FREE_75: -1745047988040878163
+      demon_slime_FREE_76: 928322849364216490
+      demon_slime_FREE_77: 3896119557381840428
+      demon_slime_FREE_78: -7175477852217012553
+      demon_slime_FREE_79: 6174313758538149744
+      demon_slime_FREE_8: 8915675771788947055
+      demon_slime_FREE_80: -1653175965523235431
+      demon_slime_FREE_81: 4401973072664929856
+      demon_slime_FREE_82: -2567036676157062031
+      demon_slime_FREE_83: -4961156826612658117
+      demon_slime_FREE_84: 8121287879041852914
+      demon_slime_FREE_85: 1377302818349726439
+      demon_slime_FREE_86: -7689616627935358348
+      demon_slime_FREE_87: 5763422386687107957
+      demon_slime_FREE_88: 1278564935960397528
+      demon_slime_FREE_89: 8600903956148092875
+      demon_slime_FREE_9: 2473183442959279732
+      demon_slime_FREE_90: -3217457641566218267
+      demon_slime_FREE_91: 8368136179432159964
+      demon_slime_FREE_92: -7781978589303904754
+      demon_slime_FREE_93: -3757969606032054585
+      demon_slime_FREE_94: 4258926519227941696
+      demon_slime_FREE_95: 1976504758682413496
+      demon_slime_FREE_96: 2335589453816523380
+      demon_slime_FREE_97: 3134463715182231021
+      demon_slime_FREE_98: 5269566974539091637
+      demon_slime_FREE_99: -7359663549007529729
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

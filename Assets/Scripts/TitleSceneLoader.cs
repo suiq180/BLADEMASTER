@@ -20,6 +20,61 @@ public class TitleSceneLoader : MonoBehaviour
     {
         BuildClickHint();
         BuildSettingsButton();
+        BuildCreditsButton();
+        BuildVersionLabel();
+    }
+
+    /// <summary>보완목록 UI-9: 설정 버튼 아래 "크레딧" 버튼(Eder Muniz·KinoBloom MIT 등 필수 표기).</summary>
+    void BuildCreditsButton()
+    {
+        var go = new GameObject("CreditsBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(settingsCanvasTf, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-24f, -92f);   // 설정 버튼(-24, 높이 56) 바로 아래
+        rt.sizeDelta = new Vector2(160f, 56f);
+
+        go.GetComponent<Image>().color = new Color(0.1f, 0.14f, 0.2f, 0.9f);
+        go.GetComponent<Button>().onClick.AddListener(() =>
+            CreditsPanelFactory.Build(settingsCanvasTf, HudFontResolver.GetFont(), null));
+        go.AddComponent<ButtonHoverScale>();
+
+        var textGo = new GameObject("Label", typeof(RectTransform));
+        textGo.transform.SetParent(go.transform, false);
+        var label = textGo.AddComponent<TextMeshProUGUI>();
+        label.font = HudFontResolver.GetFont();
+        label.text = "크레딧";
+        label.fontSize = 24;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = Color.white;
+        label.raycastTarget = false;
+        RectTransform textRt = textGo.GetComponent<RectTransform>();
+        textRt.anchorMin = Vector2.zero;
+        textRt.anchorMax = Vector2.one;
+        textRt.offsetMin = Vector2.zero;
+        textRt.offsetMax = Vector2.zero;
+    }
+
+    /// <summary>보완목록 BD-7: 타이틀 우하단 버전 표기(Player Settings의 Version = Application.version).</summary>
+    void BuildVersionLabel()
+    {
+        var go = new GameObject("VersionLabel", typeof(RectTransform));
+        go.transform.SetParent(settingsCanvasTf, false);
+        RectTransform rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+        rt.pivot = new Vector2(1f, 0f);
+        rt.anchoredPosition = new Vector2(-24f, 18f);
+        rt.sizeDelta = new Vector2(300f, 36f);
+
+        var label = go.AddComponent<TextMeshProUGUI>();
+        label.font = HudFontResolver.GetFont();
+        label.text = "v" + Application.version;
+        label.fontSize = 22;
+        label.alignment = TextAlignmentOptions.BottomRight;
+        label.color = new Color(1f, 1f, 1f, 0.55f);
+        label.raycastTarget = false;
     }
 
     /// <summary>타이틀 화면에 클릭 안내가 전혀 없어 처음 보는 플레이어가 뭘 해야 할지 모르는 문제 보완(2026-09-30).</summary>
@@ -42,13 +97,14 @@ public class TitleSceneLoader : MonoBehaviour
         rt.anchorMin = new Vector2(0.5f, 0f);
         rt.anchorMax = new Vector2(0.5f, 0f);
         rt.pivot = new Vector2(0.5f, 0f);
-        rt.sizeDelta = new Vector2(900f, 80f);
-        rt.anchoredPosition = new Vector2(0f, 90f);
+        // 2026-11-11: 타이틀 이미지의 "START GAME" 글자(화면 아래 약 50~150px)와 겹쳐서 그 위 빈 공간으로 올림
+        rt.sizeDelta = new Vector2(900f, 56f);
+        rt.anchoredPosition = new Vector2(0f, 178f);
 
         hintText = textGo.AddComponent<Text>();
         hintText.font = HudFontResolver.GetLegacyFont();
         hintText.text = "클릭하여 시작";
-        hintText.fontSize = 42;
+        hintText.fontSize = 34;
         hintText.fontStyle = FontStyle.Bold;
         hintText.alignment = TextAnchor.MiddleCenter;
         hintText.color = Color.white;
@@ -73,6 +129,7 @@ public class TitleSceneLoader : MonoBehaviour
 
         Button btn = go.GetComponent<Button>();
         btn.onClick.AddListener(() => SettingsPanelFactory.Build(settingsCanvasTf, HudFontResolver.GetFont(), null));
+        go.AddComponent<ButtonHoverScale>();
 
         var textGo = new GameObject("Label", typeof(RectTransform));
         textGo.transform.SetParent(go.transform, false);
@@ -99,8 +156,40 @@ public class TitleSceneLoader : MonoBehaviour
         hintText.color = new Color(c.r, c.g, c.b, a);
     }
 
+    TMP_Text boothLabel;
+
+    /// 부스 모드 표시(좌하단) — 켜져 있을 때만 보임. Ctrl+Shift+B로 전환(보완목록 BT-2).
+    void RefreshBoothLabel()
+    {
+        if (boothLabel == null)
+        {
+            var go = new GameObject("BoothLabel", typeof(RectTransform));
+            go.transform.SetParent(settingsCanvasTf, false);
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
+            rt.pivot = new Vector2(0f, 0f);
+            rt.anchoredPosition = new Vector2(24f, 18f);
+            rt.sizeDelta = new Vector2(500f, 36f);
+            boothLabel = go.AddComponent<TextMeshProUGUI>();
+            boothLabel.font = HudFontResolver.GetFont();
+            boothLabel.fontSize = 22;
+            boothLabel.alignment = TextAlignmentOptions.BottomLeft;
+            boothLabel.color = new Color(1f, 0.8f, 0.3f, 0.8f);
+            boothLabel.raycastTarget = false;
+        }
+        boothLabel.text = BoothMode.Enabled ? $"부스 모드 (스테이지 1 · 웨이브 {BoothMode.NormalWaves} + 보스)" : "";
+    }
+
     void Update()
     {
+        if (boothLabel == null && settingsCanvasTf != null) RefreshBoothLabel();
+        if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftShift) && Input.GetKeyDown(KeyCode.B))
+        {
+            BoothMode.Toggle();
+            RefreshBoothLabel();
+            return;
+        }
+
         if (!Input.GetMouseButtonDown(0))
             return;
 

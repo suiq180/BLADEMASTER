@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// 전·후 십자형 베기 (Q). 두 박스 중복 적은 한 번만.
 /// VFX는 에셋 스토어 프리팹만 사용(절차형 아크 없음).
@@ -117,7 +117,7 @@ public class PlayerCrossSlashSkill : MonoBehaviour
     void Update()
     {
         if (!Unlocked()) return;
-        if (!Input.GetKeyDown(skillKey)) return;
+        if (!PlayerInputSource.Down(skillKey)) return;
         TryCast();
     }
 

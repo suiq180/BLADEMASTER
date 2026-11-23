@@ -1,0 +1,50 @@
+# BLADEMASTER 크레딧 문구 (CreditsPanelFactory가 읽음)
+# 규칙: "## 제목" = 구역 제목, "# "로 시작하는 줄 = 주석(화면에 안 나옴), 빈 줄 = 간격, 나머지 = 본문
+# 출처·라이선스 근거: docs/에셋_라이선스_및_크레딧.md §1·§4
+# 필수 표기: Eder Muniz(숲 배경), KinoBloom(MIT 전문), chierit(Boss Demon Slime, CC BY 4.0 — 맵 3 보스를 넣을 때)
+# 아직 게임에 없는 "사용 예정 에셋"은 주석으로 둠 → 임포트하면 앞의 "# "만 지우면 됨
+
+## ART
+Forest background — Eder Muniz (edermunizz.itch.io)
+Bringer of Death — Clembod (clembod.itch.io)
+Monsters Creatures Fantasy — LuizMelo (luizmelo.itch.io)
+Skeleton Sprite Pack — Jesse Munguia (jesse-m.itch.io)
+Evil Wizard 2 · Evil Wizard 3 — LuizMelo (luizmelo.itch.io)
+Boss Demon Slime — chierit (chierit.itch.io) · CC BY 4.0
+Critters - Enemy Pack 2 — David (chroma_dave) / Foozle (foozlecc.itch.io)
+# Dark Forest — Val_DeMar (val-demar.itch.io)
+# Pixel Health Pack — unbreaded (unbreaded.itch.io)
+
+## MUSIC & SOUND
+Not Jam Music Pack — Not Jam (not-jam.itch.io)
+Footsteps - Essentials — Nox Sound
+# Fantasy Game Music Tracks — kmontesdev (kmontesdev.itch.io)
+# JRPG Music Pack 3 Evil · 5 Action — Juhani Junkala
+# Free Combat Music Pack Vol 1 — darthdeus (darthdeus.itch.io)
+# 6 Dark Fantasy Boss Battle Tracks — alkakrab (alkakrab.itch.io)
+# RPG Audio — Kenney (kenney.nl)
+# Basic Spell Impacts — lentikula (lentikula.itch.io)
+
+## VFX
+Cartoon FX Remaster — Jean Moreno (JMO)
+Simple Stylized Slash — NamuFX
+Slash Effects FREE — Matthew Guz
+Adjustable Slash VFX Pack — ZenTeaSeeker
+PVFX Foundry — Pixel VFX Studio (nerijs.itch.io) / pixelfx toolkit (MIT, Patch · Hugo Duprez)
+# Pixel Magic Effects — lordfitoi / Foozle (foozlecc.itch.io)
+Lucifer - Effects — Baldur / Foozle (foozlecc.itch.io)
+
+## FONTS
+NanumGothic — NAVER, SIL Open Font License 1.1
+
+## THIRD-PARTY SOFTWARE
+KinoBloom — Bloom Post Effect by Keijiro Takahashi (github.com/keijiro/KinoBloom)
+
+MIT License
+Copyright (c) 2015-2017 Keijiro Takahashi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

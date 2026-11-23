@@ -17,6 +17,7 @@ public class CombatFeedbackHost : MonoBehaviour
         go.AddComponent<DamageNumbers>();
         go.AddComponent<BossHealthBarHud>();
         go.AddComponent<BalanceRunLog>();
+        go.AddComponent<WaveAnnouncer>();   // 웨이브 배너·보스 등장 연출(보완목록 ST-3·ST-4)
     }
 
     /// 대상 머리 위(콜라이더 상단) 월드 좌표. 콜라이더가 없으면 스프라이트, 그것도 없으면 위치.
