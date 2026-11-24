@@ -141,10 +141,44 @@ public class AudioManager : MonoBehaviour
     {
         if (bgmSource != null)
             bgmSource.volume = masterVolume * bgmVolume;
+        ApplySceneMusicVolumes(rescan: false);
+    }
+
+    // ───────── 씬에 놓인 BGM 소스(2026-11-24 버그수정) ─────────
+    // 타이틀·게임 씬의 BGM은 AudioManager가 아니라 카메라에 붙은 AudioSource(볼륨 0.5, 반복)가 튼다.
+    // 그래서 설정의 마스터·배경음 슬라이더를 움직여도 음악 크기가 그대로였다.
+    // 씬이 열릴 때와 슬라이더를 움직일 때 그 소스들도 "원래 볼륨 × 마스터 × 배경음 / 기본 배경음(0.75)"로 맞춘다
+    // (기본 설정에서는 지금 크기 그대로 들리게).
+    const float DefaultBgmVolume = 0.75f;
+    readonly Dictionary<AudioSource, float> sceneMusicBase = new Dictionary<AudioSource, float>();
+
+    void OnEnable() => UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedApplyMusic;
+    void OnDisable() => UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedApplyMusic;
+
+    void OnSceneLoadedApplyMusic(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m)
+        => ApplySceneMusicVolumes(rescan: true);
+
+    void ApplySceneMusicVolumes(bool rescan)
+    {
+        if (rescan)
+        {
+            var dead = new List<AudioSource>();
+            foreach (var k in sceneMusicBase.Keys) if (k == null) dead.Add(k);
+            foreach (var k in dead) sceneMusicBase.Remove(k);
+            foreach (var a in FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
+            {
+                if (a == null || a.gameObject == gameObject || !a.loop) continue;   // 내 소스 제외, 반복(음악)만
+                if (!sceneMusicBase.ContainsKey(a)) sceneMusicBase[a] = a.volume;
+            }
+        }
+        float k2 = Mathf.Clamp(masterVolume * bgmVolume / DefaultBgmVolume, 0f, 2f);
+        foreach (var kv in sceneMusicBase)
+            if (kv.Key != null) kv.Key.volume = Mathf.Clamp01(kv.Value * k2);
     }
 
     void Start()
     {
+        ApplySceneMusicVolumes(rescan: true);   // 첫 씬은 이 오브젝트가 생기기 전에 열렸을 수 있음
         TryResolveOptionalResourceClips();
         if (playBgmOnStart && mainBgm != null)
             PlayBgm(mainBgm);

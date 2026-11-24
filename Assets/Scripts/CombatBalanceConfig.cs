@@ -62,7 +62,7 @@ public class CombatBalanceConfig : ScriptableObject
         public float basicCoef = 1.0f;
         [Tooltip("Q 축당 계수(2축)")]
         public float qCoef = 2.4f;
-        public float wCoef = 3.0f;
+        public float wCoef = 2.5f;   // 2026-11-25 플레이 피드백 "Lv12쯤부터 W 한 방에 몹이 다 죽음": 3.0 → 2.5
         [Tooltip("E 1타당 계수. 에픽부터 중간 추가 베기로 대상당 2회")]
         public float eCoef = 3.2f;
         [Tooltip("R 틱당 계수(5틱)")]
@@ -115,7 +115,7 @@ public class CombatBalanceConfig : ScriptableObject
         [Tooltip("웨이브배율 HP = 1 + 이 값 × (w − 1)")] public float healthPerWave = 0.06f;
         [Tooltip("웨이브배율 공격 = 1 + 이 값 × (w − 1)")] public float attackPerWave = 0.08f;   // 2026-11-23: 0.06 → 0.08 (웨이브 끝 HP 평균 79%, 너무 쉬움)
         [Tooltip("웨이브배율 XP = 1 + 이 값 × (w − 1) (§7.2)")] public float xpPerWave = 0.08f;
-        [Tooltip("스테이지 1·2·3")] public float[] stageHealth = { 1.0f, 1.4f, 1.9f };
+        [Tooltip("스테이지 1·2·3")] public float[] stageHealth = { 1.0f, 1.55f, 2.15f };   // 2026-11-25: 1.4/1.9 → 1.55/2.15(같은 피드백)
         public float[] stageAttack = { 1.0f, 1.25f, 1.5f };
         public int[] stageDefense = { 0, 10, 20 };
         public float[] stageXp = { 1.0f, 1.5f, 1.8f };   // 2026-11-23: 1.6/2.3 → 1.5/1.8 (개구리 실제 XP 반영, 맵당 레벨업 10번)

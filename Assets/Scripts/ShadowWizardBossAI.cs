@@ -93,7 +93,11 @@ public class ShadowWizardBossAI : MapBossBase
             FacePlayer();
             PlayAnim("Attack");
             anim.speed = 0f;   // 손을 뻗기 전 자세에서 멈춰 예고(박자를 매번 같게)
-            if (big) yield return BlinkBody(themeColor, handWindups[i]);
+            if (big)
+            {
+                DangerBox(Front(1.8f, 0.8f), new Vector2(3.6f, 2.0f), handWindups[i]);   // 큰 손(지연) 범위
+                yield return BlinkBody(themeColor, handWindups[i]);
+            }
             else yield return new WaitForSeconds(handWindups[i]);
             anim.speed = 1f;
             Vector2 center = Front(big ? 1.8f : 1.6f, 0.8f);
@@ -116,6 +120,7 @@ public class ShadowWizardBossAI : MapBossBase
         // 예고: 판정 범위(앞뒤 2.0) 바닥에 rune-trap 2개 0.6초
         PixelVfx.Play("arcane/rune-trap", Feet + new Vector3(1.1f, 0.05f, 0f), 2.6f, themeColor);
         PixelVfx.Play("arcane/rune-trap", Feet + new Vector3(-1.1f, 0.05f, 0f), 2.6f, themeColor);
+        DangerBox(Feet + Vector3.up * 0.8f, new Vector2(4.0f, 1.6f), 0.6f + 0.4f);   // 내려치기 판정 자리
         yield return new WaitForSeconds(0.6f);
         PlayAnim("Attack2");
         yield return new WaitForSeconds(0.4f);   // 5번째 프레임
@@ -142,6 +147,7 @@ public class ShadowWizardBossAI : MapBossBase
             var spot = new Vector3(Mathf.Clamp(px + o, arena.x, arena.y), groundY, 0f);
             // 1~4프레임(바닥에 그림자가 번짐) 뒤 0.4초 멈췄다가 솟음 → 판정은 5번째 프레임부터 한 번
             var fx = PixelVfx.Play("shadow/shadow-tendrils", spot, 2.4f, themeColor);
+            DangerCircle(spot + Vector3.up * 0.6f, 0.8f, 0.75f);   // 촉수 판정 자리(솟기 직전까지)
             if (fx == null) continue;
             fx.OnFrame(4, () => StartCoroutine(TendrilHold(fx, spot)));
         }

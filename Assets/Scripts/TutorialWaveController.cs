@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 튜토리얼 런(GATE S-3, 2026-10-28). 타이틀 → (첫 실행이면) 튜토리얼 → 스테이지 선택 순서.
-/// 이동 → 점프 → 평타(더미 처치) → 대시 → 저스트 회피 → 레벨업 3택(2회, 두 번째에 스킬 Q) → Q 스킬 → 물약 → 진짜 적 1마리 → 보스 열화판.
+/// 이동 → 점프 → 평타(더미 처치) → 대시 → 저스트 회피 → 레벨업 3택(2회, 두 번째에 스킬 Q) → Q 스킬 → 콤보 낙인(Q→W) → 물약 → 진짜 적 1마리 → 보스 열화판.
 /// 각 단계를 해내야 다음 안내로 넘어간다. StageManager가 튜토리얼 런(RunSessionState.TutorialRun)의 1웨이브에서 생성.
 /// 끝나면 완료를 저장하고 스테이지 선택으로 이동. 도중에 죽거나 재시작하면 튜토리얼을 처음부터 다시 한다.
 /// </summary>
@@ -14,7 +14,7 @@ public class TutorialWaveController : MonoBehaviour
 {
     public const string PrefKeyDone = "BM_TutorialDone";
     public const string StageSelectSceneName = "StageSelectScene";
-    const int StepCount = 10;
+    const int StepCount = 11;
 
     const float MoveDistanceGoal = 3f;
     const float JumpHeightGoal = 0.6f;
@@ -125,22 +125,29 @@ public class TutorialWaveController : MonoBehaviour
         yield return CoStepDone();
         ClearSpawned();
 
-        // 8. 물약 — 체력을 절반 깎아 두고 X로 회복.
+        // 8. 콤보 낙인(2026-11-24 플레이 피드백) — 튜토리얼에서만 W(원거리 검기)를 잠깐 줌(튜토리얼 끝나면 런이 초기화됨).
+        EnsureBladeBoltUnlocked();
+        Show(8, $"<b>콤보 낙인</b>: 스킬에 맞은 적에게 색 낙인이 남아요\n{Sub}<b>Q</b>로 맞힌 적을 다른 스킬 <b>W</b>로 맞히면 콤보 반응이 터져요(서로 다른 낙인 2개 = 반응){SubEnd}");
+        yield return CoComboPractice();
+        yield return CoStepDone();
+        ClearSpawned();
+
+        // 9. 물약 — 체력을 절반 깎아 두고 X로 회복.
         player.TakeDamage(Mathf.Max(1, player.maxHealth / 2), HitKind.Scripted);
         float potionBefore = player.LastPotionTime;
-        Show(8, $"체력이 깎였어요! <b>X</b> 키로 물약을 마셔 회복하세요\n{Sub}물약은 쓰고 나면 쿨타임이 있어요{SubEnd}");
+        Show(9, $"체력이 깎였어요! <b>X</b> 키로 물약을 마셔 회복하세요\n{Sub}물약은 쓰고 나면 쿨타임이 있어요{SubEnd}");
         while (Mathf.Approximately(player.LastPotionTime, potionBefore))
             yield return null;
         yield return CoStepDone();
 
-        // 9. 진짜 적
-        Show(9, $"이번엔 진짜 적이에요! 쓰러뜨리세요\n{Sub}공격 모션이 보이면 대시로 피하세요{SubEnd}");
+        // 10. 진짜 적
+        Show(10, $"이번엔 진짜 적이에요! 쓰러뜨리세요\n{Sub}공격 모션이 보이면 대시로 피하세요{SubEnd}");
         yield return CoWaitDead(Spawn(false));
         yield return CoStepDone();
 
-        // 10. 보스 열화판
+        // 11. 보스 열화판
         player.HealToFull();
-        Show(10, $"마지막! 약해진 보스를 쓰러뜨리세요\n{Sub}실제 보스는 이보다 3배 강해요{SubEnd}");
+        Show(11, $"마지막! 약해진 보스를 쓰러뜨리세요\n{Sub}실제 보스는 이보다 3배 강해요{SubEnd}");
         BossAI boss = stageManager.SpawnTutorialBoss(BossMultiplier);
         while (boss != null && boss.isActiveAndEnabled && !boss.IsDead)
             yield return null;
@@ -198,6 +205,42 @@ public class TutorialWaveController : MonoBehaviour
         Collider2D col = enemy != null ? enemy.GetComponent<Collider2D>() : null;
         while (enemy != null && enemy.activeInHierarchy && (col == null || col.enabled))
             yield return null;
+    }
+
+    /// 콤보 연습: 더미에 콤보 반응이 한 번 터질 때까지(더미가 쓰러지면 새로 세움).
+    IEnumerator CoComboPractice()
+    {
+        bool fired = false;
+        void OnReaction(string name) => fired = true;
+        EnemyComboTagState.ReactionTriggered += OnReaction;
+        try
+        {
+            GameObject dummy = Spawn(true);
+            while (!fired)
+            {
+                if (dummy == null || !dummy.activeInHierarchy || (dummy.TryGetComponent<Collider2D>(out var c) && !c.enabled))
+                {
+                    yield return new WaitForSeconds(0.6f);
+                    dummy = Spawn(true);
+                }
+                yield return null;
+            }
+        }
+        finally
+        {
+            EnemyComboTagState.ReactionTriggered -= OnReaction;
+        }
+        yield return new WaitForSeconds(0.6f);   // 반응 이펙트를 볼 시간
+    }
+
+    void EnsureBladeBoltUnlocked()
+    {
+        PlayerSkillUnlocks gates = player.GetComponent<PlayerSkillUnlocks>();
+        if (gates == null || gates.bladeBoltUnlocked)
+            return;
+        WaveBonusManager.Ensure().ApplyOffer(WaveBonusOffer.Skill(SkillOfferKind.BladeBolt, SkillTier.Common),
+            player, player.GetComponent<PlayerDualSkillsGH>());
+        SkillUnlockToast.Show("원거리 검기(W) 사용 가능! (튜토리얼)");
     }
 
     /// <summary>레벨 3 선택에서 스탯을 골랐거나 자동 선택으로 스킬을 놓쳤어도 6단계를 진행할 수 있게 Q를 지급.</summary>

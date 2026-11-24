@@ -25,10 +25,14 @@ public class NecromancerBossAI : MapBossBase
     [Header("해골 소환")]
     public float summonInterval = 13f;
     public int maxAdds = 4;
+    [Header("순간이동 (2026-11-24 플레이 피드백)")]
+    [Tooltip("벽·화면 끝에 몰렸는데 플레이어가 이만큼 가까우면 플레이어 반대편으로")] public float cornerTeleportDist = 2.5f;
+    [Tooltip("플레이어와 이만큼 멀어지면 플레이어 근처로")] public float farTeleportDist = 9f;
+    public float teleportCooldown = 5f;
     [Tooltip("사망 연출(CFXR2 Souls Escape). 임포트 때 연결, 없으면 lit 이펙트로 대체")]
     public GameObject deathFxPrefab;
 
-    float nextBolt, nextPush, nextSummon, nextVolley;
+    float nextBolt, nextPush, nextSummon, nextVolley, nextTeleport;
     readonly List<GameObject> adds = new();
 
     protected override void Awake()
@@ -41,6 +45,7 @@ public class NecromancerBossAI : MapBossBase
         enrageHealthRatio = 0.5f;
         nextSummon = Time.time + 6f;
         nextVolley = Time.time + 4f;
+        nextTeleport = Time.time + 3f;
     }
 
     protected override IEnumerator Intro()
@@ -83,6 +88,16 @@ public class NecromancerBossAI : MapBossBase
         adds.RemoveAll(a => a == null);
         float d = DistX;
 
+        // 거리를 두는 보스라 벽으로 밀면 갈 곳이 없어 갇혔음 → 몰리면 플레이어 반대편, 너무 멀면 플레이어 근처로 순간이동
+        if (Time.time >= nextTeleport)
+        {
+            // 몰림 = 플레이어 반대쪽(물러날 쪽)으로 화면 끝까지 1.5도 안 남음(몸이 벽에 막혀 끝까지 못 가므로 여유를 둠)
+            var screen = ArenaX(0.4f);
+            float awayDir = transform.position.x >= player.position.x ? 1f : -1f;
+            float room = awayDir > 0 ? screen.y - transform.position.x : transform.position.x - screen.x;
+            bool cornered = room < 1.5f && d < cornerTeleportDist;
+            if (cornered || d > farTeleportDist) { yield return Teleport(); yield break; }
+        }
         if (Time.time >= nextSummon && adds.Count < maxAdds) { yield return Summon(); yield break; }
         if (d < 1.5f && Time.time >= nextPush) { yield return Push(); yield break; }
         if (!IsEnraged && d >= 2f && Time.time >= nextVolley) { yield return Volley(); yield break; }
@@ -156,11 +171,41 @@ public class NecromancerBossAI : MapBossBase
         busy = false;
     }
 
+    /// 순간이동: 사라짐(blink-out) → 0.35초 → 플레이어 반대편(몰렸을 때) 또는 플레이어에게서 5 떨어진 곳(멀 때)에 나타남.
+    /// 나타난 뒤 0.4초는 공격하지 않음(반격 기회·예측 가능하게).
+    IEnumerator Teleport()
+    {
+        busy = true;
+        Stop();
+        var arena = ArenaX(1.5f);
+        float px = player.position.x;
+        float away = transform.position.x >= px ? 1f : -1f;   // 지금 보스가 있는 쪽
+        float want = DistX < farTeleportDist ? px - away * 5f : px + away * 5f;   // 몰림 → 반대편, 멂 → 같은 쪽 가까이
+        if (want < arena.x || want > arena.y) want = px + (want < arena.x ? 1f : -1f) * 5f;   // 화면 밖이면 반대쪽
+        want = Mathf.Clamp(want, arena.x, arena.y);
+        PixelVfx.Play("arcane/blink-out", Feet, 2.6f, themeColor);
+        yield return new WaitForSeconds(0.2f);
+        SetVisible(false);
+        yield return new WaitForSeconds(0.35f);
+        transform.position = new Vector3(want, transform.position.y, 0f);
+        rb.position = transform.position;
+        PixelVfx.Play("arcane/teleport-in", Feet, 2.6f, themeColor);
+        yield return new WaitForSeconds(0.15f);
+        SetVisible(true);
+        FacePlayer();
+        PlayAnim("Idle");
+        yield return new WaitForSeconds(0.4f);
+        nextTeleport = Time.time + teleportCooldown;
+        nextPush = Mathf.Max(nextPush, Time.time + 0.6f);
+        busy = false;
+    }
+
     IEnumerator Push()
     {
         busy = true;
         Stop();
         FacePlayer();
+        DangerCircle(BodyCenter, pushRadius, 0.3f);   // 밀쳐내기 범위
         yield return BlinkBody(Color.white, 0.3f);   // 예고 0.3초 흰색 깜빡임
         PlayAnim("Attack", 1.6f);
         PixelVfx.Play("impacts/shockwave-ring", Feet + Vector3.up * 0.1f, 3f, themeColor);

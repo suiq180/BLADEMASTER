@@ -21,18 +21,21 @@ public static class HqForestParallaxBackground
         public int sortingOrder;
     }
 
+    // 2026-11-24: 패럴랙스 방향을 바로잡음(먼 하늘 1 … 가까운 덤불 0.45). 맵 2와 같은 이유.
+    // 이 팩은 레이어마다 그림 한 장(폭 약 49)이라, 카메라가 벽(±25)까지 가도 끝이 안 보이려면 0.4 이상이어야 함.
+    // 발밑 바닥은 세상에 고정된 HqForestGroundVisual이 맡음.
     static readonly LayerDef[] Layers =
     {
-        new LayerDef { spriteName = "01_Sky", parallax = 0f, sortingOrder = -30 },
-        new LayerDef { spriteName = "02_Forest", parallax = 0.06f, sortingOrder = -29 },
-        new LayerDef { spriteName = "03_Forest", parallax = 0.14f, sortingOrder = -28 },
-        new LayerDef { spriteName = "04_Forest", parallax = 0.22f, sortingOrder = -27 },
-        new LayerDef { spriteName = "05_Forest", parallax = 0.32f, sortingOrder = -26 },
-        new LayerDef { spriteName = "06_Particles", parallax = 0.42f, sortingOrder = -25 },
-        new LayerDef { spriteName = "07_Forest", parallax = 0.52f, sortingOrder = -24 },
-        new LayerDef { spriteName = "08_Particles", parallax = 0.62f, sortingOrder = -23 },
-        new LayerDef { spriteName = "09_Bushes", parallax = 0.74f, sortingOrder = -22 },
-        new LayerDef { spriteName = "10_Mist", parallax = 0.88f, sortingOrder = -21 },
+        new LayerDef { spriteName = "01_Sky", parallax = 1f, sortingOrder = -30 },
+        new LayerDef { spriteName = "02_Forest", parallax = 0.92f, sortingOrder = -29 },
+        new LayerDef { spriteName = "03_Forest", parallax = 0.85f, sortingOrder = -28 },
+        new LayerDef { spriteName = "04_Forest", parallax = 0.78f, sortingOrder = -27 },
+        new LayerDef { spriteName = "05_Forest", parallax = 0.7f, sortingOrder = -26 },
+        new LayerDef { spriteName = "06_Particles", parallax = 0.62f, sortingOrder = -25 },
+        new LayerDef { spriteName = "07_Forest", parallax = 0.55f, sortingOrder = -24 },
+        new LayerDef { spriteName = "08_Particles", parallax = 0.5f, sortingOrder = -23 },
+        new LayerDef { spriteName = "09_Bushes", parallax = 0.45f, sortingOrder = -22 },
+        new LayerDef { spriteName = "10_Mist", parallax = 0.5f, sortingOrder = -21 },
     };
 
     public static void SetActive(bool active)

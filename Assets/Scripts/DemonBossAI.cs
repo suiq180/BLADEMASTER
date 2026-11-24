@@ -96,6 +96,16 @@ public class DemonBossAI : MapBossBase
         if (IsDead) yield break;
         yield return new WaitForSeconds(finisherHold);
         FacePlayer();
+        // 큰 내려베기 범위 전조(판정까지 약 0.65초) + 분노면 양옆으로 나갈 충격파 줄
+        float finisherWarn = 6f / 12f + 0.15f + 3f / 12f;
+        DangerBox(Front(cleaveReach * 0.5f, 1.0f), new Vector2(cleaveReach, 2.0f), finisherWarn);
+        if (IsEnraged)
+        {
+            var arenaW = ArenaX(0f);
+            float tipX = Front(cleaveReach * 0.85f, 0f).x, y = transform.position.y + 0.35f;
+            DangerBox(new Vector2((arenaW.x + tipX) * 0.5f, y), new Vector2(Mathf.Abs(tipX - arenaW.x), 0.7f), finisherWarn);
+            DangerBox(new Vector2((arenaW.y + tipX) * 0.5f, y), new Vector2(Mathf.Abs(arenaW.y - tipX), 0.7f), finisherWarn);
+        }
         PlayAnim("Attack");
         // 큰 내려베기: Cleave 1~6프레임 → 멈춤 + 붉은 깜빡임(예고) → 10번째 프레임 판정(12fps).
         // 빠른 베기 뒤 0.3초 + 들어 올림 0.5초 ≈ 0.65초 뒤 판정 → 급하게 누르면 저스트 구간이 먼저 끝남.
@@ -158,7 +168,11 @@ public class DemonBossAI : MapBossBase
         var spots = new List<Vector3>();
         foreach (float o in offs) spots.Add(new Vector3(Mathf.Clamp(px + o, arena.x, arena.y), groundY, 0f));
         // 예고: 바닥에 ground-flames(반복) 0.8초
-        foreach (var s in spots) PixelVfx.Play("fire/ground-flames", s, 2.6f, Color.white, duration: 0.8f);
+        foreach (var s in spots)
+        {
+            PixelVfx.Play("fire/ground-flames", s, 2.6f, Color.white, duration: 0.8f);
+            DangerBox(new Vector2(s.x, s.y + 1.6f), new Vector2(0.9f, 3.2f), 0.8f + 0.25f);   // 기둥 판정 자리
+        }
         yield return new WaitForSeconds(0.8f);
         foreach (var s in spots)
         {
@@ -182,6 +196,7 @@ public class DemonBossAI : MapBossBase
         float dir = DirToPlayer;
         // 예고 0.6초: 몸 붉은 깜빡임 + 발밑 dash-dust
         PixelVfx.Play("smoke/dash-dust", Feet, 3f, Color.white, flipX: dir < 0);
+        ChargeLane(dir, 0.6f);
         yield return BlinkBody(new Color(1f, 0.35f, 0.3f), 0.6f);
         var arena = ArenaX(0.8f);
         // §4.3: 왕복 — 화면 끝에서 0.5초 멈췄다가 반대로 한 번 더. 몸통을 저스트로 뚫고 지나가는 게 정답.
@@ -194,6 +209,7 @@ public class DemonBossAI : MapBossBase
                 dir = -dir;
                 Face(dir);
                 PixelVfx.Play("smoke/dash-dust", Feet, 3f, Color.white, flipX: dir < 0);
+                ChargeLane(dir, chargeTurnPause);
                 yield return BlinkBody(new Color(1f, 0.35f, 0.3f), chargeTurnPause);
             }
             PlayAnim("Walk", 1.8f);
@@ -257,6 +273,16 @@ public class DemonBossAI : MapBossBase
         var from = new Vector3(groundSpot.x, groundSpot.y + 1.2f + drop, 0f);
         BossProjectile.Fire("projectiles/fireball-flight", from, new Vector2(0f, -fireballFallSpeed), D(fireballDamage), 0.45f,
             "fire/fireball-impact", 2.2f, Color.white, flipForLeft: false, life: (drop + 1.2f) / Mathf.Max(1f, fireballFallSpeed));   // 바닥에 닿으면 터짐
+    }
+
+    /// 돌진 경로(보스 위치 → 화면 끝, 몸 높이) 전조.
+    void ChargeLane(float dir, float seconds)
+    {
+        var arena = ArenaX(0.8f);
+        float end = dir > 0 ? arena.y : arena.x;
+        Vector2 size = body != null ? (Vector2)body.bounds.size : new Vector2(2f, 3f);
+        float x0 = transform.position.x;
+        DangerBox(new Vector2((x0 + end) * 0.5f, BodyCenter.y), new Vector2(Mathf.Abs(end - x0) + size.x, size.y), seconds);
     }
 
     protected override void OnDeathFx()

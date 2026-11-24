@@ -251,6 +251,10 @@ public abstract class MapBossBase : MonoBehaviour, IEnemyHealth
         sr.color = baseColor;
     }
 
+    /// 공격 범위 전조(2026-11-24 플레이 피드백 "큰 패턴은 범위를 미리 보여 줘"): 실제 판정 상자 자리에 반투명 빨간 영역.
+    protected static void DangerBox(Vector2 center, Vector2 size, float seconds) => DangerTelegraph.Box(center, size, seconds);
+    protected static void DangerCircle(Vector2 center, float radius, float seconds) => DangerTelegraph.Circle(center, radius, seconds);
+
     /// 패턴 기본 피해(기획서 표 값) × 스테이지 공격 배율.
     protected int D(int baseDamage) => Mathf.Max(1, Mathf.RoundToInt(baseDamage * damageMul));
 
@@ -369,5 +373,85 @@ public class BossProjectile : MonoBehaviour
     {
         if (!string.IsNullOrEmpty(explodeFx)) PixelVfx.Play(explodeFx, transform.position, fxScale, tint);
         Destroy(gameObject);
+    }
+}
+
+/// 보스 큰 패턴의 공격 범위 전조. 판정과 같은 자리·크기에 반투명 빨간 상자/원을 깔고, 끝에 가까울수록 빠르게 깜빡임.
+/// 적(정렬 10대)보다 뒤, 배경보다 앞(정렬 5)이라 몸은 가리지 않음.
+public class DangerTelegraph : MonoBehaviour
+{
+    static Sprite s_square, s_circle;
+    static readonly Color Fill = new Color(1f, 0.15f, 0.12f, 1f);
+    SpriteRenderer sr;
+    float life, age;
+    bool large;   // 넓은 영역(돌진 경로 등)은 화면을 덮지 않게 옅게
+
+    public static void Box(Vector2 center, Vector2 size, float seconds)
+    {
+        if (seconds <= 0f || size.x <= 0f || size.y <= 0f) return;
+        Spawn(Square(), center, new Vector3(size.x, size.y, 1f), seconds);
+    }
+
+    public static void Circle(Vector2 center, float radius, float seconds)
+    {
+        if (seconds <= 0f || radius <= 0f) return;
+        Spawn(CircleSprite(), center, new Vector3(radius * 2f, radius * 2f, 1f), seconds);
+    }
+
+    static void Spawn(Sprite sprite, Vector2 center, Vector3 scale, float seconds)
+    {
+        var go = new GameObject("DangerTelegraph");
+        go.transform.position = new Vector3(center.x, center.y, 0f);
+        go.transform.localScale = scale;
+        var t = go.AddComponent<DangerTelegraph>();
+        t.sr = go.AddComponent<SpriteRenderer>();
+        t.sr.sprite = sprite;
+        t.sr.sortingOrder = 5;
+        t.sr.color = new Color(Fill.r, Fill.g, Fill.b, 0f);
+        t.life = seconds;
+        t.large = scale.x * scale.y > 8f;
+    }
+
+    void Update()
+    {
+        age += Time.deltaTime;
+        if (age >= life) { Destroy(gameObject); return; }
+        float k = age / life;
+        // 처음 0.1초에 나타나고, 뒤로 갈수록 깜빡임이 빨라짐(판정 직전을 알림)
+        float fadeIn = Mathf.Clamp01(age / 0.1f);
+        float pulse = 0.5f + 0.5f * Mathf.Sin(age * Mathf.Lerp(8f, 30f, k));
+        float a = fadeIn * (large ? Mathf.Lerp(0.08f, 0.22f, k) : Mathf.Lerp(0.18f, 0.42f, k)) * (0.75f + 0.25f * pulse);
+        sr.color = new Color(Fill.r, Fill.g, Fill.b, a);
+    }
+
+    // 1유닛 크기 스프라이트(스케일 = 월드 크기)
+    static Sprite Square()
+    {
+        if (s_square != null) return s_square;
+        var tex = new Texture2D(4, 4) { filterMode = FilterMode.Point };
+        var px = new Color[16];
+        for (int i = 0; i < 16; i++) px[i] = Color.white;
+        tex.SetPixels(px); tex.Apply();
+        s_square = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        return s_square;
+    }
+
+    static Sprite CircleSprite()
+    {
+        if (s_circle != null) return s_circle;
+        const int n = 64;
+        var tex = new Texture2D(n, n) { filterMode = FilterMode.Bilinear };
+        var px = new Color[n * n];
+        float r = n * 0.5f;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r));
+                float a = d <= r - 1f ? 1f : Mathf.Clamp01(r - d);
+                px[y * n + x] = new Color(1f, 1f, 1f, a);
+            }
+        tex.SetPixels(px); tex.Apply();
+        s_circle = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+        return s_circle;
     }
 }

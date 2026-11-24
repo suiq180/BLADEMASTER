@@ -21,6 +21,9 @@ public static class CampaignBackgroundSwitcher
         // 맵 3(사신의 숲)은 전용 바닥 그림이 없어 씬의 흰 Ground 네모가 그대로 보였음(2026-11-23).
         HqForestGroundVisual.SetActive(campaignStageIndex == ForestHqCampaignIndex);
         HqForestParallaxBackground.SetActive(campaignStageIndex == ForestHqCampaignIndex);
+        // 2026-11-24 버그수정: 위 두 바닥 그림은 꺼질 때 씬의 흰 Ground를 다시 켜서, 맵 2에서 HqForestGroundVisual(꺼짐)이
+        // 흰 바닥을 되살렸다. 흰 바닥은 맵 1(기본)에서만 보이게 여기서 마지막에 정한다.
+        SetSceneGroundVisible(useDefault);
 
         if (Camera.main != null)
         {
@@ -31,6 +34,12 @@ public static class CampaignBackgroundSwitcher
                 _ => DefaultCameraBg
             };
         }
+    }
+
+    static void SetSceneGroundVisible(bool visible)
+    {
+        GameObject ground = GameObject.Find("Ground");
+        if (ground != null && ground.TryGetComponent<SpriteRenderer>(out var sr)) sr.enabled = visible;
     }
 
     static void SetDefaultMapRootsActive(bool active)

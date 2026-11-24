@@ -23,6 +23,9 @@ public class EnemyComboTagState : MonoBehaviour
     bool renderersReady;
     bool reactionFlashActive;
 
+    /// 콤보 반응이 터졌을 때(튜토리얼 안내 등). 인자 = 반응 이름.
+    public static event System.Action<string> ReactionTriggered;
+
     public static void OnSkillHit(GameObject enemyRoot, ComboTag incomingTag, int incomingDamage, bool wasBoss)
     {
         if (enemyRoot == null || incomingTag == ComboTag.None || incomingDamage <= 0) return;
@@ -141,6 +144,7 @@ public class EnemyComboTagState : MonoBehaviour
         }
 
         ComboReactionFx.Play(this, reaction, center, feet, wasBoss, chained);
+        ReactionTriggered?.Invoke(reaction.DisplayName);
 
         // 2026-10-07 버그수정(코드 리뷰): 여기서 NotifyCombatHit을 또 부르면, 이 반응을 유발한
         // 스킬의 호출부(ApplyDamage가 true를 반환한 뒤)가 이미 같은 wasBoss로 호출하는 것과

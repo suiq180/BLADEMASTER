@@ -45,7 +45,7 @@ MonoBehaviour:
     levelBonusPerLevel: 0.08
     basicCoef: 1
     qCoef: 2.4
-    wCoef: 3
+    wCoef: 2.5
     eCoef: 3.2
     rCoef: 0.9
     rCooldown: 5
@@ -133,8 +133,8 @@ MonoBehaviour:
     xpPerWave: 0.08
     stageHealth:
     - 1
-    - 1.4
-    - 1.9
+    - 1.55
+    - 2.15
     stageAttack:
     - 1
     - 1.25

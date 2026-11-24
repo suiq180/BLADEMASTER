@@ -23,22 +23,25 @@ public static class DarkForestParallaxBackground
         public float layerScale;
     }
 
+    // 2026-11-24 플레이 피드백 "플레이어가 움직이는 게 아니라 배경이 플레이어 중심으로 움직이는 느낌":
+    // parallax = 카메라 이동을 따라가는 비율(ParallaxLayer). 원래 값이 거꾸로라(하늘 0, 발밑 풀 0.6~0.9) 땅이 카메라와 같이
+    // 미끄러졌다 → 먼 하늘 1(화면에 붙음) … 발밑 풀 0(세상에 고정). 타일이 ±52라 어떤 값이어도 끝이 안 보임.
     static readonly LayerDef[] Layers =
     {
-        new LayerDef { relativePath = "Background/Sky", parallax = 0f, sortingOrder = -30, layerScale = 1f },
-        new LayerDef { relativePath = "Background/Mist", parallax = 0.05f, sortingOrder = -29, layerScale = 1f },
-        new LayerDef { relativePath = "Background/Giant Plants", parallax = 0.1f, sortingOrder = -28, layerScale = 0.48f },
-        new LayerDef { relativePath = "Background/Tree 7", parallax = 0.12f, sortingOrder = -27, layerScale = 0.48f },
-        new LayerDef { relativePath = "Background/Tree 6", parallax = 0.16f, sortingOrder = -26, layerScale = 0.48f },
-        new LayerDef { relativePath = "Background/Tree 5", parallax = 0.2f, sortingOrder = -25, layerScale = 0.48f },
-        new LayerDef { relativePath = "Background/Tree 4", parallax = 0.24f, sortingOrder = -24, layerScale = 0.48f },
-        new LayerDef { relativePath = "Background/Tree 3", parallax = 0.28f, sortingOrder = -23, layerScale = 0.48f },
-        new LayerDef { relativePath = "MidGround/Tree 2", parallax = 0.38f, sortingOrder = -22, layerScale = 0.48f },
-        new LayerDef { relativePath = "MidGround/Tree 1", parallax = 0.44f, sortingOrder = -21, layerScale = 0.48f },
-        new LayerDef { relativePath = "ForGround/FrontGround 1", parallax = 0.62f, sortingOrder = -20, layerScale = 0.58f },
-        new LayerDef { relativePath = "ForGround/FrontGround 2", parallax = 0.72f, sortingOrder = -19, layerScale = 0.58f },
-        new LayerDef { relativePath = "ForGround/FrontGround 3", parallax = 0.8f, sortingOrder = -18, layerScale = 0.58f },
-        new LayerDef { relativePath = "ForGround/BlackBushes", parallax = 0.9f, sortingOrder = -17, layerScale = 0.58f },
+        new LayerDef { relativePath = "Background/Sky", parallax = 1f, sortingOrder = -30, layerScale = 1f },
+        new LayerDef { relativePath = "Background/Mist", parallax = 0.95f, sortingOrder = -29, layerScale = 1f },
+        new LayerDef { relativePath = "Background/Giant Plants", parallax = 0.9f, sortingOrder = -28, layerScale = 0.48f },
+        new LayerDef { relativePath = "Background/Tree 7", parallax = 0.85f, sortingOrder = -27, layerScale = 0.48f },
+        new LayerDef { relativePath = "Background/Tree 6", parallax = 0.8f, sortingOrder = -26, layerScale = 0.48f },
+        new LayerDef { relativePath = "Background/Tree 5", parallax = 0.75f, sortingOrder = -25, layerScale = 0.48f },
+        new LayerDef { relativePath = "Background/Tree 4", parallax = 0.7f, sortingOrder = -24, layerScale = 0.48f },
+        new LayerDef { relativePath = "Background/Tree 3", parallax = 0.65f, sortingOrder = -23, layerScale = 0.48f },
+        new LayerDef { relativePath = "MidGround/Tree 2", parallax = 0.5f, sortingOrder = -22, layerScale = 0.48f },
+        new LayerDef { relativePath = "MidGround/Tree 1", parallax = 0.4f, sortingOrder = -21, layerScale = 0.48f },
+        new LayerDef { relativePath = "ForGround/FrontGround 1", parallax = 0.06f, sortingOrder = -20, layerScale = 0.58f },
+        new LayerDef { relativePath = "ForGround/FrontGround 2", parallax = 0.03f, sortingOrder = -19, layerScale = 0.58f },
+        new LayerDef { relativePath = "ForGround/FrontGround 3", parallax = 0f, sortingOrder = -18, layerScale = 0.58f },
+        new LayerDef { relativePath = "ForGround/BlackBushes", parallax = 0f, sortingOrder = -17, layerScale = 0.58f },
     };
 
     public static void SetActive(bool active)
