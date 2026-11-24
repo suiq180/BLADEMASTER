@@ -4,6 +4,8 @@ using UnityEngine;
 /// 맵 2 보스 · 그림자 마법사(Evil Wizard 2) — 남보라. 맵별 몬스터·보스 기획서 §7.2.
 /// "어디서 튀어나올지 모르는 그림자": 그림자 손 / 그림자 내려치기 / 그림자 촉수 / 그림자탄 / 순간이동.
 /// 분노(50%) 후 촉수 3곳 → 5곳, 순간이동 쿨 8 → 5초.
+/// 2026-11-24 저스트회피 기획서 §4.2 — 연타와 기습: 그림자 손 3연타(마지막은 지연 공격), 그림자탄 5발 연사,
+/// 순간이동 후 0.4초 예고 → 등 뒤 베기, 분노 시 그림자탄 원형 탄막(12방향 × 2바퀴). 촉수는 위치 패턴(저스트 불가).
 public class ShadowWizardBossAI : MapBossBase
 {
     [Header("그림자 손")] public int handDamage = 22; public float handCooldown = 2.2f;
@@ -11,8 +13,13 @@ public class ShadowWizardBossAI : MapBossBase
     [Header("그림자 촉수")] public int tendrilDamage = 26; public float tendrilCooldown = 7f;
     [Header("그림자탄")] public int boltDamage = 18; public float boltCooldown = 3f; public float boltSpeed = 8f;
     [Header("순간이동")] public float blinkCooldown = 8f; public float blinkCooldownEnraged = 5f;
+    [Header("저스트 회피 패턴 (§4.2)")]
+    [Tooltip("그림자 손 3연타 예고: 손 → 손 → 큰 손(지연)")] public float[] handWindups = { 0.4f, 0.4f, 0.6f };
+    public int boltBurst = 5; public float boltBurstInterval = 0.3f;
+    public float blinkStrikeWindup = 0.4f;
+    [Header("분노 · 원형 탄막")] public float ringCooldown = 8f; public int ringDirections = 12; public float ringSpeed = 6f;
 
-    float nextHand, nextSlam, nextTendril, nextBolt, nextBlink;
+    float nextHand, nextSlam, nextTendril, nextBolt, nextBlink, nextRing;
 
     protected override void Awake()
     {
@@ -24,6 +31,7 @@ public class ShadowWizardBossAI : MapBossBase
         enrageHealthRatio = 0.5f;
         nextTendril = Time.time + 4f;
         nextBlink = Time.time + 6f;
+        nextRing = Time.time + 2f;
     }
 
     protected override IEnumerator Intro()
@@ -62,6 +70,7 @@ public class ShadowWizardBossAI : MapBossBase
     protected override IEnumerator Think()
     {
         float d = DistX;
+        if (IsEnraged && Time.time >= nextRing) { yield return RingBarrage(); yield break; }
         if (Time.time >= nextBlink && d < 5f) { yield return Blink(); yield break; }
         if (Time.time >= nextTendril) { yield return Tendrils(); yield break; }
         if (d < 2.5f && Time.time >= nextSlam) { yield return Slam(); yield break; }
@@ -71,16 +80,29 @@ public class ShadowWizardBossAI : MapBossBase
         yield return Idle(0.1f);
     }
 
+    /// 그림자 손 3연타: 손 → 손 → (0.2초 더 멈춘 뒤) 큰 손. 마지막 한 방이 지연 공격이라 급하게 누르면 맞는다.
+    /// 판정은 각 타 한 프레임(저스트 구간이 끝난 뒤 다시 맞지 않게).
     IEnumerator Hand()
     {
         busy = true;
         Stop(); FacePlayer();
-        PlayAnim("Attack");
-        // Attack1 1~3프레임 예고 → 4~6프레임 손(10fps)
-        yield return new WaitForSeconds(0.3f);
-        Vector2 center = Front(1.6f, 0.8f);
-        if (HitPlayerBox(center, new Vector2(3.0f, 1.6f), D(handDamage)))
-            PixelVfx.Play("melee/shadow-claw", PlayerCenter, 2.4f, themeColor);
+        int hits = handWindups != null && handWindups.Length > 0 ? handWindups.Length : 1;
+        for (int i = 0; i < hits && !IsDead; i++)
+        {
+            bool big = i == hits - 1 && hits > 1;
+            FacePlayer();
+            PlayAnim("Attack");
+            anim.speed = 0f;   // 손을 뻗기 전 자세에서 멈춰 예고(박자를 매번 같게)
+            if (big) yield return BlinkBody(themeColor, handWindups[i]);
+            else yield return new WaitForSeconds(handWindups[i]);
+            anim.speed = 1f;
+            Vector2 center = Front(big ? 1.8f : 1.6f, 0.8f);
+            Vector2 size = big ? new Vector2(3.6f, 2.0f) : new Vector2(3.0f, 1.6f);
+            PixelVfx.Play("melee/shadow-claw", (Vector3)center, big ? 3.0f : 2.2f, themeColor);
+            if (HitPlayerBox(center, size, D(handDamage)))
+                PixelVfx.Play("impacts/hit-spark", PlayerCenter, 2f, themeColor);
+            yield return new WaitForSeconds(0.15f);
+        }
         yield return new WaitForSeconds(Mathf.Max(0.1f, ClipLength("Attack") - 0.3f));
         PlayAnim("Idle");
         nextHand = Time.time + handCooldown * CooldownMul;
@@ -135,7 +157,7 @@ public class ShadowWizardBossAI : MapBossBase
         if (fx != null) fx.enabled = false;
         yield return new WaitForSeconds(0.4f);
         if (fx != null) fx.enabled = true;
-        if (!IsDead && HitPlayerCircle(spot + Vector3.up * 0.6f, 0.8f, D(tendrilDamage)))
+        if (!IsDead && HitPlayerCircle(spot + Vector3.up * 0.6f, 0.8f, D(tendrilDamage), HitKind.Hazard))   // [위] 바닥에서 솟는 범위
             PixelVfx.Play("impacts/hit-spark", PlayerCenter, 2f, themeColor);
     }
 
@@ -146,9 +168,16 @@ public class ShadowWizardBossAI : MapBossBase
         yield return BlinkBody(themeColor, 0.3f);   // 0.3초 손에 빛
         PlayAnim("Attack");
         yield return new WaitForSeconds(0.25f);
-        Vector3 from = Front(1.0f, 1.0f);
-        Vector2 v = new Vector2(facing * boltSpeed, 0f);
-        BossProjectile.Fire("shadow/shadow-bolt", from, v, D(boltDamage), 0.5f, "impacts/hit-spark", 2.2f, themeColor);
+        // §4.2: 1발 → 5발 연사(0.3초 간격, 매번 플레이어 조준). 한 발씩 저스트로 받으면 스태미나가 계속 참
+        for (int i = 0; i < Mathf.Max(1, boltBurst) && !IsDead && player != null; i++)
+        {
+            FacePlayer();
+            Vector3 from = Front(1.0f, 1.0f);
+            Vector2 aim = ((Vector2)(PlayerCenter - from)).normalized;
+            if (aim.sqrMagnitude < 0.01f) aim = new Vector2(facing, 0f);
+            BossProjectile.Fire("shadow/shadow-bolt", from, aim * boltSpeed, D(boltDamage), 0.5f, "impacts/hit-spark", 2.2f, themeColor);
+            if (i < boltBurst - 1) yield return new WaitForSeconds(boltBurstInterval);
+        }
         yield return new WaitForSeconds(0.5f);
         PlayAnim("Idle");
         nextBolt = Time.time + boltCooldown * CooldownMul;
@@ -174,8 +203,49 @@ public class ShadowWizardBossAI : MapBossBase
         SetVisible(true);
         FacePlayer();
         PlayAnim("Idle");
-        yield return new WaitForSeconds(0.5f);   // 나타난 뒤 0.5초는 공격 안 함(반격 기회)
+        // §4.2: 나타난 뒤 0.4초 예고(몸 흰색 깜빡) → 등 뒤 베기 1회. 기습을 저스트로 받으면 바로 반격 기회
+        yield return BlinkBody(Color.white, blinkStrikeWindup);
+        if (!IsDead)
+        {
+            FacePlayer();
+            PlayAnim("Attack");
+            Vector2 center = Front(1.4f, 0.8f);
+            PixelVfx.Play("melee/shadow-claw", (Vector3)center, 2.4f, themeColor);
+            if (HitPlayerBox(center, new Vector2(2.6f, 1.6f), D(handDamage)))
+                PixelVfx.Play("impacts/hit-spark", PlayerCenter, 2f, themeColor);
+            yield return new WaitForSeconds(0.5f);
+            PlayAnim("Idle");
+        }
         nextBlink = Time.time + (IsEnraged ? blinkCooldownEnraged : blinkCooldown);
+        busy = false;
+    }
+
+    /// 분노 · 그림자탄 원형 탄막(§4.2): 0.7초 예고 → 보스 중심 12방향 2바퀴(두 번째는 15° 틀어서, 0.6초 간격).
+    /// 위·아래 탄은 점프로, 플레이어 쪽 탄은 저스트로.
+    IEnumerator RingBarrage()
+    {
+        busy = true;
+        Stop(); FacePlayer();
+        PlayAnim("Attack2");
+        anim.speed = 0f;
+        PixelVfx.Play("arcane/magic-circle", BodyCenter, 3f, themeColor, duration: 0.7f);
+        yield return BlinkBody(themeColor, 0.7f);
+        anim.speed = 1f;
+        int n = Mathf.Max(4, ringDirections);
+        for (int ring = 0; ring < 2 && !IsDead; ring++)
+        {
+            float offset = ring == 0 ? 0f : 180f / n;   // 12방향이면 15°
+            for (int i = 0; i < n; i++)
+            {
+                float a = (360f / n * i + offset) * Mathf.Deg2Rad;
+                var v = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * ringSpeed;
+                BossProjectile.Fire("shadow/shadow-bolt", BodyCenter, v, D(boltDamage), 0.45f, "impacts/hit-spark", 2.0f, themeColor);
+            }
+            if (ring == 0) yield return new WaitForSeconds(0.6f);
+        }
+        yield return new WaitForSeconds(0.6f);
+        PlayAnim("Idle");
+        nextRing = Time.time + ringCooldown;
         busy = false;
     }
 

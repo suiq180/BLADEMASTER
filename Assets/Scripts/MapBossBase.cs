@@ -254,18 +254,18 @@ public abstract class MapBossBase : MonoBehaviour, IEnemyHealth
     /// 패턴 기본 피해(기획서 표 값) × 스테이지 공격 배율.
     protected int D(int baseDamage) => Mathf.Max(1, Mathf.RoundToInt(baseDamage * damageMul));
 
-    protected static bool HitPlayerBox(Vector2 center, Vector2 size, int damage)
+    /// 판정 상자에 플레이어가 있으면 피해. 실제로 맞았을 때만 true(저스트 회피·무적이면 false → 맞은 연출·밀치기 안 함).
+    /// 장판·큰 범위(위치로 피해야 하는 패턴)는 kind = HitKind.Hazard로 넘겨 저스트 회피에서 뺀다(저스트회피 기획서 §2.2).
+    protected static bool HitPlayerBox(Vector2 center, Vector2 size, int damage, HitKind kind = HitKind.Strike)
     {
         var hit = Physics2D.OverlapBox(center, size, 0f, playerMask);
-        if (hit != null && hit.TryGetComponent<PlayerController>(out var pc)) { pc.TakeDamage(damage); return true; }
-        return false;
+        return hit != null && hit.TryGetComponent<PlayerController>(out var pc) && pc.TakeDamage(damage, kind) == DamageOutcome.Hit;
     }
 
-    protected static bool HitPlayerCircle(Vector2 center, float radius, int damage)
+    protected static bool HitPlayerCircle(Vector2 center, float radius, int damage, HitKind kind = HitKind.Strike)
     {
         var hit = Physics2D.OverlapCircle(center, radius, playerMask);
-        if (hit != null && hit.TryGetComponent<PlayerController>(out var pc)) { pc.TakeDamage(damage); return true; }
-        return false;
+        return hit != null && hit.TryGetComponent<PlayerController>(out var pc) && pc.TakeDamage(damage, kind) == DamageOutcome.Hit;
     }
 
     /// 플레이어를 x 방향으로 밀어냄(Rigidbody 속도). 플레이어 쪽 넉백 API가 없어 짧게 속도만 줌.
@@ -356,7 +356,12 @@ public class BossProjectile : MonoBehaviour
         if (frames != null && frames.Length > 0)
             sr.sprite = frames[Mathf.FloorToInt(age / Mathf.Max(0.01f, frameTime)) % frames.Length];
         var hit = Physics2D.OverlapCircle(transform.position, radius, playerMask);
-        if (hit != null && hit.TryGetComponent<PlayerController>(out var pc)) { pc.TakeDamage(damage); Explode(); return; }
+        if (hit != null && hit.TryGetComponent<PlayerController>(out var pc))
+        {
+            // 저스트 회피로 피했으면(또는 그 직후 무적 동안) 터지지 않고 몸을 지나감 — "뚫고 지나갔다"가 보이게.
+            var outcome = pc.TakeDamage(damage, HitKind.Projectile);
+            if (outcome != DamageOutcome.JustDodged && !pc.PassThroughProjectiles) { Explode(); return; }
+        }
         if (age >= life) Explode();
     }
 

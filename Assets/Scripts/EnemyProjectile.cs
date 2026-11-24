@@ -85,7 +85,11 @@ public class EnemyProjectile : MonoBehaviour
         if (((1 << other.gameObject.layer) & playerLayer.value) == 0) return;
 
         if (other.TryGetComponent<PlayerController>(out var pc))
-            pc.TakeDamage(damage);
+        {
+            // 저스트 회피로 피했으면 사라지지 않고 몸을 지나감(저스트회피 기획서 §2.3)
+            var outcome = pc.TakeDamage(damage, HitKind.Projectile);
+            if (outcome == DamageOutcome.JustDodged || pc.PassThroughProjectiles) return;
+        }
 
         ReleaseOrDestroy();
     }

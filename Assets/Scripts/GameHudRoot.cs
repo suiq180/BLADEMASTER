@@ -24,6 +24,15 @@ public class GameHudRoot : MonoBehaviour
     TMP_Text pauseHintText;
 
     Image hpFill;
+    // 2026-11-24: 플레이어 체력바를 Pixel Health Pack(unbreaded, CC0) 픽셀 그림으로 교체.
+    // 둥근 끝이 늘어나지 않게 빨간 채움은 늘이지 않고 RectMask2D 오른쪽 여백으로 잘라 체력 비율을 표시.
+    RectMask2D hpFillMask;
+    // 저스트 회피(기획서 §2.4·§6.1): 성공하면 스태미나 바가 0.2초 하늘색으로 반짝, 넉넉 판정이면 옆에 "판정 넉넉".
+    TMP_Text justEasyTag;
+    Color staminaBaseColor;
+    float staminaFlashUntil = -1f;
+    const float StaminaFlashSeconds = 0.2f;
+    static readonly Color StaminaFlashColor = new Color(0.55f, 0.9f, 1f);
     Image staminaFill;
     Image potionOverlay;
     TMP_Text potionText;
@@ -130,14 +139,31 @@ public class GameHudRoot : MonoBehaviour
         }
     }
 
+    void OnEnable() => PlayerController.JustDodged += OnJustDodged;
+    void OnDisable() => PlayerController.JustDodged -= OnJustDodged;
+    void OnJustDodged() => staminaFlashUntil = Time.unscaledTime + StaminaFlashSeconds;
+
     void LateUpdate()
     {
         if (wiredPlayer != null)
         {
-            if (hpFill != null)
-                hpFill.fillAmount = Mathf.Clamp01(wiredPlayer.CurrentHealth / Mathf.Max(1f, wiredPlayer.maxHealth));
+            float hpFrac = Mathf.Clamp01(wiredPlayer.CurrentHealth / Mathf.Max(1f, wiredPlayer.maxHealth));
+            if (hpFillMask != null)
+            {
+                float cut = hpFillMask.rectTransform.rect.width * (1f - hpFrac);
+                if (!Mathf.Approximately(hpFillMask.padding.z, cut))
+                    hpFillMask.padding = new Vector4(0f, 0f, cut, 0f);
+            }
+            else if (hpFill != null)
+                hpFill.fillAmount = hpFrac;
             if (staminaFill != null)
+            {
                 staminaFill.fillAmount = Mathf.Clamp01(wiredPlayer.CurrentStamina / Mathf.Max(1f, wiredPlayer.MaxStamina));
+                float k = staminaFlashUntil > 0f ? Mathf.Clamp01((staminaFlashUntil - Time.unscaledTime) / StaminaFlashSeconds) : 0f;
+                staminaFill.color = Color.Lerp(staminaBaseColor, StaminaFlashColor, k);
+            }
+            if (justEasyTag != null && justEasyTag.gameObject.activeSelf != JustDodgeSettings.IsEasy)
+                justEasyTag.gameObject.SetActive(JustDodgeSettings.IsEasy);
             // UI 최적화(2026-11-11): F2 패널은 매 프레임 글자·레이아웃을 강제 재계산하던 것 → 0.1초마다, 글자가 바뀔 때만
             bool panelTick = Time.unscaledTime >= nextPanelRefresh;
             if (panelTick) nextPanelRefresh = Time.unscaledTime + PanelRefreshInterval;
@@ -401,8 +427,17 @@ public class GameHudRoot : MonoBehaviour
         rootLe.preferredWidth = 600f;
 
         hpFill = CreateLabeledGaugeBar(root.transform, font, "체력", new Color(0.9f, 0.35f, 0.45f));
+        ApplyPixelHealthBarSkin(hpFill);
         staminaFill = CreateLabeledGaugeBar(root.transform, font, "스태미나", new Color(0.35f, 0.92f, 0.46f));
         staminaRowGameObject = staminaFill.transform.parent.parent.gameObject;
+        staminaBaseColor = staminaFill.color;
+        justEasyTag = TmpBlock(staminaRowGameObject.transform, "JustEasyTag", font, 16, FontStyles.Normal,
+            TextAlignmentOptions.Left, new Color(0.62f, 0.66f, 0.72f), wrap: false);
+        justEasyTag.text = "판정 넉넉";
+        var easyLe = justEasyTag.gameObject.AddComponent<LayoutElement>();
+        easyLe.minWidth = 70f;
+        easyLe.preferredWidth = 76f;
+        justEasyTag.gameObject.SetActive(JustDodgeSettings.IsEasy);
 
         MkVerticalSpacer(root.transform, 4f);
 
@@ -520,6 +555,49 @@ public class GameHudRoot : MonoBehaviour
         fill.fillAmount = 1f;
 
         return fill;
+    }
+
+    const string PixelHpEmptyPath = "BM/PixelHealth/hp_bar_empty";   // 88x24, 검은 테두리 4px + 회색 속
+    const string PixelHpFillPath = "BM/PixelHealth/hp_bar_fill";     // 80x16, 빨간 채움(테두리 안쪽에 딱 맞음)
+    const float PixelHpBorder = 4f;                                  // 테두리 두께(스프라이트 1px = UI 1)
+
+    /// 기본 막대(CreateLabeledGaugeBar)를 픽셀 체력바로 바꾼다: 트랙 = 빈 바(9-slice), 채움 = 빨간 바(9-slice)를
+    /// 테두리 안쪽 영역(RectMask2D)에 꽉 채우고, 체력 비율만큼 마스크 오른쪽을 잘라 보여 준다(Update).
+    /// 스프라이트가 없으면 기존 막대를 그대로 둔다.
+    void ApplyPixelHealthBarSkin(Image fill)
+    {
+        Sprite empty = Resources.Load<Sprite>(PixelHpEmptyPath);
+        Sprite fillSprite = Resources.Load<Sprite>(PixelHpFillPath);
+        if (fill == null || empty == null || fillSprite == null) return;
+
+        RectTransform track = (RectTransform)fill.transform.parent;
+        Image trackImg = track.GetComponent<Image>();
+        trackImg.sprite = empty;
+        trackImg.type = Image.Type.Sliced;
+        trackImg.color = Color.white;
+        var trackLe = track.GetComponent<LayoutElement>();
+        trackLe.minHeight = 24f;
+        trackLe.preferredHeight = 24f;
+
+        var areaGo = new GameObject("체력FillArea", typeof(RectTransform), typeof(RectMask2D));
+        areaGo.transform.SetParent(track, false);
+        RectTransform area = (RectTransform)areaGo.transform;
+        area.anchorMin = Vector2.zero;
+        area.anchorMax = Vector2.one;
+        area.offsetMin = new Vector2(PixelHpBorder, PixelHpBorder);
+        area.offsetMax = new Vector2(-PixelHpBorder, -PixelHpBorder);
+        hpFillMask = areaGo.GetComponent<RectMask2D>();
+
+        fill.transform.SetParent(area, false);
+        RectTransform fr = fill.rectTransform;
+        fr.anchorMin = Vector2.zero;
+        fr.anchorMax = Vector2.one;
+        fr.offsetMin = Vector2.zero;
+        fr.offsetMax = Vector2.zero;
+        fill.sprite = fillSprite;
+        fill.type = Image.Type.Sliced;
+        fill.color = Color.white;
+        fill.fillAmount = 1f;
     }
 
     static GameObject CreateTrackRow(Transform parent, string name, float width, float height)
@@ -642,6 +720,7 @@ public class GameHudRoot : MonoBehaviour
             "플레이어 조작키\n" +
             "이동 ←/→   점프 Space   평타 A\n" +
             "대시 Shift   물약 X   일시정지 ESC\n" +
+            "저스트 회피: 맞기 직전 Shift (피해 0 · 스태미나 회복 · 바로 다시 대시)\n" +
             "스킬 Q/W/E/R (레벨업으로 하나씩 해금 · F2에서 확인)   인벤토리 I";
     }
 
@@ -665,7 +744,8 @@ public class GameHudRoot : MonoBehaviour
     {
         return
             "■ 조작\n" +
-            "평타 A · 물약 X · 대시 Shift\n\n" +
+            "평타 A · 물약 X · 대시 Shift\n" +
+            "저스트 회피: 맞기 직전 Shift\n\n" +
             "■ 스킬 단축키\n" +
             "Q 교차 베기 · W 원거리 검기 · E 슬래시 대시 · R 검기난무";
     }

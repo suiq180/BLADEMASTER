@@ -5,6 +5,7 @@
 # 아직 게임에 없는 "사용 예정 에셋"은 주석으로 둠 → 임포트하면 앞의 "# "만 지우면 됨
 
 ## ART
+Samurai 2D Pixel Art — Mattz Art (xzany.itch.io)
 Forest background — Eder Muniz (edermunizz.itch.io)
 Bringer of Death — Clembod (clembod.itch.io)
 Monsters Creatures Fantasy — LuizMelo (luizmelo.itch.io)
@@ -13,7 +14,7 @@ Evil Wizard 2 · Evil Wizard 3 — LuizMelo (luizmelo.itch.io)
 Boss Demon Slime — chierit (chierit.itch.io) · CC BY 4.0
 Critters - Enemy Pack 2 — David (chroma_dave) / Foozle (foozlecc.itch.io)
 # Dark Forest — Val_DeMar (val-demar.itch.io)
-# Pixel Health Pack — unbreaded (unbreaded.itch.io)
+Pixel Health Pack — unbreaded (unbreaded.itch.io)
 
 ## MUSIC & SOUND
 Not Jam Music Pack — Not Jam (not-jam.itch.io)

@@ -77,7 +77,7 @@ public class PoisonPool : MonoBehaviour
             var pc = PlayerController.Instance;
             if (pc != null && Mathf.Abs(pc.transform.position.x - transform.position.x) <= radius
                 && Mathf.Abs(pc.transform.position.y - transform.position.y) <= radius + 1.2f)
-                pc.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(dps * Tick)));
+                pc.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(dps * Tick)), HitKind.Hazard);   // 독 장판: 위치로 피함(저스트 불가)
         }
         if (age >= duration)
         {

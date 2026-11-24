@@ -20,6 +20,10 @@ public static class BossVfxImport
         "impacts/ground-slam", "fire/ground-flames", "fire/fire-pillar", "fire/fireball-impact", "fire/meteor-strike",
         "arcane/magic-circle", "smoke/dash-dust", "status/burning-aura", "explosions/fire-nova", "explosions/big-explosion",
         "fire/lava-burst", "explosions/implosion", "impacts/hit-spark", "impacts/crit-hit",
+        "projectiles/fireball-flight",   // 2026-11-24 대악마 화염구 탄막(저스트회피 기획서 §4.3)
+        // 2026-11-24 콤보 반응 이펙트(콤보반응_이펙트_기획 §3)
+        "explosions/arcane-burst", "melee/sword-combo", "impacts/blood-splat", "lightning/static-burst",
+        "lightning/chain-lightning", "impacts/magic-hit", "arcane/shield-shatter", "impacts/rock-shatter",
     };
     // 큰 연출(등장·분노·사망)은 빛 번짐 있는 lit
     static readonly string[] Lit = { "shadow/void-implosion", "explosions/fire-nova", "explosions/big-explosion", "fire/lava-burst", "explosions/implosion" };

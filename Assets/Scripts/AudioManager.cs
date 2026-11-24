@@ -476,6 +476,38 @@ public class AudioManager : MonoBehaviour
         src.volume = Mathf.Clamp01(masterVolume * sfxVolume * 0.8f);
         src.PlayOneShot(critHit);
     }
+    /// 저스트 회피 성공: 짧고 높은 "챙"(치명 소리를 더 높게). 기획서는 Kenney RPG Audio를 권했지만 이 PC에 없어 임시로 재사용.
+    public void PlayJustDodge()
+    {
+        AudioClip clip = critHit != null ? critHit : playerAttack;
+        if (clip == null || sfxSources == null || sfxSources.Length == 0) return;
+        AudioSource src = sfxSources[nextSfxIndex];
+        nextSfxIndex = (nextSfxIndex + 1) % sfxSources.Length;
+        src.pitch = 1.55f;
+        src.volume = Mathf.Clamp01(masterVolume * sfxVolume * 0.9f);
+        src.PlayOneShot(clip);
+    }
+    /// 콤보 반응 소리(유형별): 단일 = 묵직한 베기, 폭발 = 짧은 폭발, 전파 = 찌릿한 전기.
+    /// 기획서는 Kenney RPG Audio / lentikula Spell Impacts를 권했지만 이 PC에 없어 기존 소리를 피치만 바꿔 임시로 씀.
+    public void PlayComboReaction(ComboArchetype type)
+    {
+        AudioClip clip; float pitch, vol;
+        switch (type)
+        {
+            case ComboArchetype.Execute: clip = skillCrossSlash != null ? skillCrossSlash : playerAttack; pitch = 0.75f; vol = 0.9f; break;
+            case ComboArchetype.Burst: clip = enemyDeath != null ? enemyDeath : enemyHit; pitch = 0.8f; vol = 0.85f; break;
+            default: clip = critHit != null ? critHit : enemyHit; pitch = 1.8f; vol = 0.7f; break;
+        }
+        if (clip == null || sfxSources == null || sfxSources.Length == 0) return;
+        float now = Time.time;
+        if (lastPlayedAt.TryGetValue("combo", out float last) && now - last < 0.05f) return;   // 한꺼번에 여러 개 터져도 한 번
+        lastPlayedAt["combo"] = now;
+        AudioSource src = sfxSources[nextSfxIndex];
+        nextSfxIndex = (nextSfxIndex + 1) % sfxSources.Length;
+        src.pitch = pitch;
+        src.volume = Mathf.Clamp01(masterVolume * sfxVolume * vol);
+        src.PlayOneShot(clip);
+    }
     public void PlayEnemyDeath() => PlaySfxThrottled("enemyDeath", enemyDeath, 0.85f, 0.02f, 0.05f);
     public void PlayBossDeath() => PlaySfx(bossDeath, 1f, 0f);
     public void PlayWaveStart() => PlaySfx(waveStart, 0.9f, 0f);

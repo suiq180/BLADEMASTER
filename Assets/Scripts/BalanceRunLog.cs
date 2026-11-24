@@ -9,7 +9,9 @@ using UnityEngine;
 public class BalanceRunLog : MonoBehaviour
 {
     const string FileName = "balance_log.csv";
-    const string Header = "logged_at,run_id,stage,wave,boss,result,seconds,level_start,level_end,damage_taken,kills,hp_end_pct,death_x,death_y";
+    // 2026-11-24: 저스트 회피 열(just_dodges = 그 웨이브 성공 수, judge = 보통/넉넉) 추가.
+    // 옛 열 구성의 파일이 있으면 balance_log_until_<날짜>.csv로 이름을 바꿔 보관하고 새 파일로 시작(열이 섞이지 않게).
+    const string Header = "logged_at,run_id,stage,wave,boss,result,seconds,level_start,level_end,damage_taken,kills,hp_end_pct,death_x,death_y,just_dodges,judge";
 
     public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
 
@@ -26,6 +28,7 @@ public class BalanceRunLog : MonoBehaviour
         StageManager.WaveCleared += OnWaveCleared;
         PlayerController.DamageTaken += OnDamageTaken;
         PlayerController.Died += OnDied;
+        PlayerController.JustDodged += OnJustDodged;
     }
 
     void OnDisable()
@@ -34,7 +37,11 @@ public class BalanceRunLog : MonoBehaviour
         StageManager.WaveCleared -= OnWaveCleared;
         PlayerController.DamageTaken -= OnDamageTaken;
         PlayerController.Died -= OnDied;
+        PlayerController.JustDodged -= OnJustDodged;
     }
+
+    int justDodges;
+    void OnJustDodged() { if (waveOpen) justDodges++; }
 
     static bool Sandbox => SkillTestSession.FreezeWaveProgression || AttractMode.Active;   // 어트랙트 데모도 기록 안 함
 
@@ -49,6 +56,7 @@ public class BalanceRunLog : MonoBehaviour
         waveStartTime = Time.time;
         levelAtStart = RunLevelState.Level;
         damageTaken = 0;
+        justDodges = 0;
     }
 
     void OnDamageTaken(int amount)
@@ -88,10 +96,23 @@ public class BalanceRunLog : MonoBehaviour
           .Append(kills >= 0 ? kills.ToString() : "").Append(',')
           .Append(hpPct.ToString("0")).Append(',')
           .Append(deathPos.HasValue ? deathPos.Value.x.ToString("0.0") : "").Append(',')
-          .Append(deathPos.HasValue ? deathPos.Value.y.ToString("0.0") : "");
+          .Append(deathPos.HasValue ? deathPos.Value.y.ToString("0.0") : "").Append(',')
+          .Append(justDodges).Append(',')
+          .Append(JustDodgeSettings.IsEasy ? "easy" : "normal");
 
         try
         {
+            if (File.Exists(FilePath))
+            {
+                string first;
+                using (var r = new StreamReader(FilePath)) first = r.ReadLine();
+                if (first != Header)
+                {
+                    string keep = Path.Combine(Application.persistentDataPath,
+                        $"balance_log_until_{System.DateTime.Now:yyyyMMdd-HHmmss}.csv");
+                    File.Move(FilePath, keep);
+                }
+            }
             bool fresh = !File.Exists(FilePath);
             using (var w = new StreamWriter(FilePath, true, new UTF8Encoding(false)))
             {

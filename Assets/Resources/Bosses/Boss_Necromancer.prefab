@@ -214,7 +214,7 @@ MonoBehaviour:
   hurtLockout: 1.5
   boltDamage: 16
   boltCooldown: 2.5
-  boltSpeed: 7
+  boltSpeed: 6
   pushDamage: 20
   pushCooldown: 4
   pushRadius: 1.6

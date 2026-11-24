@@ -29,14 +29,29 @@ public readonly struct ComboReaction
     public readonly float Radius;
     public readonly int ChainTargets;
 
+    // 반응 이펙트(콤보반응_이펙트_기획 2026-11-24 §3). 이름은 PixelVfx 이펙트 이름(Resources/BM/Vfx).
+    /// 메인 이펙트. Burst는 판정 반경에 맞춰 크기 계산, Chain은 대상 → 맞은 적 선(가로로 늘림).
+    public readonly string MainVfx;
+    /// 보조 이펙트(없으면 null). Burst = 바닥 링(반경에 맞춤), Chain = 맞은 적마다 적중 이펙트.
+    public readonly string SubVfx;
+    /// 이펙트 틴트 = 반응 이름 글자색(두 낙인 색을 섞은 색).
+    public readonly Color Tint;
+    /// 메인 이펙트 배율(Burst는 반경으로 계산하므로 무시).
+    public readonly float VfxScale;
+
     public ComboReaction(string displayName, ComboArchetype archetype, float damageMultiplier,
-        float radius = 0f, int chainTargets = 0)
+        float radius = 0f, int chainTargets = 0,
+        string mainVfx = null, string subVfx = null, Color? tint = null, float vfxScale = 2.5f)
     {
         DisplayName = displayName;
         Archetype = archetype;
         DamageMultiplier = damageMultiplier;
         Radius = radius;
         ChainTargets = chainTargets;
+        MainVfx = mainVfx;
+        SubVfx = subVfx;
+        Tint = tint ?? Color.white;
+        VfxScale = vfxScale;
     }
 }
 
@@ -64,13 +79,22 @@ public static class ComboTagTable
 
     static readonly Dictionary<(ComboTag, ComboTag), ComboReaction> Reactions = new()
     {
-        [SortedKey(ComboTag.Rend, ComboTag.Pierce)] = new ComboReaction("파열", ComboArchetype.Burst, 0.6f, radius: 1.4f),
-        [SortedKey(ComboTag.Rend, ComboTag.Shock)] = new ComboReaction("연쇄베기", ComboArchetype.Execute, 0.8f),
-        [SortedKey(ComboTag.Rend, ComboTag.Shatter)] = new ComboReaction("출혈폭발", ComboArchetype.Execute, 1.0f),
-        [SortedKey(ComboTag.Pierce, ComboTag.Shock)] = new ComboReaction("관통충격", ComboArchetype.Burst, 0.65f, radius: 1.6f),
-        [SortedKey(ComboTag.Pierce, ComboTag.Shatter)] = new ComboReaction("검기연쇄", ComboArchetype.Chain, 0.5f, radius: 2.2f, chainTargets: 2),
-        [SortedKey(ComboTag.Shock, ComboTag.Shatter)] = new ComboReaction("완전붕괴", ComboArchetype.Execute, 0.9f),
+        // 재질: 열상 = 피·베기, 관통 = 빛·검기, 충격 = 번개, 파쇄 = 파편. 이펙트는 모두 PVFX Foundry(CC0).
+        [SortedKey(ComboTag.Rend, ComboTag.Pierce)] = new ComboReaction("파열", ComboArchetype.Burst, 0.6f, radius: 1.4f,
+            mainVfx: "explosions/arcane-burst", subVfx: "impacts/shockwave-ring", tint: Hex(0xFF8FA8)),
+        [SortedKey(ComboTag.Rend, ComboTag.Shock)] = new ComboReaction("연쇄베기", ComboArchetype.Execute, 0.8f,
+            mainVfx: "melee/sword-combo", subVfx: "impacts/hit-spark", tint: Hex(0xE05AD8), vfxScale: 2.5f),
+        [SortedKey(ComboTag.Rend, ComboTag.Shatter)] = new ComboReaction("출혈폭발", ComboArchetype.Execute, 1.0f,
+            mainVfx: "impacts/blood-splat", subVfx: "impacts/crit-hit", tint: Hex(0xFF3B30), vfxScale: 1.8f),   // 2.5는 옆 적까지 덮어 대상 키 정도로
+        [SortedKey(ComboTag.Pierce, ComboTag.Shock)] = new ComboReaction("관통충격", ComboArchetype.Burst, 0.65f, radius: 1.6f,
+            mainVfx: "lightning/static-burst", tint: Hex(0x8FA8FF)),
+        [SortedKey(ComboTag.Pierce, ComboTag.Shatter)] = new ComboReaction("검기연쇄", ComboArchetype.Chain, 0.5f, radius: 2.2f, chainTargets: 2,
+            mainVfx: "lightning/chain-lightning", subVfx: "impacts/magic-hit", tint: Hex(0xD8F070), vfxScale: 2.0f),
+        [SortedKey(ComboTag.Shock, ComboTag.Shatter)] = new ComboReaction("완전붕괴", ComboArchetype.Execute, 0.9f,
+            mainVfx: "arcane/shield-shatter", subVfx: "impacts/rock-shatter", tint: Hex(0xFFB347), vfxScale: 3.0f),
     };
+
+    static Color Hex(int rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
 
     public static bool TryGet(ComboTag a, ComboTag b, out ComboReaction reaction)
         => Reactions.TryGetValue(SortedKey(a, b), out reaction);

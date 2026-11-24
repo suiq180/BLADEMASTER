@@ -4,12 +4,19 @@ using UnityEngine;
 
 /// 맵 1 보스 · 강령술사(Evil Wizard 3) — 보라색. 맵별 몬스터·보스 기획서 §7.1.
 /// "해골을 부리며 멀리서 쏘는 마법사": 거리 4~6 유지, 마탄 / 밀쳐내기 / 해골 소환. 분노(50%) 후 마탄 3발 부채꼴·소환 2~3.
+/// 2026-11-24 저스트회피 기획서 §4.1 — 저스트 회피를 "배우는" 보스: 마탄 속도 7 → 6, 연속 마탄(3발 일직선) 추가,
+/// 분노 부채꼴 마탄은 2번(0.5초 간격).
 public class NecromancerBossAI : MapBossBase
 {
     [Header("마탄")]
     public int boltDamage = 16;
     public float boltCooldown = 2.5f;
-    public float boltSpeed = 7f;
+    public float boltSpeed = 6f;   // 7 → 6: 날아오는 걸 보고 저스트 타이밍을 잡기 쉽게
+    [Header("연속 마탄 (분노 전)")]
+    public float volleyCooldown = 6.5f;
+    public int volleyCount = 3;
+    public float volleyInterval = 0.45f;
+    [Tooltip("분노 부채꼴 마탄 반복 횟수·간격")] public int enragedFanRepeats = 2; public float enragedFanInterval = 0.5f;
     [Header("밀쳐내기")]
     public int pushDamage = 20;
     public float pushCooldown = 4f;
@@ -21,7 +28,7 @@ public class NecromancerBossAI : MapBossBase
     [Tooltip("사망 연출(CFXR2 Souls Escape). 임포트 때 연결, 없으면 lit 이펙트로 대체")]
     public GameObject deathFxPrefab;
 
-    float nextBolt, nextPush, nextSummon;
+    float nextBolt, nextPush, nextSummon, nextVolley;
     readonly List<GameObject> adds = new();
 
     protected override void Awake()
@@ -33,6 +40,7 @@ public class NecromancerBossAI : MapBossBase
         moveSpeed = 1.8f;
         enrageHealthRatio = 0.5f;
         nextSummon = Time.time + 6f;
+        nextVolley = Time.time + 4f;
     }
 
     protected override IEnumerator Intro()
@@ -44,9 +52,18 @@ public class NecromancerBossAI : MapBossBase
         SetVisible(true);
         FacePlayer();
         PlayAnim("Idle");
+        // 저스트회피 기획서 §5: 첫 보스 등장 때 처음 1회만 힌트
+        if (PlayerPrefs.GetInt(JustHintPrefKey, 0) == 0)
+        {
+            PlayerPrefs.SetInt(JustHintPrefKey, 1);
+            PlayerPrefs.Save();
+            SkillUnlockToast.Show("맞기 직전 대시 = 저스트 회피 (스태미나 회복)");
+        }
         yield return new WaitForSeconds(0.4f);
         busy = false;
     }
+
+    const string JustHintPrefKey = "BM_JustDodgeHintShown";
 
     Vector3 BodyCenterGuess() => transform.position + Vector3.up * 1.0f;
 
@@ -68,6 +85,7 @@ public class NecromancerBossAI : MapBossBase
 
         if (Time.time >= nextSummon && adds.Count < maxAdds) { yield return Summon(); yield break; }
         if (d < 1.5f && Time.time >= nextPush) { yield return Push(); yield break; }
+        if (!IsEnraged && d >= 2f && Time.time >= nextVolley) { yield return Volley(); yield break; }
         if (d >= 2f && Time.time >= nextBolt) { yield return Bolt(); yield break; }
 
         // 거리 4~6 유지(가까우면 물러나고, 멀면 다가감)
@@ -87,14 +105,54 @@ public class NecromancerBossAI : MapBossBase
         Vector2 aim = ((Vector2)(PlayerCenter - from)).normalized;
         if (aim.sqrMagnitude < 0.01f) aim = new Vector2(facing, 0f);
         float[] spread = IsEnraged ? new[] { -15f, 0f, 15f } : new[] { 0f };
-        foreach (float a in spread)
+        // 분노: 부채꼴 3발 × 2번(0.5초 간격). 동시에 오는 3발은 대시 한 번으로 같이 저스트 가능
+        int repeats = IsEnraged ? Mathf.Max(1, enragedFanRepeats) : 1;
+        for (int r = 0; r < repeats; r++)
         {
-            Vector2 v = (Vector2)(Quaternion.Euler(0f, 0f, a) * aim) * boltSpeed;
-            BossProjectile.Fire("boss/necro-bolt", from, v, D(boltDamage), 0.4f, "boss/necro-bolt-explode", 2.2f, Color.white);
+            if (r > 0)
+            {
+                yield return new WaitForSeconds(enragedFanInterval);
+                if (IsDead || player == null) break;
+                aim = ((Vector2)(PlayerCenter - from)).normalized;
+                if (aim.sqrMagnitude < 0.01f) aim = new Vector2(facing, 0f);
+            }
+            foreach (float a in spread)
+            {
+                Vector2 v = (Vector2)(Quaternion.Euler(0f, 0f, a) * aim) * boltSpeed;
+                BossProjectile.Fire("boss/necro-bolt", from, v, D(boltDamage), 0.4f, "boss/necro-bolt-explode", 2.2f, Color.white);
+            }
         }
         yield return new WaitForSeconds(Mathf.Max(0.1f, ClipLength("Attack") - 8f / 12f));
         PlayAnim("Idle");
         nextBolt = Time.time + boltCooldown * CooldownMul;
+        busy = false;
+    }
+
+    /// 연속 마탄(§4.1 신규, 분노 전): 지팡이 빛 3번 깜빡(0.6초) → 같은 높이로 3발 일직선, 0.45초 간격.
+    /// 박자가 늘 같아서 "박자 맞춰 연달아 저스트"를 연습하는 패턴(성공하면 대시 쿨이 초기화돼 연속으로 받을 수 있음).
+    IEnumerator Volley()
+    {
+        busy = true;
+        Stop();
+        FacePlayer();
+        PlayAnim("Attack");
+        anim.speed = 0f;   // 지팡이를 든 자세에서 멈추고 예고
+        yield return BlinkBody(themeColor, 0.6f);
+        anim.speed = 1f;
+        Vector3 from = Front(0.9f, 1.35f);
+        // 일직선: 첫 발 때 플레이어 몸 높이로 정한 수평 방향을 3발 모두 그대로 씀
+        Vector2 dir = new Vector2(facing, 0f);
+        float yAim = Mathf.Clamp(PlayerCenter.y, Feet.y + 0.4f, Feet.y + 2.4f);
+        from.y = yAim;
+        for (int i = 0; i < volleyCount && !IsDead; i++)
+        {
+            BossProjectile.Fire("boss/necro-bolt", from, dir * boltSpeed, D(boltDamage), 0.4f, "boss/necro-bolt-explode", 2.2f, Color.white);
+            if (i < volleyCount - 1) yield return new WaitForSeconds(volleyInterval);
+        }
+        yield return new WaitForSeconds(0.4f);
+        PlayAnim("Idle");
+        nextVolley = Time.time + volleyCooldown * CooldownMul;
+        nextBolt = Mathf.Max(nextBolt, Time.time + 1f);
         busy = false;
     }
 

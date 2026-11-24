@@ -180,6 +180,19 @@ public class PlayerController : MonoBehaviour
     /// <summary>G(검기난무) 연출 중: 이동·점프·대시·평타 입력 무시, 속도 0으로 제자리 고정.</summary>
     bool bladeStormPresentationLock;
     private float nextDamageAllowedTime = -999f;
+
+    // ───────── 저스트 회피(저스트회피 기획서 2026-11-24) ─────────
+    // 대시를 누른 순간부터 JustDodgeSettings.WindowSeconds 동안 타격·투사체가 닿으면 성공(TakeDamage에서 판정).
+    private float justDodgeWindowEnd = -999f;
+    private float justDodgeGraceUntil = -999f;
+    private Collider2D[] justDodgeIgnored;
+
+    /// 저스트 회피 성공 시(연출·HUD·기록용).
+    public static event System.Action JustDodged;
+    /// 이번 씬(스테이지)에서 성공한 횟수(판 기록용).
+    public int JustDodgeCount { get; private set; }
+    /// 저스트 성공 후 무적 동안 true — 투사체는 사라지지 않고 몸을 지나간다.
+    public bool PassThroughProjectiles => Time.time < justDodgeGraceUntil;
     private Coroutine attackRoutine;
 
     /// <summary>2026-10-15: 평타 모션 중에 다시 누른 평타 입력을 버리지 않고 짧게 기억해뒀다가
@@ -673,6 +686,7 @@ public class PlayerController : MonoBehaviour
         }
 
         lastDashTime = Time.time;
+        justDodgeWindowEnd = Time.time + JustDodgeSettings.WindowSeconds;
         if (AudioManager.Instance != null) AudioManager.Instance.PlayPlayerDash();
         StartCoroutine(DashRoutine(dir));
     }
@@ -883,15 +897,28 @@ public class PlayerController : MonoBehaviour
         isAttacking = false;
     }
 
-    public void TakeDamage(int damage)
+    /// 기존 호출부 호환: 종류를 안 주면 타격(Strike) = 저스트 회피 가능.
+    public void TakeDamage(int damage) => TakeDamage(damage, HitKind.Strike);
+
+    /// 모든 플레이어 피해의 입구. 장판·범위는 HitKind.Hazard, 튜토리얼 강제 피해는 Scripted로 넘겨 저스트 회피에서 뺀다.
+    public DamageOutcome TakeDamage(int damage, HitKind kind)
     {
-        if (currentHealth <= 0) return;
-        if (Time.time < nextDamageAllowedTime) return;
-        if (damage <= 0) return;
-        if (AttractMode.Active) return;   // 어트랙트 데모 중엔 무적(보완목록 BT-1)
+        if (currentHealth <= 0) return DamageOutcome.Ignored;
+        if (AttractMode.Active) return DamageOutcome.Ignored;   // 어트랙트 데모 중엔 무적(보완목록 BT-1)
+
+        // 저스트 회피: 대시 직후 구간 안에 타격·투사체가 닿으면 성공. 구간은 한 번 쓰면 끝(여러 프레임 닿아도 1회).
+        if ((kind == HitKind.Strike || kind == HitKind.Projectile) && Time.time < justDodgeWindowEnd)
+        {
+            justDodgeWindowEnd = -999f;
+            OnJustDodge();
+            return DamageOutcome.JustDodged;
+        }
+
+        if (damage <= 0) return DamageOutcome.Ignored;   // (튜토리얼 연습탄은 피해 0이지만 위에서 저스트 판정은 받음)
+        if (Time.time < nextDamageAllowedTime) return DamageOutcome.Ignored;
 
         int dealt = ApplyIncomingDamageMitigation(damage);
-        if (dealt <= 0) return;
+        if (dealt <= 0) return DamageOutcome.Ignored;
 
         currentHealth -= dealt;
         nextDamageAllowedTime = Time.time + Mathf.Max(0f, hurtInvulnerabilityDuration);
@@ -909,6 +936,50 @@ public class PlayerController : MonoBehaviour
 
         if (currentHealth <= 0)
             Die();
+        return DamageOutcome.Hit;
+    }
+
+    /// 저스트 회피 성공(기획서 §2.3): 스태미나 환급 · 대시 쿨 초기화 · 성공 후 무적 · 적 몸 통과 · 연출.
+    void OnJustDodge()
+    {
+        var j = CombatBalanceConfig.Active.justDodge;
+        JustDodgeCount++;
+        RestoreStamina(j.staminaRefund);
+        if (j.resetDashCooldown) lastDashTime = -999f;
+        float grace = Mathf.Max(0f, j.postInvulnSeconds);
+        justDodgeGraceUntil = Time.time + grace;
+        if (Time.time + grace > nextDamageAllowedTime) nextDamageAllowedTime = Time.time + grace;
+        if (j.passThroughEnemies) StartCoroutine(PassThroughEnemies(grace));
+        JustDodgeFx.Play(this);
+        JustDodged?.Invoke();
+    }
+
+    /// 성공 후 무적 동안 주변 적 몸과 부딪히지 않게(피했는데 몸에 막혀 바로 또 맞는 억울함 방지).
+    System.Collections.IEnumerator PassThroughEnemies(float seconds)
+    {
+        Collider2D mine = GetComponent<Collider2D>();
+        if (mine == null || seconds <= 0f) yield break;
+        RestoreEnemyCollisions(mine);
+        var hits = Physics2D.OverlapCircleAll(transform.position, 4.5f);
+        var list = new System.Collections.Generic.List<Collider2D>();
+        foreach (var c in hits)
+        {
+            if (c == null || c == mine || c.isTrigger) continue;
+            if (c.GetComponentInParent<IEnemyHealth>() == null) continue;
+            Physics2D.IgnoreCollision(mine, c, true);
+            list.Add(c);
+        }
+        justDodgeIgnored = list.ToArray();
+        yield return new WaitForSeconds(seconds);
+        RestoreEnemyCollisions(mine);
+    }
+
+    void RestoreEnemyCollisions(Collider2D mine)
+    {
+        if (justDodgeIgnored == null) return;
+        foreach (var c in justDodgeIgnored)
+            if (c != null && mine != null) Physics2D.IgnoreCollision(mine, c, false);
+        justDodgeIgnored = null;
     }
 
     void BeginHitFlash()

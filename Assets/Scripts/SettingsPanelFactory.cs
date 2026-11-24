@@ -32,13 +32,13 @@ public static class SettingsPanelFactory
         panelRt.anchorMin = new Vector2(0.5f, 0.5f);
         panelRt.anchorMax = new Vector2(0.5f, 0.5f);
         panelRt.pivot = new Vector2(0.5f, 0.5f);
-        panelRt.sizeDelta = new Vector2(580f, 680f);
+        panelRt.sizeDelta = new Vector2(580f, 740f);
         Image panelBg = panel.GetComponent<Image>();
         panelBg.sprite = WhiteSprite();
         panelBg.color = new Color(0.08f, 0.1f, 0.15f, 0.97f);
 
         TmpLabel(panel.transform, font, "설정", 34, FontStyles.Bold, TextAlignmentOptions.Center,
-            new Color(0.9f, 0.95f, 1f), new Vector2(0f, 295f), new Vector2(400f, 50f));
+            new Color(0.9f, 0.95f, 1f), new Vector2(0f, 320f), new Vector2(400f, 50f));
 
         float initMaster = am != null ? am.masterVolume : 1f;
         float initBgm = am != null ? am.bgmVolume : 0.75f;
@@ -66,13 +66,18 @@ public static class SettingsPanelFactory
             () => AttractMode.Enabled,
             v => AttractMode.Enabled = v);
 
+        // 저스트회피 기획서 §6.1: 판정 시간만 넓히는 설정(보통 0.10초 / 넉넉 0.15초). 부스 모드에선 늘 넉넉.
+        BuildCycleRow(panel.transform, font, "저스트 회피 판정", -235f,
+            () => BoothMode.Enabled ? "넉넉 (부스)" : JustDodgeSettings.ModeLabel,
+            () => JustDodgeSettings.EasyPreference = !JustDodgeSettings.EasyPreference);
+
         var closeGo = new GameObject("CloseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
         closeGo.transform.SetParent(panel.transform, false);
         RectTransform closeRt = closeGo.GetComponent<RectTransform>();
         closeRt.anchorMin = new Vector2(0.5f, 0.5f);
         closeRt.anchorMax = new Vector2(0.5f, 0.5f);
         closeRt.pivot = new Vector2(0.5f, 0.5f);
-        closeRt.anchoredPosition = new Vector2(0f, -270f);
+        closeRt.anchoredPosition = new Vector2(0f, -310f);
         closeRt.sizeDelta = new Vector2(200f, 56f);
         Image closeBg = closeGo.GetComponent<Image>();
         closeBg.sprite = WhiteSprite();

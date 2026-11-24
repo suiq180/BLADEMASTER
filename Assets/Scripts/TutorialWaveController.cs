@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 튜토리얼 런(GATE S-3, 2026-10-28). 타이틀 → (첫 실행이면) 튜토리얼 → 스테이지 선택 순서.
-/// 이동 → 점프 → 평타(더미 처치) → 대시 → 레벨업 3택(2회, 두 번째에 스킬 Q) → Q 스킬 → 물약 → 진짜 적 1마리 → 보스 열화판.
+/// 이동 → 점프 → 평타(더미 처치) → 대시 → 저스트 회피 → 레벨업 3택(2회, 두 번째에 스킬 Q) → Q 스킬 → 물약 → 진짜 적 1마리 → 보스 열화판.
 /// 각 단계를 해내야 다음 안내로 넘어간다. StageManager가 튜토리얼 런(RunSessionState.TutorialRun)의 1웨이브에서 생성.
 /// 끝나면 완료를 저장하고 스테이지 선택으로 이동. 도중에 죽거나 재시작하면 튜토리얼을 처음부터 다시 한다.
 /// </summary>
@@ -14,7 +14,7 @@ public class TutorialWaveController : MonoBehaviour
 {
     public const string PrefKeyDone = "BM_TutorialDone";
     public const string StageSelectSceneName = "StageSelectScene";
-    const int StepCount = 9;
+    const int StepCount = 10;
 
     const float MoveDistanceGoal = 3f;
     const float JumpHeightGoal = 0.6f;
@@ -99,8 +99,13 @@ public class TutorialWaveController : MonoBehaviour
             yield return null;
         yield return CoStepDone();
 
-        // 5. 레벨업 3택 2회 — 실제 게임처럼 레벨 2는 스탯, 레벨 3은 첫 스킬(교차 베기 Q)이 확정으로 나온다.
-        Show(5, $"레벨업! 보상 3개 중 하나를 고르세요\n{Sub}두 번째 선택에서는 스킬 '교차 베기'를 골라 보세요{SubEnd}");
+        // 5. 저스트 회피(저스트회피 기획서 §5) — 느린 탄 3발씩, 한 번 성공하면 다음으로. 실패해도 계속 쏴 줌(피해 없음).
+        Show(5, $"탄이 몸에 닿기 <b>직전</b>에 <b>Shift</b>! = 저스트 회피\n{Sub}성공하면 스태미나가 차고 바로 다시 대시할 수 있어요. 너무 일찍 누르면 맞아요{SubEnd}");
+        yield return CoJustDodgePractice();
+        yield return CoStepDone();
+
+        // 6. 레벨업 3택 2회 — 실제 게임처럼 레벨 2는 스탯, 레벨 3은 첫 스킬(교차 베기 Q)이 확정으로 나온다.
+        Show(6, $"레벨업! 보상 3개 중 하나를 고르세요\n{Sub}두 번째 선택에서는 스킬 '교차 베기'를 골라 보세요{SubEnd}");
         RunLevelState.AddXp(Mathf.Max(1, RunLevelState.XpToNext - RunLevelState.XpIntoLevel));
         RunLevelState.AddXp(Mathf.Max(1, RunLevelState.XpToNext - RunLevelState.XpIntoLevel));
         float waitStart = Time.unscaledTime;
@@ -111,8 +116,8 @@ public class TutorialWaveController : MonoBehaviour
         EnsureCrossSlashUnlocked();
         yield return CoStepDone();
 
-        // 6. 스킬 Q
-        Show(6, $"<b>Q</b> 키로 스킬 '교차 베기'를 써 보세요\n{Sub}스킬은 스태미나를 쓰고, 쓰고 나면 잠시 쿨타임이 돌아요{SubEnd}");
+        // 7. 스킬 Q
+        Show(7, $"<b>Q</b> 키로 스킬 '교차 베기'를 써 보세요\n{Sub}스킬은 스태미나를 쓰고, 쓰고 나면 잠시 쿨타임이 돌아요{SubEnd}");
         Spawn(true);
         PlayerCrossSlashSkill crossSlash = player.GetComponent<PlayerCrossSlashSkill>();
         while (crossSlash != null && crossSlash.CooldownRemaining <= 0f)
@@ -120,22 +125,22 @@ public class TutorialWaveController : MonoBehaviour
         yield return CoStepDone();
         ClearSpawned();
 
-        // 7. 물약 — 체력을 절반 깎아 두고 X로 회복.
-        player.TakeDamage(Mathf.Max(1, player.maxHealth / 2));
+        // 8. 물약 — 체력을 절반 깎아 두고 X로 회복.
+        player.TakeDamage(Mathf.Max(1, player.maxHealth / 2), HitKind.Scripted);
         float potionBefore = player.LastPotionTime;
-        Show(7, $"체력이 깎였어요! <b>X</b> 키로 물약을 마셔 회복하세요\n{Sub}물약은 쓰고 나면 쿨타임이 있어요{SubEnd}");
+        Show(8, $"체력이 깎였어요! <b>X</b> 키로 물약을 마셔 회복하세요\n{Sub}물약은 쓰고 나면 쿨타임이 있어요{SubEnd}");
         while (Mathf.Approximately(player.LastPotionTime, potionBefore))
             yield return null;
         yield return CoStepDone();
 
-        // 8. 진짜 적
-        Show(8, $"이번엔 진짜 적이에요! 쓰러뜨리세요\n{Sub}공격 모션이 보이면 대시로 피하세요{SubEnd}");
+        // 9. 진짜 적
+        Show(9, $"이번엔 진짜 적이에요! 쓰러뜨리세요\n{Sub}공격 모션이 보이면 대시로 피하세요{SubEnd}");
         yield return CoWaitDead(Spawn(false));
         yield return CoStepDone();
 
-        // 9. 보스 열화판
+        // 10. 보스 열화판
         player.HealToFull();
-        Show(9, $"마지막! 약해진 보스를 쓰러뜨리세요\n{Sub}실제 보스는 이보다 3배 강해요{SubEnd}");
+        Show(10, $"마지막! 약해진 보스를 쓰러뜨리세요\n{Sub}실제 보스는 이보다 3배 강해요{SubEnd}");
         BossAI boss = stageManager.SpawnTutorialBoss(BossMultiplier);
         while (boss != null && boss.isActiveAndEnabled && !boss.IsDead)
             yield return null;
@@ -149,6 +154,27 @@ public class TutorialWaveController : MonoBehaviour
         yield return new WaitForSecondsRealtime(FinishHoldSeconds);
         Time.timeScale = 1f;
         SceneManager.LoadScene(StageSelectSceneName);
+    }
+
+    /// 저스트 회피 연습: 플레이어 앞쪽에서 느린 탄(피해 0)을 3발씩 쏜다. 한 번 성공할 때까지 반복.
+    IEnumerator CoJustDodgePractice()
+    {
+        int before = player.JustDodgeCount;
+        while (player != null && player.JustDodgeCount == before)
+        {
+            for (int i = 0; i < 3 && player.JustDodgeCount == before; i++)
+            {
+                if (IsSelecting()) { yield return null; i--; continue; }
+                Collider2D col = player.GetComponent<Collider2D>();
+                Vector3 target = col != null ? (Vector3)col.bounds.center : player.transform.position + Vector3.up;
+                float side = player.GetComponent<SpriteRenderer>() is SpriteRenderer psr && psr.flipX ? -1f : 1f;
+                Vector3 from = target + new Vector3(side * 7f, 0f, 0f);
+                BossProjectile.Fire("boss/necro-bolt", from, new Vector2(-side * 4f, 0f), 0, 0.4f,
+                    "boss/necro-bolt-explode", 2.2f, Color.white, life: 3f);
+                yield return new WaitForSeconds(1.4f);
+            }
+            yield return new WaitForSeconds(0.6f);
+        }
     }
 
     GameObject Spawn(bool trainingDummy)

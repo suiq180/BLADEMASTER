@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0be69cb98e58b3840842180cbb6d5662, type: 3}
+  m_Name: melee__sword-combo
+  m_EditorClassIdentifier: Assembly-CSharp::PixelVfxClip
+  effectName: melee/sword-combo
+  frames:
+  - {fileID: 1084992534280750050, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: 4358728142589298026, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: -7758803374581790239, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: -3723958119905311702, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: 5996759581892386444, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: 3810300099498362713, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: -7668421195385259548, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: 6198879184014777276, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: 2822945125945092312, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: -5887388646278380018, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: 2727532608060317893, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: -9153906124432081639, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: -6054053627056633642, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  - {fileID: -8735115695394461685, guid: b3d7c341dd95bb14592574ef32f04c74, type: 3}
+  frameTime: 0.07
+  loop: 0

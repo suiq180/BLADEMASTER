@@ -162,6 +162,21 @@ public class CombatBalanceConfig : ScriptableObject
         // 보스는 항상 0(밀리지 않음)
     }
 
+    /// 저스트 회피(저스트회피 기획서 2026-11-24 §6). 대시 직후 이 시간 안에 타격·투사체가 닿으면 성공.
+    [System.Serializable]
+    public class JustDodge
+    {
+        [Tooltip("저스트 구간(초, 보통). 대시를 누른 순간부터")] public float windowSeconds = 0.12f;   // 2026-11-24 플레이 피드백 "너무 어려움": 0.10 → 0.12
+        [Tooltip("저스트 구간(초, 넉넉). 설정 메뉴 '넉넉' 또는 부스 모드")] public float windowSecondsEasy = 0.15f;
+        [Tooltip("성공 시 스태미나 환급(대시 비용 22보다 크게)")] public float staminaRefund = 30f;
+        [Tooltip("성공 시 대시 쿨타임 초기화(연타 대응)")] public bool resetDashCooldown = true;
+        [Tooltip("성공 후 무적(초). 피격 무적 0.35보다 짧게")] public float postInvulnSeconds = 0.30f;
+        [Tooltip("슬로모션 시간 속도")] public float slowScale = 0.3f;
+        [Tooltip("슬로모션 길이(실시간 초)")] public float slowSeconds = 0.12f;
+        [Tooltip("성공한 대시는 성공 후 무적 동안 적 몸을 통과")] public bool passThroughEnemies = true;
+    }
+
+    public JustDodge justDodge = new JustDodge();
     public Formula formula = new Formula();
     public PlayerBase player = new PlayerBase();
     public Skills skills = new Skills();

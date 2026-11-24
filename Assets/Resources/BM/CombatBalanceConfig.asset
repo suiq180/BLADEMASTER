@@ -12,6 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: be5b058d08c62d242a35c39a05211b9b, type: 3}
   m_Name: CombatBalanceConfig
   m_EditorClassIdentifier: Assembly-CSharp::CombatBalanceConfig
+  justDodge:
+    windowSeconds: 0.12
+    windowSecondsEasy: 0.15
+    staminaRefund: 30
+    resetDashCooldown: 1
+    postInvulnSeconds: 0.3
+    slowScale: 0.3
+    slowSeconds: 0.12
+    passThroughEnemies: 1
   formula:
     defenseConstant: 100
     variance: 0.05

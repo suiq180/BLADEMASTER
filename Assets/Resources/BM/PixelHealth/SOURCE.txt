@@ -1,0 +1,5 @@
+Pixel Healthbars and Hearts (CC0) - unbreaded
+https://unbreaded.itch.io/pixel-health
+License: CC0 (credit not required; author confirmed commercial use OK)
+Cropped from 'Pixel Health Pack/healthbar2.png' (rounded health bar): hp_bar_empty = empty bar (88x24), hp_bar_fill = fill (80x16).
+Added 2026-11-24 to replace the old Art/Resources/HealthBar sprites (unknown source).
