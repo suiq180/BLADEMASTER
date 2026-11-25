@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -14,27 +13,46 @@ public class CampaignStageDefinition
     public string displayName = "스테이지";
     [TextArea(2, 4)] public string shortDescription = "";
     public string bossDisplayName = "스켈레톤 보스";
-    public string bossRoleLabel = "최종 보스";
+    public string bossRoleLabel = "맵 보스";
     public string difficultyLabel = "보통";
-    public string[] rewardPreviewLines = { "스탯 보너스", "스킬 강화" };
-    [Tooltip("Resources 경로(확장자 제외). 예: BM/StageSelectPreviews/stage0_ruins")]
+    [Tooltip("(미사용) 예전 보상 미리보기 — 보상은 레벨업 3택으로 바뀜")]
+    public string[] rewardPreviewLines = Array.Empty<string>();
+    [Tooltip("Resources 경로(확장자 제외). 예: BM/StageSelectPreviews/map1_preview")]
     public string previewResourcesPath = "";
+    [Tooltip("Resources 경로(확장자 제외). 보스 대기 모션 첫 프레임")]
+    public string bossPortraitPath = "";
+    [Tooltip("카드에 보여 줄 주요 등장 몹")]
+    public string enemiesLine = "";
 }
 
-/// <summary>스테이지 선택 UI — 각 항목 왼쪽에 맵 미리보기 이미지.</summary>
+/// <summary>스테이지 선택 UI(2026-11-25 개편) — 맵 카드 3장(맵 그림 + 보스 그림 + 난이도·등장 몹 + 잠금/클리어),
+/// 선택한 맵 그림을 배경에 깔고, 아래 가운데에 큰 시작 버튼. 선택된 카드를 한 번 더 누르면 시작.</summary>
 public class StageSelectController : MonoBehaviour
 {
     [SerializeField] string gameSceneName = "GameScene";
     [SerializeField] string titleSceneName = "TitleScene";
 
+    static readonly Color Accent = new Color(0.95f, 0.77f, 0.42f, 1f);        // 선택 테두리·시작 버튼
+    static readonly Color CardEdge = new Color(0.17f, 0.21f, 0.27f, 1f);
+    static readonly Color CardFill = new Color(0.055f, 0.08f, 0.11f, 1f);
+    static readonly Color TextDim = new Color(0.62f, 0.69f, 0.77f, 1f);
+
+    class Card
+    {
+        public RectTransform root;
+        public Image edge;
+        public CanvasGroup group;
+    }
+
     int selectedIndex;
     CampaignStageDefinition[] stages;
-    Image[] rowHighlights;
-    Image[] rowThumbnails;
-    Image largePreviewImage;
-    TMP_Text detailTitleText;
-    TMP_Text detailText;
+    Card[] cards;
+    Image backdrop;
+    RectTransform backdropFrame;
+    Image startButtonBg;
+    TMP_Text startButtonLabel;
     TMP_Text footerText;
+    static Sprite s_gradient;
 
     void Awake()
     {
@@ -44,6 +62,11 @@ public class StageSelectController : MonoBehaviour
         selectedIndex = Mathf.Clamp(RunSessionState.NextStageIndex, 0, stages.Length - 1);
         BuildUi();
         RefreshSelection();
+        for (int i = 0; i < cards.Length; i++)
+        {
+            float s = i == selectedIndex ? 1f : 0.94f;
+            cards[i].root.localScale = new Vector3(s, s, 1f);
+        }
     }
 
     void Update()
@@ -51,8 +74,14 @@ public class StageSelectController : MonoBehaviour
         if (stages == null || stages.Length == 0)
             return;
 
+        // 키보드는 아래에서 직접 처리한다. 마우스로 누른 버튼이 선택된 채 남으면 Enter/Space가 그 버튼까지
+        // 한 번 더 눌러(맵 시작 + 튜토리얼 등) 씬이 두 번 바뀔 수 있어서, UI 선택은 매 프레임 비운다.
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null && es.currentSelectedGameObject != null)
+            es.SetSelectedGameObject(null);
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        // 테스트용: F9 = 모든 스테이지 해금 켜기/끄기. 줄 라벨이 처음에 한 번만 만들어지므로 씬을 다시 불러 갱신.
+        // 테스트용: F9 = 모든 스테이지 해금 켜기/끄기. 카드가 처음에 한 번만 만들어지므로 씬을 다시 불러 갱신.
         if (Input.GetKeyDown(KeyCode.F9))
         {
             RunSessionState.DebugUnlockAllStages = !RunSessionState.DebugUnlockAllStages;
@@ -75,12 +104,26 @@ public class StageSelectController : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape))
             SceneManager.LoadScene(titleSceneName);
+
+        // 선택된 카드는 살짝 크게(부드럽게)
+        for (int i = 0; i < cards.Length; i++)
+        {
+            float target = i == selectedIndex ? 1f : 0.94f;
+            float next = Mathf.MoveTowards(cards[i].root.localScale.x, target, Time.unscaledDeltaTime * 0.8f);
+            cards[i].root.localScale = new Vector3(next, next, 1f);
+        }
     }
 
     void Select(int index)
     {
         selectedIndex = Mathf.Clamp(index, 0, stages.Length - 1);
         RefreshSelection();
+    }
+
+    void OnCardClicked(int index)
+    {
+        if (index == selectedIndex) StartRun();   // 선택된 카드를 한 번 더 누르면 시작
+        else Select(index);
     }
 
     void StartRun()
@@ -90,13 +133,19 @@ public class StageSelectController : MonoBehaviour
         {
             if (footerText != null)
                 footerText.text = RunSessionState.IsStageClearedThisRun(selectedIndex)
-                    ? "<color=#FFB080>이번 런에서 이미 클리어한 스테이지입니다</color>"
-                    : "<color=#FFB080>이전 스테이지를 클리어하면 열립니다</color>";
+                    ? "<color=#FFB080>이번 런에서 이미 클리어한 맵이에요</color>"
+                    : "<color=#FFB080>앞 맵을 클리어하면 열려요</color>";
             return;
         }
         RunSessionState.OnStageRunStarting();
         RunSessionState.SelectCampaignStage(selectedIndex);
         // 인벤토리·레벨 초기화는 GameSceneRunBootstrap이 단 한 곳에서 결정(죽음=초기화/클리어=유지, 2026-09-30).
+        SceneManager.LoadScene(gameSceneName);
+    }
+
+    void StartTutorial()
+    {
+        RunSessionState.BeginTutorialRun();
         SceneManager.LoadScene(gameSceneName);
     }
 
@@ -113,75 +162,36 @@ public class StageSelectController : MonoBehaviour
 
     void RefreshSelection()
     {
-        for (int i = 0; i < rowHighlights.Length; i++)
+        for (int i = 0; i < cards.Length; i++)
         {
             bool on = i == selectedIndex;
-            rowHighlights[i].color = on
-                ? new Color(0.32f, 0.48f, 0.62f, 0.95f)
-                : new Color(0.14f, 0.16f, 0.2f, 0.82f);
+            cards[i].edge.color = on ? Accent : CardEdge;
+            cards[i].group.alpha = on ? 1f : 0.72f;
         }
 
-        CampaignStageDefinition stage = stages[selectedIndex];
-        // large preview refreshed via stored path in ApplyPreviewImage calls from row setup
-        if (largePreviewImage != null)
+        // 배경: 선택한 맵 그림을 어둡게 깔기
+        if (backdrop != null)
+            ApplyPreviewImage(backdrop, backdropFrame, stages[selectedIndex].previewResourcesPath, Vector2.zero);
+
+        bool canStart = RunSessionState.IsStageSelectable(selectedIndex);
+        if (startButtonBg != null)
+            startButtonBg.color = canStart ? Accent : new Color(0.25f, 0.28f, 0.33f, 1f);
+        if (startButtonLabel != null)
         {
-            RectTransform largeFrame = largePreviewImage.transform.parent as RectTransform;
-            if (largeFrame != null)
-                ApplyPreviewImage(largePreviewImage, largeFrame, stage.previewResourcesPath, new Vector2(12f, 12f));
+            startButtonLabel.text = canStart ? $"맵 {selectedIndex + 1} 시작"
+                : RunSessionState.IsStageClearedThisRun(selectedIndex) ? "클리어함" : "잠김";
+            startButtonLabel.color = canStart ? new Color(0.12f, 0.09f, 0.04f, 1f) : new Color(0.7f, 0.72f, 0.76f, 1f);
         }
 
-        if (rowThumbnails != null)
-        {
-            for (int i = 0; i < rowThumbnails.Length && i < stages.Length; i++)
-            {
-                RectTransform frame = rowThumbnails[i].transform.parent as RectTransform;
-                if (frame != null)
-                    ApplyPreviewImage(rowThumbnails[i], frame, stages[i].previewResourcesPath, new Vector2(8f, 8f));
-                // 잠김·클리어 스테이지 썸네일은 어둡게(§7.1)
-                rowThumbnails[i].color = RunSessionState.IsStageSelectable(i) ? Color.white : new Color(0.55f, 0.55f, 0.6f, 1f);
-            }
-        }
-
-        if (detailTitleText != null)
-            detailTitleText.text = stage.displayName + StatusSuffix(selectedIndex);
-        if (detailText != null)
-            detailText.text = BuildDetailText(stage);
         if (footerText != null)
             footerText.text = FooterHintText;
     }
 
-    const string FooterHint = "1·2·3 또는 ↑↓ 선택   ·   Enter 시작   ·   Esc 타이틀";
+    const string FooterHint = "←→ 또는 1·2·3 선택   ·   Enter 시작   ·   Esc 타이틀";
 
     static string FooterHintText => RunSessionState.DebugUnlockAllStages
-        ? FooterHint + "   ·   <color=#FFD27A>[테스트] 전체 해금 중 — F9 끄기</color>"
+        ? FooterHint + "\n<color=#FFD27A>[테스트] 전체 해금 중 — F9 끄기</color>"
         : FooterHint;
-
-    static string StatusSuffix(int index) =>
-        RunSessionState.IsStageClearedThisRun(index) ? "  <size=70%><color=#8FD18F>클리어</color></size>"
-        : !RunSessionState.IsStageSelectable(index) ? "  <size=70%><color=#A0A0A0>잠김</color></size>"
-        : "";
-
-    static string BuildDetailText(CampaignStageDefinition stage)
-    {
-        var sb = new StringBuilder();
-        if (!string.IsNullOrWhiteSpace(stage.shortDescription))
-            sb.AppendLine($"<color=#B8C8D8>{stage.shortDescription}</color>");
-        sb.AppendLine();
-        sb.AppendLine($"난이도  <b>{stage.difficultyLabel}</b>");
-        sb.AppendLine($"보스  <color=#FFD4A8><b>{stage.bossDisplayName}</b></color>  ({stage.bossRoleLabel})");
-        if (stage.rewardPreviewLines != null && stage.rewardPreviewLines.Length > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine("<color=#9AD4FF><b>보상 미리보기</b></color>");
-            for (int i = 0; i < stage.rewardPreviewLines.Length; i++)
-            {
-                if (!string.IsNullOrWhiteSpace(stage.rewardPreviewLines[i]))
-                    sb.AppendLine($"· {stage.rewardPreviewLines[i]}");
-            }
-        }
-
-        return sb.ToString();
-    }
 
     void BuildUi()
     {
@@ -198,131 +208,249 @@ public class StageSelectController : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920, 1080);
         scaler.matchWidthOrHeight = 0.5f;
 
-        const float safePad = 28f;
-        const float headerH = 96f;
-        // 2026-10-14: 마우스로는 시작/타이틀 복귀 수단이 전혀 없어(키보드 Enter/Esc만 동작) 버튼 2개를
-        // 넣을 공간 확보 차 기존 68에서 확장.
-        const float footerH = 110f;
+        // 배경: 선택한 맵 그림 + 어두운 막
+        var root = CreatePanel(canvasGo.transform, "Root", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            new Color(0.03f, 0.04f, 0.06f, 1f));
+        root.gameObject.AddComponent<RectMask2D>();
+        backdropFrame = root;
+        backdrop = CreatePreviewImage(root, "Backdrop", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        CreatePanel(root, "BackdropDim", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            new Color(0.02f, 0.03f, 0.05f, 0.8f)).GetComponent<Image>().raycastTarget = false;
 
-        var root = CreatePanel(canvasGo.transform, "Root", Vector2.zero, Vector2.one,
-            new Vector2(safePad, safePad), new Vector2(-safePad, -safePad),
-            new Color(0.05f, 0.07f, 0.1f, 0.94f));
+        // 머리말
+        CreateTmp(root, "Title", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -120f), new Vector2(0f, -28f),
+            62f, "스테이지 선택", TextAlignmentOptions.Center, FontStyles.Bold);
+        var sub = CreateTmp(root, "Subtitle", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -164f), new Vector2(0f, -116f),
+            26f, "한 런 = 맵 1 → 2 → 3   ·   레벨과 스킬이 다음 맵으로 이어져요", TextAlignmentOptions.Center);
+        sub.color = TextDim;
 
-        CreateTmp(root, "Title", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -headerH), new Vector2(-24f, 0f),
-            56f, "스테이지 선택", TextAlignmentOptions.Center, FontStyles.Bold);
-
-        var listPanel = CreatePanel(root, "StageList", new Vector2(0f, 0f), new Vector2(0.42f, 1f),
-            new Vector2(20f, footerH), new Vector2(-8f, -headerH), new Color(0.08f, 0.1f, 0.14f, 0.55f));
-
-        rowHighlights = new Image[stages.Length];
-        rowThumbnails = new Image[stages.Length];
-        const float rowHeight = 118f;
-        const float rowGap = 14f;
-        const float listTop = 16f;
+        // 카드 3장 — 폭은 화면 폭에 맞춤(16:9 = 520, 4:3·16:10처럼 좁으면 줄여서 양옆이 잘리지 않게)
+        Canvas.ForceUpdateCanvases();
+        float canvasW = ((RectTransform)canvasGo.transform).rect.width;
+        if (canvasW <= 1f) canvasW = 1920f;
+        const float sideMargin = 60f, cardTop = 196f, cardBottom = 178f;
+        float gap = Mathf.Min(56f, canvasW * 0.03f);
+        float cardW = Mathf.Min(520f, (canvasW - sideMargin * 2f - gap * (stages.Length - 1)) / stages.Length);
+        float totalW = stages.Length * cardW + (stages.Length - 1) * gap;
+        cards = new Card[stages.Length];
         for (int i = 0; i < stages.Length; i++)
-            rowHighlights[i] = CreateStageRow(listPanel, i, rowHeight, rowGap, listTop, out rowThumbnails[i]);
+        {
+            float x0 = -totalW * 0.5f + i * (cardW + gap);
+            cards[i] = BuildCard(root, i, x0, cardW, cardTop, cardBottom);
+        }
 
-        var detailPanel = CreatePanel(root, "Detail", new Vector2(0.42f, 0f), new Vector2(1f, 1f),
-            new Vector2(8f, footerH), new Vector2(-20f, -headerH), new Color(0.08f, 0.1f, 0.14f, 0.55f));
-        detailPanel.gameObject.AddComponent<RectMask2D>();
+        // 아래: 보조 버튼(왼쪽) · 시작(가운데) · 안내(오른쪽)
+        CreateButton(root, "타이틀로", new Vector2(0f, 0f), new Vector2(60f, 52f), new Vector2(200f, 66f),
+            new Color(0.16f, 0.2f, 0.26f, 0.95f), Color.white, 28f, () => SceneManager.LoadScene(titleSceneName), out _, out _);
+        CreateButton(root, "튜토리얼", new Vector2(0f, 0f), new Vector2(280f, 52f), new Vector2(200f, 66f),
+            new Color(0.16f, 0.2f, 0.26f, 0.95f), Color.white, 28f, StartTutorial, out _, out _);
+        CreateButton(root, "시작", new Vector2(0.5f, 0f), new Vector2(-200f, 44f), new Vector2(400f, 84f),
+            Accent, Color.black, 36f, StartRun, out startButtonBg, out startButtonLabel);
 
-        const float previewH = 300f;
-        var previewFrame = CreatePanel(detailPanel, "PreviewFrame", new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(24f, -(24f + previewH)), new Vector2(-24f, -24f), new Color(0.04f, 0.05f, 0.08f, 1f));
+        footerText = CreateTmp(root, "Footer", new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(240f, 30f), new Vector2(-60f, 140f),
+            22f, FooterHintText, TextAlignmentOptions.MidlineRight);
+        footerText.color = TextDim;
+    }
+
+    Card BuildCard(RectTransform parent, int index, float x0, float width, float top, float bottom)
+    {
+        CampaignStageDefinition st = stages[index];
+        bool cleared = RunSessionState.IsStageClearedThisRun(index);
+        bool locked = !cleared && !RunSessionState.IsStageSelectable(index);
+
+        var card = new Card();
+        // 테두리(선택 시 금색). 크기 변화는 가운데 기준
+        card.root = CreatePanel(parent, $"Card_{index + 1}", new Vector2(0.5f, 0f), new Vector2(0.5f, 1f),
+            new Vector2(x0, bottom), new Vector2(x0 + width, -top), CardEdge);
+        card.root.pivot = new Vector2(0.5f, 0.5f);
+        card.root.offsetMin = new Vector2(x0, bottom);
+        card.root.offsetMax = new Vector2(x0 + width, -top);
+        card.edge = card.root.GetComponent<Image>();
+        card.group = card.root.gameObject.AddComponent<CanvasGroup>();
+        int captured = index;
+        var btn = card.root.gameObject.AddComponent<Button>();
+        btn.targetGraphic = card.edge;
+        btn.transition = Selectable.Transition.None;
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };   // 방향키는 Update에서 카드 선택으로만
+        btn.onClick.AddListener(() => OnCardClicked(captured));
+
+        var inner = CreatePanel(card.root, "Inner", Vector2.zero, Vector2.one, new Vector2(4f, 4f), new Vector2(-4f, -4f), CardFill);
+        inner.GetComponent<Image>().raycastTarget = false;
+
+        // 맵 그림(위쪽)
+        const float previewH = 340f;
+        var previewFrame = CreatePanel(inner, "PreviewFrame", new Vector2(0f, 1f), new Vector2(1f, 1f),
+            new Vector2(0f, -previewH), Vector2.zero, new Color(0.04f, 0.05f, 0.08f, 1f));
+        previewFrame.GetComponent<Image>().raycastTarget = false;
         previewFrame.gameObject.AddComponent<RectMask2D>();
-        largePreviewImage = CreatePreviewImage(previewFrame, "LargePreview", new Vector2(0.5f, 0.5f),
-            new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        ApplyPreviewImage(largePreviewImage, previewFrame, stages[selectedIndex].previewResourcesPath, new Vector2(12f, 12f));
+        var preview = CreatePreviewImage(previewFrame, "Preview", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        ApplyPreviewImage(preview, previewFrame, st.previewResourcesPath, Vector2.zero);
+        // 그림 아래쪽을 카드 색으로 부드럽게
+        var fade = new GameObject("Fade", typeof(RectTransform), typeof(Image));
+        fade.transform.SetParent(previewFrame, false);
+        var fadeRt = (RectTransform)fade.transform;
+        fadeRt.anchorMin = new Vector2(0f, 0f);
+        fadeRt.anchorMax = new Vector2(1f, 0f);
+        fadeRt.offsetMin = Vector2.zero;
+        fadeRt.offsetMax = new Vector2(0f, 150f);
+        var fadeImg = fade.GetComponent<Image>();
+        fadeImg.sprite = GradientSprite();
+        fadeImg.color = CardFill;
+        fadeImg.raycastTarget = false;
 
-        const float detailTitleH = 64f;
-        detailTitleText = CreateTmp(detailPanel, "DetailTitle", new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(24f, -(24f + previewH + 8f + detailTitleH)), new Vector2(-24f, -(24f + previewH + 8f)),
-            44f, "", TextAlignmentOptions.Left, FontStyles.Bold);
+        // 맵 번호·클리어 칩
+        Chip(previewFrame, $"MAP {index + 1}", new Vector2(0f, 1f), new Vector2(16f, -16f), new Color(0f, 0f, 0f, 0.6f), Color.white);
+        if (cleared)
+            Chip(previewFrame, "클리어", new Vector2(1f, 1f), new Vector2(-16f, -16f), new Color(0.22f, 0.55f, 0.3f, 0.95f), Color.white);
 
-        detailText = CreateTmp(detailPanel, "DetailBody", new Vector2(0f, 0f), new Vector2(1f, 1f),
-            new Vector2(24f, 24f), new Vector2(-24f, -(24f + previewH + 8f + detailTitleH)),
-            30f, "", TextAlignmentOptions.TopLeft);
-        detailText.overflowMode = TextOverflowModes.Overflow;
+        // 보스 그림(오른쪽 아래, 맵 그림과 겹치게)
+        Sprite portrait = LoadPreview(st.bossPortraitPath);
+        if (portrait != null)
+        {
+            var pGo = new GameObject("BossPortrait", typeof(RectTransform), typeof(Image));
+            pGo.transform.SetParent(inner, false);
+            var pRt = (RectTransform)pGo.transform;
+            pRt.anchorMin = pRt.anchorMax = new Vector2(1f, 0f);
+            pRt.pivot = new Vector2(1f, 0f);
+            float h = 300f * Mathf.Min(1f, width / 520f), w = h * portrait.rect.width / portrait.rect.height;   // 좁은 카드면 보스 그림도 같이 줄임
+            pRt.sizeDelta = new Vector2(w, h);
+            pRt.anchoredPosition = new Vector2(-18f, 150f);
+            var pImg = pGo.GetComponent<Image>();
+            pImg.sprite = portrait;
+            pImg.preserveAspect = true;
+            pImg.raycastTarget = false;
+            pImg.color = locked ? new Color(0.15f, 0.15f, 0.18f, 1f) : Color.white;   // 잠긴 맵은 실루엣
+        }
 
-        footerText = CreateTmp(root, "Footer", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 18f), new Vector2(-24f, footerH),
-            24f, FooterHintText,
-            TextAlignmentOptions.Right);
+        // 글자(왼쪽 아래)
+        float textTop = -previewH - 6f;
+        CreateTmp(inner, "Name", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, textTop - 62f), new Vector2(-24f, textTop),
+            44f, st.displayName, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        var desc = CreateTmp(inner, "Desc", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, textTop - 100f), new Vector2(-24f, textTop - 60f),
+            24f, st.shortDescription, TextAlignmentOptions.MidlineLeft);
+        desc.color = TextDim;
 
-        CreateFooterButton(root, "타이틀로", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 60f),
-            new Vector2(24f, 18f), () => SceneManager.LoadScene(titleSceneName));
-        CreateFooterButton(root, "시작하기", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(220f, 60f),
-            new Vector2(206f, 18f), StartRun);
-        CreateFooterButton(root, "튜토리얼", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(190f, 60f),
-            new Vector2(444f, 18f), StartTutorial);
+        Chip(inner, st.difficultyLabel, new Vector2(0f, 1f), new Vector2(24f, textTop - 112f), DifficultyColor(st.difficultyLabel),
+            new Color(0.08f, 0.06f, 0.04f, 1f));
+
+        string info = $"<color=#9FB3C8>보스</color>  <color=#FFD4A8><b>{st.bossDisplayName}</b></color>  <size=80%><color=#9FB3C8>{st.bossRoleLabel}</color></size>\n"
+                    + $"<color=#9FB3C8>등장</color>  {st.enemiesLine}";
+        var infoText = CreateTmp(inner, "Info", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 22f), new Vector2(-24f, 108f),
+            24f, info, TextAlignmentOptions.BottomLeft);
+        infoText.overflowMode = TextOverflowModes.Overflow;
+
+        // 잠금 덮개
+        if (locked)
+        {
+            var veil = CreatePanel(inner, "LockVeil", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.01f, 0.015f, 0.025f, 0.62f));
+            veil.GetComponent<Image>().raycastTarget = false;
+            // 자물쇠·안내는 맵 그림 영역 가운데(아래 맵 이름과 겹치지 않게)
+            var lockArea = CreatePanel(veil, "LockArea", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -previewH), Vector2.zero,
+                new Color(0f, 0f, 0f, 0.35f));
+            lockArea.GetComponent<Image>().raycastTarget = false;
+            LockIcon(lockArea, new Vector2(0f, 50f));
+            CreateTmp(lockArea, "LockTitle", new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -36f), new Vector2(0f, 14f),
+                38f, "잠김", TextAlignmentOptions.Center, FontStyles.Bold);
+            var lockSub = CreateTmp(lockArea, "LockSub", new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -78f), new Vector2(0f, -36f),
+                24f, $"맵 {index}을 클리어하면 열려요", TextAlignmentOptions.Center);
+            lockSub.color = new Color(0.85f, 0.88f, 0.92f, 1f);
+        }
+
+        return card;
     }
 
-    void StartTutorial()
+    static Color DifficultyColor(string label) => label switch
     {
-        RunSessionState.BeginTutorialRun();
-        SceneManager.LoadScene(gameSceneName);
+        "쉬움" => new Color(0.55f, 0.85f, 0.55f, 1f),
+        "어려움" => new Color(0.95f, 0.5f, 0.45f, 1f),
+        _ => new Color(0.95f, 0.82f, 0.45f, 1f),
+    };
+
+    /// 작은 글자 칩(배경 + 글자). corner = 기준 모서리(0/1).
+    static void Chip(Transform parent, string text, Vector2 corner, Vector2 offset, Color bg, Color fg)
+    {
+        var go = new GameObject($"Chip_{text}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = corner;
+        rt.pivot = corner;
+        rt.anchoredPosition = offset;
+        var img = go.GetComponent<Image>();
+        img.color = bg;
+        img.raycastTarget = false;
+        var layout = go.GetComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(14, 14, 4, 4);
+        layout.childControlWidth = layout.childControlHeight = true;
+        var fit = go.GetComponent<ContentSizeFitter>();
+        fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var label = CreateTmp(go.transform, "Label", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 22f, text,
+            TextAlignmentOptions.Center, FontStyles.Bold);
+        label.color = fg;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.overflowMode = TextOverflowModes.Overflow;
+        label.margin = Vector4.zero;
     }
 
-    static void CreateFooterButton(Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax,
-        Vector2 size, Vector2 bottomLeftOffset, UnityEngine.Events.UnityAction onClick)
+    /// 자물쇠 모양(고리 + 몸통)을 사각형으로.
+    static void LockIcon(Transform parent, Vector2 center)
     {
-        var go = new GameObject($"FooterBtn_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
+        Color c = new Color(0.8f, 0.83f, 0.88f, 1f);
+        Color hole = new Color(0.03f, 0.04f, 0.06f, 1f);
+        void Box(string n, Vector2 pos, Vector2 size, Color col)
+        {
+            var go = new GameObject(n, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = center + pos;
+            var img = go.GetComponent<Image>();
+            img.color = col;
+            img.raycastTarget = false;
+        }
+        Box("Shackle", new Vector2(0f, 26f), new Vector2(44f, 44f), c);
+        Box("ShackleHole", new Vector2(0f, 22f), new Vector2(26f, 36f), hole);
+        Box("Body", new Vector2(0f, -4f), new Vector2(64f, 46f), c);
+        Box("Keyhole", new Vector2(0f, -4f), new Vector2(8f, 18f), hole);
+    }
+
+    static Sprite GradientSprite()
+    {
+        if (s_gradient != null) return s_gradient;
+        var tex = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        for (int y = 0; y < 64; y++)
+            tex.SetPixel(0, y, new Color(1f, 1f, 1f, 1f - y / 63f));   // 아래 불투명 → 위 투명
+        tex.Apply();
+        s_gradient = Sprite.Create(tex, new Rect(0, 0, 1, 64), new Vector2(0.5f, 0.5f), 100f);
+        return s_gradient;
+    }
+
+    static void CreateButton(Transform parent, string label, Vector2 anchor, Vector2 bottomLeft, Vector2 size,
+        Color bg, Color fg, float fontSize, UnityEngine.Events.UnityAction onClick, out Image bgImage, out TMP_Text labelText)
+    {
+        var go = new GameObject($"Btn_{label}", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(parent, false);
         var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = anchorMin;
-        rt.anchorMax = anchorMax;
+        rt.anchorMin = rt.anchorMax = anchor;
         rt.pivot = new Vector2(0f, 0f);
         rt.sizeDelta = size;
-        rt.anchoredPosition = bottomLeftOffset;
+        rt.anchoredPosition = bottomLeft;
 
-        var img = go.GetComponent<Image>();
-        img.color = new Color(0.22f, 0.3f, 0.4f, 0.95f);
+        bgImage = go.GetComponent<Image>();
+        bgImage.color = bg;
 
         var btn = go.GetComponent<Button>();
         ColorBlock colors = btn.colors;
         colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1.15f, 1.15f, 1.2f, 1f);
+        colors.highlightedColor = new Color(1.12f, 1.12f, 1.15f, 1f);
         colors.pressedColor = new Color(0.8f, 0.8f, 0.85f, 1f);
         btn.colors = colors;
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };   // 방향키로 포커스가 옮겨 가지 않게
         btn.onClick.AddListener(onClick);
 
-        CreateTmp(go.transform, "Label", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-            28f, label, TextAlignmentOptions.Center, FontStyles.Bold);
-    }
-
-    Image CreateStageRow(RectTransform listPanel, int index, float rowHeight, float rowGap, float listTop,
-        out Image thumbnail)
-    {
-        float yTop = -listTop - index * (rowHeight + rowGap);
-        float yBottom = yTop - rowHeight;
-        // 2026-10-28 버그수정: offsetMin은 아래(y 작은 쪽), offsetMax는 위. 예전엔 반대로 넣어 높이가 음수가 되어
-        // 행 배경·이름·선택 강조, 큰 미리보기, 상세 제목이 전부 안 그려지고 있었다(썸네일만 고정 크기라 보임).
-        var row = CreatePanel(listPanel, $"StageRow_{index + 1}", new Vector2(0f, 1f), new Vector2(1f, 1f),
-            new Vector2(12, yBottom), new Vector2(-12, yTop), new Color(0.14f, 0.16f, 0.2f, 0.82f));
-
-        var thumbFrame = CreatePanel(row, "ThumbFrame", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(12, -46), new Vector2(200, 46), new Color(0.06f, 0.07f, 0.1f, 1f));
-        thumbFrame.gameObject.AddComponent<RectMask2D>();
-        thumbnail = CreatePreviewImage(thumbFrame, "Thumb", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, Vector2.zero);
-        ApplyPreviewImage(thumbnail, thumbFrame, stages[index].previewResourcesPath, new Vector2(8f, 8f));
-
-        string label = $"<b>{index + 1}. {stages[index].displayName}</b>";
-        if (RunSessionState.IsStageClearedThisRun(index))
-            label += "  <size=75%><color=#8FD18F>클리어</color></size>";
-        else if (!RunSessionState.IsStageSelectable(index))
-            label += "\n<color=#A0A0A0>[잠김] 앞 스테이지 클리어 시 열림</color>";
-        else if (!string.IsNullOrWhiteSpace(stages[index].shortDescription))
-            label += $"\n<color=#A8B8C8>{stages[index].shortDescription}</color>";
-
-        CreateTmp(row, "Label", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(212, 8), new Vector2(-10, -8),
-            32, label, TextAlignmentOptions.MidlineLeft);
-
-        int captured = index;
-        var button = row.gameObject.AddComponent<Button>();
-        button.targetGraphic = row.GetComponent<Image>();
-        button.onClick.AddListener(() => Select(captured));
-
-        return row.GetComponent<Image>();
+        labelText = CreateTmp(go.transform, "Label", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            fontSize, label, TextAlignmentOptions.Center, FontStyles.Bold);
+        labelText.color = fg;
     }
 
     static Image CreatePreviewImage(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax,
@@ -393,40 +521,47 @@ public class StageSelectController : MonoBehaviour
         if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() != null)
             return;
 
-        var es = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem),
+        new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem),
             typeof(UnityEngine.EventSystems.StandaloneInputModule));
     }
 
     public static CampaignStageDefinition[] CreateDefaultStages()
     {
+        // 테마·등장 몹·보스는 맵별 몬스터·보스 기획서(2026-11-11) §3
         return new[]
         {
             new CampaignStageDefinition
             {
                 displayName = "무너진 성벽",
-                shortDescription = "해골 위주 · 입문용",
+                shortDescription = "언데드 성터 · 입문",
                 difficultyLabel = "쉬움",
                 bossDisplayName = "강령술사",
-                rewardPreviewLines = new[] { "체력 +20", "교차 베기(Q) 습득" },
-                previewResourcesPath = "BM/StageSelectPreviews/stage0_ruins"
+                bossRoleLabel = "맵 보스",
+                enemiesLine = "해골 · 정예 해골 · 플라잉아이",
+                previewResourcesPath = "BM/StageSelectPreviews/map1_preview",
+                bossPortraitPath = "BM/StageSelectPreviews/boss1_portrait",
             },
             new CampaignStageDefinition
             {
                 displayName = "어둠의 삼림",
-                shortDescription = "Dark Forest · 박쥐·정예",
+                shortDescription = "늪과 숲 · 개구리 부족",
                 difficultyLabel = "보통",
                 bossDisplayName = "그림자 마법사",
-                rewardPreviewLines = new[] { "원거리 검기(W)", "슬래시 대시(E)" },
-                previewResourcesPath = "BM/StageSelectPreviews/stage1_dark_forest"
+                bossRoleLabel = "맵 보스",
+                enemiesLine = "버섯 · 개구리 부족 · 플라잉아이",
+                previewResourcesPath = "BM/StageSelectPreviews/map2_preview",
+                bossPortraitPath = "BM/StageSelectPreviews/boss2_portrait",
             },
             new CampaignStageDefinition
             {
                 displayName = "사신의 숲",
-                shortDescription = "안개 숲 · 고블린·정예",
+                shortDescription = "악마의 숲 · 약탈대",
                 difficultyLabel = "어려움",
                 bossDisplayName = "대악마",
-                rewardPreviewLines = new[] { "검기난무(R)", "공격 속도 +5%" },
-                previewResourcesPath = "BM/StageSelectPreviews/stage2_forest"
+                bossRoleLabel = "최종 보스",
+                enemiesLine = "고블린 · 크림슨 고블린 · 독버섯",
+                previewResourcesPath = "BM/StageSelectPreviews/map3_preview",
+                bossPortraitPath = "BM/StageSelectPreviews/boss3_portrait",
             }
         };
     }

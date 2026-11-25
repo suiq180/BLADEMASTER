@@ -215,13 +215,13 @@ public class TutorialWaveController : MonoBehaviour
         EnemyComboTagState.ReactionTriggered += OnReaction;
         try
         {
-            GameObject dummy = Spawn(true);
+            GameObject dummy = SpawnComboDummy();
             while (!fired)
             {
                 if (dummy == null || !dummy.activeInHierarchy || (dummy.TryGetComponent<Collider2D>(out var c) && !c.enabled))
                 {
                     yield return new WaitForSeconds(0.6f);
-                    dummy = Spawn(true);
+                    dummy = SpawnComboDummy();
                 }
                 yield return null;
             }
@@ -231,6 +231,21 @@ public class TutorialWaveController : MonoBehaviour
             EnemyComboTagState.ReactionTriggered -= OnReaction;
         }
         yield return new WaitForSeconds(0.6f);   // 반응 이펙트를 볼 시간
+    }
+
+    /// 콤보 연습용 더미 — 일반 해골(HP 50)은 Q 한 방에 죽어 W를 맞힐 수 없으므로 체력을 크게 줌(2026-11-25 플레이 피드백).
+    const int ComboDummyHealth = 1500;
+
+    GameObject SpawnComboDummy()
+    {
+        GameObject go = Spawn(true);
+        if (go != null)
+        {
+            foreach (var h in go.GetComponents<IEnemyHealth>())
+                if (h is Behaviour b && b.enabled)
+                    h.SetMaxHealth(ComboDummyHealth, true);
+        }
+        return go;
     }
 
     void EnsureBladeBoltUnlocked()

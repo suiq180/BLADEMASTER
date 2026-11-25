@@ -555,6 +555,7 @@ public class SkillTestDebugTools : MonoBehaviour
         DestroyAllOnField(FindObjectsByType<EnemyRangedAI>());
         DestroyAllOnField(FindObjectsByType<EnemyFlyingEyeAI>());
         DestroyAllOnField(FindObjectsByType<BringerOfDeathBossAI>());
+        DestroyAllOnField(FindObjectsByType<MapBossBase>());   // 맵 보스(강령술사·그림자·대악마) — 프리팹에서 소환한 복제본이라 Destroy
 
         // 씬 단일 보스(Boss 오브젝트)는 Destroy 대신 비활성화만 — 다음에 또 소환해야 하므로 보존.
         foreach (BossAI b in FindObjectsByType<BossAI>())
